@@ -1,6 +1,24 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "app", "runtimeExecutable": "node", "runtimeArgs": ["node_modules/vite/bin/vite.js"], "port": 8765 }
+    {
+      "name": "app",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "node_modules/vite/bin/vite.js"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "test8766",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "node_modules/vite/bin/vite.js",
+        "--port",
+        "8766",
+        "--strictPort"
+      ],
+      "port": 8766
+    }
   ]
 }

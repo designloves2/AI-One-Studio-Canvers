@@ -19,8 +19,8 @@ git tag --list 'v2.*' --sort=-creatordate | head -3
 | 항목 | 값 |
 |---|---|
 | 최신 커밋 (`main`) | 맥 브랜치 합친 커밋(아래 5절 맨 위) — 이전 값 `f3817ec` (2026-11-21) — 이 문서만 바뀐 커밋은 그 다음에 더 생길 수 있음. **기준은 `git log` 의 마지막 코드/릴리즈 커밋 = `5e95e13`(v2.36.1)** |
-| 최신 릴리즈 태그 | `v2.38.0` — https://github.com/designloves2/AI-One-Studio-Canvers/releases/tag/v2.38.0 |
-| `package.json` 버전 | 2.38.0 (`src-tauri/tauri.conf.json`·`Cargo.toml` 은 빌드 때 이 값으로 맞춰짐) |
+| 최신 릴리즈 태그 | `v2.38.1` — https://github.com/designloves2/AI-One-Studio-Canvers/releases/tag/v2.38.1 |
+| `package.json` 버전 | 2.38.1 (`src-tauri/tauri.conf.json`·`Cargo.toml` 은 빌드 때 이 값으로 맞춰짐) |
 | 맥 앱 코드 상태 | **맥 앱 1.0.0 완료·릴리즈** — `macos/`(Xcode, Swift + WKWebView, 원격 전용). 릴리즈 `mac-v1.0.0`(`Canvers_1.0.0_macos.dmg`). 서명·공증은 아직(ad-hoc, 첫 실행 우클릭 → 열기). `src-tauri/` 는 Windows 전용 그대로(맥에서 안 씀) |
 | 릴리즈에 올라가는 것 | Windows: `v2.x` 릴리즈(`Canvers_<ver>_windows-x64.zip`, `Canvers_<ver>_x64-setup.exe`, `latest.json`) · 맥: **`mac-vX.Y.Z` 릴리즈**(`Canvers_<ver>_macos.dmg`) — 서로 다른 태그, 맥 릴리즈는 `latest` 로 잡히지 않게 해서 Windows 자동 업데이트를 건드리지 않음 |
 | 열린 결정 사항 | Apple Developer 가입·공증(미정), 맥 앱 업데이트를 자동 설치로 바꿀지(지금은 알림 → 내려받기). 맥 시험 못 한 것: 다운로드·영상 재생·한글 입력·단축키 |
@@ -51,6 +51,12 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 맥 할 일: (없음 | git pull 후 빌드/시험 항목 번호)
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
+
+### 2026-12-01 · 커밋 (Release 2.38.1) · 태그 v2.38.1 · 분류 A
+- 요약: 카드의 모델·LoRA 목록이 선택 상자에 마우스를 올리거나 창으로 돌아올 때 자동 갱신(3초 캐시, 바뀔 때만 다시 그림).
+- 변경 파일: src/backend/options.ts, src/ui/SearchSelect.tsx, src/ui/Controls.tsx, 버전 파일
+- 맥 할 일: 없음
+- 주의: 설정 화면의 모델 목록은 그대로(다시 열어야 갱신)
 
 ### 2026-12-01 · 커밋 (Release 2.38.0) · 태그 v2.38.0 · 분류 A
 - 요약: H3 이미지 카드에 Asset Library 입력(@이름 → <Picture N>), R2I 자동 향상 입력을 공식 모양으로. 실행 파일 원본 scripts/windows/wait-and-start-canvers.bat 보관.

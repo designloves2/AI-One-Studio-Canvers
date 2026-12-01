@@ -6,8 +6,10 @@ import { useT } from '../i18n';
  * A drop-down with a search field on top: type to filter the list (every word must match the name or its folder).
  * Used for the LoRA / model / combo lists on the cards. The list is drawn in its own layer so a card or panel never clips it.
  */
-export function SearchSelect({ value, options, labels, onChange, searchAt = 8, title }: {
+export function SearchSelect({ value, options, labels, onChange, searchAt = 8, title, onPeek }: {
   value: string; options: string[]; labels?: Record<string, string>; onChange(v: string): void;
+  /** called when the button is pointed at or focused (fetch the list again) */
+  onPeek?(): void;
   /** show the search field when the list has at least this many entries (0 = always) */
   searchAt?: number; title?: string;
 }) {
@@ -59,7 +61,7 @@ export function SearchSelect({ value, options, labels, onChange, searchAt = 8, t
 
   return (
     <>
-      <button ref={btn} type="button" className="ssel-btn nodrag" title={title ?? value} onClick={() => (open ? setOpen(false) : show())}
+      <button ref={btn} type="button" className="ssel-btn nodrag" title={title ?? value} onMouseEnter={onPeek} onFocus={onPeek} onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); show(); } }}>
         <span>{label(value)}</span><i>▾</i>
       </button>

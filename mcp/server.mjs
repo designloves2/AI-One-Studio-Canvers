@@ -39,20 +39,20 @@ var init_vanilla = __esm({
   "node_modules/zustand/esm/vanilla.mjs"() {
     createStoreImpl = (createState) => {
       let state;
-      const listeners2 = /* @__PURE__ */ new Set();
+      const listeners3 = /* @__PURE__ */ new Set();
       const setState = (partial, replace) => {
         const nextState = typeof partial === "function" ? partial(state) : partial;
         if (!Object.is(nextState, state)) {
           const previousState = state;
           state = (replace != null ? replace : typeof nextState !== "object" || nextState === null) ? nextState : Object.assign({}, state, nextState);
-          listeners2.forEach((listener) => listener(state, previousState));
+          listeners3.forEach((listener) => listener(state, previousState));
         }
       };
       const getState = () => state;
       const getInitialState = () => initialState;
       const subscribe = (listener) => {
-        listeners2.add(listener);
-        return () => listeners2.delete(listener);
+        listeners3.add(listener);
+        return () => listeners3.delete(listener);
       };
       const api = { setState, getState, getInitialState, subscribe };
       const initialState = state = createState(setState, getState, api);
@@ -6573,6 +6573,7 @@ var memo = (key, fn) => {
   }));
   return cache.get(key);
 };
+var clearStudioCache = () => cache.clear();
 var getModels = (f) => memo(`models:${f}`, () => getJson(`${FAMILIES[f].prefix}/models`));
 var getConfig = (f) => memo(`config:${f}`, () => getJson(`${FAMILIES[f].prefix}/config`));
 async function getWorkflow(f, name) {
@@ -7855,6 +7856,42 @@ function loadOptions(source) {
     return FALLBACK[source] ?? [];
   }));
   return memo2.get(source);
+}
+var listeners2 = /* @__PURE__ */ new Set();
+var lastRefresh = 0;
+var refreshing = null;
+function refreshOptions() {
+  if (refreshing) return refreshing;
+  if (Date.now() - lastRefresh < 3e3) return Promise.resolve();
+  lastRefresh = Date.now();
+  const sources = [...memo2.keys()];
+  refreshing = (async () => {
+    clearStudioCache();
+    const before = new Map(await Promise.all(sources.map(async (k) => [k, JSON.stringify(await memo2.get(k).catch(() => []))])));
+    let changed = false;
+    await Promise.all(sources.map(async (k) => {
+      try {
+        const l = await load2(k);
+        if (JSON.stringify(l) !== before.get(k)) {
+          memo2.set(k, Promise.resolve(l));
+          changed = true;
+        }
+      } catch {
+      }
+    }));
+    if (changed) for (const f of listeners2) f();
+  })().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+if (typeof window !== "undefined") {
+  window.addEventListener("focus", () => {
+    void refreshOptions();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void refreshOptions();
+  });
 }
 
 // src/engine/run.ts
@@ -11456,7 +11493,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.38.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.38.1" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

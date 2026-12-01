@@ -4,7 +4,7 @@ import { koParams, protectWords, translateLlm, useTranslating, whileTranslating 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type TextareaHTMLAttributes } from 'react';
 import type { ParamDef, Primitive } from '../types';
 import { useSettings } from '../store/settings';
-import { useOptions } from '../backend/options';
+import { refreshOptions, useOptions } from '../backend/options';
 import { t } from '../i18n';
 
 /** where a long text field keeps its Korean view (the KO / EN button, node v1.49.0): the card's params and a setter */
@@ -138,7 +138,7 @@ function SelectControl({ def, value, onChange }: Props) {
   const opts = useOptions(def.control.source, def.control.options);
   const list = opts.includes(String(value)) ? opts : [String(value), ...opts];
   // long lists (LoRAs, models) get a search field on top; short ones (aspect ratio ...) stay a plain list
-  return <SearchSelect value={String(value)} options={list} labels={def.control.labels} onChange={onChange} searchAt={def.control.source ? 0 : 8} />;
+  return <SearchSelect value={String(value)} options={list} labels={def.control.labels} onChange={onChange} searchAt={def.control.source ? 0 : 8} onPeek={def.control.source ? () => void refreshOptions() : undefined} />;
 }
 
 function TextInput({ value, onChange }: { value: string; onChange(v: string): void }) {
