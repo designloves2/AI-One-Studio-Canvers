@@ -3140,7 +3140,7 @@ var init_registry = __esm({
             title: "Image Generate (H3)",
             category: "Image",
             kind: "generate",
-            inputs: [P.textIn(), P.imgIn("image", "Reference images (optional)", true, true), P.loraIn(), P.seedIn()],
+            inputs: [P.textIn(), P.imgIn("image", "Reference images (optional)", true, true), { id: "assets", label: "Asset Library", type: "pipe", optional: true }, P.loraIn(), P.seedIn()],
             outputs: [P.imgOut(), { id: "preview", label: "Live preview", type: "pipe" }],
             params: [
               sel("aspect", "Aspect ratio", ASPECTS, "1:1"),
@@ -3156,7 +3156,7 @@ var init_registry = __esm({
               slider("ref_mp", "Reference image size (MP, 0 = as uploaded)", 0, 4, 0.25, 1, { advanced: true }),
               seed
             ],
-            description: "A still image from the official MiniMax H3 Image model \u2014 text to image, or add reference images (up to 9) for reference to image. The prompt format follows the mode (T2I / R2I)."
+            description: "A still image from the official MiniMax H3 Image model \u2014 text to image, or add reference images (up to 9) or an Asset Library card (For H3 output; @names become <Picture N>) for reference to image. The prompt format follows the mode (T2I / R2I)."
           },
           {
             id: "character-sheet",
@@ -3827,7 +3827,7 @@ var init_i18n_cards = __esm({
       "Prompt \u2192 Music \u2192 Listen": "\uD504\uB86C\uD504\uD2B8 \u2192 \uC74C\uC545 \u2192 \uB4E3\uAE30",
       "Size (MP, multiples of 32)": "\uD06C\uAE30 (MP, 32\uC758 \uBC30\uC218)",
       "Reference image size (MP, 0 = as uploaded)": "\uB808\uD37C\uB7F0\uC2A4 \uC774\uBBF8\uC9C0 \uD06C\uAE30 (MP, 0 = \uC6D0\uBCF8 \uADF8\uB300\uB85C)",
-      "A still image from the official MiniMax H3 Image model \u2014 text to image, or add reference images (up to 9) for reference to image. The prompt format follows the mode (T2I / R2I).": "\uACF5\uC2DD MiniMax H3 Image \uBAA8\uB378\uB85C \uB9CC\uB4DC\uB294 \uC815\uC9C0 \uC774\uBBF8\uC9C0\uC785\uB2C8\uB2E4. \uAE00\uB9CC \uC4F0\uBA74 \uD14D\uC2A4\uD2B8\u2192\uC774\uBBF8\uC9C0, \uB808\uD37C\uB7F0\uC2A4 \uC774\uBBF8\uC9C0(\uCD5C\uB300 9\uC7A5)\uB97C \uBD99\uC774\uBA74 \uB808\uD37C\uB7F0\uC2A4\u2192\uC774\uBBF8\uC9C0\uB85C \uB3D9\uC791\uD558\uACE0, \uD504\uB86C\uD504\uD2B8 \uD615\uC2DD\uB3C4 \uBAA8\uB4DC\uC5D0 \uB9DE\uAC8C \uBC14\uB01D\uB2C8\uB2E4.",
+      "A still image from the official MiniMax H3 Image model \u2014 text to image, or add reference images (up to 9) or an Asset Library card (For H3 output; @names become <Picture N>) for reference to image. The prompt format follows the mode (T2I / R2I).": "\uACF5\uC2DD MiniMax H3 Image \uBAA8\uB378\uB85C \uB9CC\uB4DC\uB294 \uC815\uC9C0 \uC774\uBBF8\uC9C0\uC785\uB2C8\uB2E4. \uAE00\uB9CC \uC4F0\uBA74 \uD14D\uC2A4\uD2B8\u2192\uC774\uBBF8\uC9C0, \uB808\uD37C\uB7F0\uC2A4 \uC774\uBBF8\uC9C0(\uCD5C\uB300 9\uC7A5)\uB098 \uC5D0\uC14B \uB77C\uC774\uBE0C\uB7EC\uB9AC \uCE74\uB4DC(For H3 \uCD9C\uB825, @\uC774\uB984\uC740 <Picture N>\uC73C\uB85C \uBC14\uB01C)\uB97C \uBD99\uC774\uBA74 \uB808\uD37C\uB7F0\uC2A4\u2192\uC774\uBBF8\uC9C0\uB85C \uB3D9\uC791\uD558\uACE0, \uD504\uB86C\uD504\uD2B8 \uD615\uC2DD\uB3C4 \uBAA8\uB4DC\uC5D0 \uB9DE\uAC8C \uBC14\uB01D\uB2C8\uB2E4.",
       "ReCaVSR": "ReCaVSR",
       "RelayVSR": "RelayVSR",
       "Transformer (models/recavsr; none = the first one found)": "\uD2B8\uB79C\uC2A4\uD3EC\uBA38 (models/recavsr, none = \uCC98\uC74C \uCC3E\uC740 \uAC83)",
@@ -10069,12 +10069,47 @@ var EXTRA_RUNNERS = {
     const p = c.p;
     const s = useSettings.getState();
     const refs = [];
-    for (const a of c.inputs("image").slice(0, 9)) refs.push(await ensureInput(a));
-    let prompt = c.text("prompt");
+    const refLines = [];
+    let tags = [];
+    const lib = (() => {
+      try {
+        const t2 = c.inputs("assets")[0]?.text;
+        const j = t2 ? JSON.parse(t2) : null;
+        return j?.kind === "assetlib" ? j : null;
+      } catch {
+        return null;
+      }
+    })();
+    if (lib) {
+      c.progress(1, "loading library references\u2026");
+      const r = await resolveRefs(lib.project ? "project" : "assets", lib.project || void 0, lib.ids ?? []);
+      if (r.errors?.length) throw new Error(r.errors.map((e) => e.message).join("; "));
+      const att = r.attached ?? [];
+      const bad = att.find((a) => a.kind !== "image" && a.kind !== "set");
+      if (bad) throw new Error(`Image Generate (H3) takes pictures only \u2014 "${bad.name}" is a ${bad.kind}`);
+      if (att.length > 9) throw new Error("At most 9 reference pictures fit in one H3 image");
+      for (const [i, a] of att.entries()) {
+        const blob = await fetchBlob(libFile(a.id));
+        const ext = blob.type.includes("jpeg") ? "jpg" : blob.type.includes("webp") ? "webp" : "png";
+        refs.push((await uploadToInput(blob, `h3img_asset_${a.id}.${ext}`)).filename);
+        const label = a.label || `<Picture ${i + 1}>`;
+        for (const n2 of [a.mention, a.alias, a.name]) if (n2) tags.push([`@${n2}`, label]);
+        refLines.push(`Reference Media: ${label}, aspect_ratio unavailable. (Image pixels are not attached on this route; it shows: ${a.name}.)`);
+      }
+      tags = tags.sort((x, y) => y[0].length - x[0].length);
+      if (c.inputs("image").length) c.progress(1, "the Asset Library is connected: the image port is not used");
+    } else {
+      for (const a of c.inputs("image").slice(0, 9)) refs.push(await ensureInput(a));
+      refs.forEach((_, i) => refLines.push(`Reference Media: <Picture ${i + 1}>, aspect_ratio unavailable. (Image pixels are not attached on this route.)`));
+    }
+    const toTags = (t2) => tags.reduce((acc, [tok, lab]) => acc.replace(new RegExp(tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}_])", "gu"), lab), t2);
+    let prompt = toTags(c.text("prompt"));
     if (p.auto_enhance && prompt) {
       c.progress(1, "enhancing prompt\u2026");
-      const style = { ...formatFor(c.def.id, c.engineId, refs.length > 0), aesthetic: NO_AESTHETIC, extra_instructions: "Dialogue: sentences wrapped in <d> </d> are spoken lines in their original language. Use the text inside <d> </d> exactly as it is - never translate, never rewrite, never remove the <d> </d> markers." };
-      prompt = await runLlm({ system: "", prompt, style, where: "bottom" }) || prompt;
+      const ar = str(p.aspect, "1:1").split(" ")[0] || "adaptive";
+      const input = refs.length ? [...refLines, `User Editing Instruction: "${prompt}"`, `User Aspect Ratio Selection: ${ar}`].join("\n") : prompt;
+      const style = { ...formatFor(c.def.id, c.engineId, refs.length > 0), aesthetic: NO_AESTHETIC, extra_instructions: refs.length ? refLines.join("\n") : "Dialogue: sentences wrapped in <d> </d> are spoken lines in their original language. Use the text inside <d> </d> exactly as it is - never translate, never rewrite, never remove the <d> </d> markers." };
+      prompt = toTags(await runLlm({ system: "", prompt: input, style, where: "bottom" }) || prompt);
     }
     const pvCfg = await previewFor(c.node.id, "taeh3", true);
     const g = await buildH3ImageGraph({
@@ -11421,7 +11456,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.37.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.38.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

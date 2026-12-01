@@ -2,6 +2,14 @@
 
 형식: 버전 · 날짜 / 추가 · 변경 · 수정. 버전은 `package.json`, `mcp/server.ts`와 같습니다.
 
+## 2.38.0 — 2026-12-01 (노드 v1.61.0 이식)
+
+### 추가
+- Image Generate (H3) 카드에 **Asset Library 입력**: 에셋 라이브러리 카드의 For H3 출력을 연결하면 그 그림들(최대 9장)이 레퍼런스가 됩니다. 프롬프트의 `@이름`은 생성할 때 `<Picture N>`으로 바뀌고, 그림은 ComfyUI input에 `h3img_asset_<id>.<확장자>`로 올라갑니다. 라이브러리가 연결되면 이미지 입력은 쓰지 않습니다.
+
+### 수정
+- H3 이미지 R2I 자동 향상: 서버가 공식 프롬프트로 바꾸며 추가 지시를 버리므로, 입력을 공식 R2I 모양(`Reference Media` 줄 + `User Editing Instruction` + `User Aspect Ratio Selection`)으로 보냅니다.
+
 ## 2.37.0 — 2026-11-25
 ### 추가
 - Moss Image I2I Depth · EDIT (노드 SPEC_RELAY_MOSS_I2I_DEPTH_EDIT): Image Edit 카드의 새 엔진 "Moss Image — I2I Depth"(MoGe 윤곽/깊이 + 컨트롤 LoRA)와 "Moss Image — EDIT"(소스 + 참조 3장, 엣지 LoRA, MP 크기). LoRA·MoGe 모델은 비워 두면 설치된 것에서 자동 선택. EDIT 용 프롬프트 다듬기 문구 포함.
