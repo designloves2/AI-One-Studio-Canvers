@@ -3,7 +3,7 @@ import { styleCatalog } from './promptStyle';
 import { useEffect, useState } from 'react';
 import { getJson } from './http';
 import { objectInfo } from './comfy';
-import { getModels, FAMILIES, type Family } from './studio';
+import { clearStudioCache, getModels, FAMILIES, type Family } from './studio';
 
 // shown until ComfyUI own list arrives (and kept if it cannot): the complete KSampler lists, not a short selection
 const FALLBACK: Record<string, string[]> = {
@@ -36,6 +36,8 @@ async function load(source: string): Promise<string[]> {
   if (source === 'promptformats') { const c = await styleCatalog(); return ['auto', ...c.formats]; }
   if (source === 'promptaesthetics') { return (await styleCatalog()).aesthetics; }
   if (source === 'modelpatches') { const i = await objectInfo('ModelPatchLoader'); return ['none', ...(i?.ModelPatchLoader?.input?.required?.name?.[0] ?? [])]; }
+  if (source === 'moge') { const i = await objectInfo('LoadMoGeModel'); const o = i?.LoadMoGeModel?.input?.required?.model_name; return ['none', ...((Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options) ?? [])]; }
+  if (source === 'editformats') { const i = await objectInfo('TextEncodeMOSSImageEdit'); const o = i?.TextEncodeMOSSImageEdit?.input?.required?.edit_format; const l = (Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options) ?? []; return l.length ? l : ['Moss-Image-Edit', 'ai-toolkit', 'ai-toolkit (kv_cache off)']; }
   if (source === 'bboxdetectors') { const i = await objectInfo('UltralyticsDetectorProvider'); return ['none', ...(i?.UltralyticsDetectorProvider?.input?.required?.model_name?.[0] ?? [])]; }
   if (source === 'facedetectors') {
     const l = await getJson<{ face_detectors?: string[] }>('/minimax_h3_one/models');
@@ -66,14 +68,40 @@ export function loadOptions(source: string): Promise<string[]> {
 }
 export const resetOptions = () => memo.clear();
 
-/** options for a select control: static list, or fetched (with `fallback` shown meanwhile) */
+// Fresh lists: ComfyUI reads the model folders on every request, so a list is fetched again when a drop-down is pointed at / focused
+// and when the window comes back. All drop-downs share one 3 s window; the cards redraw only when a list really changed.
+const listeners = new Set<() => void>();
+let lastRefresh = 0; let refreshing: Promise<void> | null = null;
+export function refreshOptions(): Promise<void> {
+  if (refreshing) return refreshing;
+  if (Date.now() - lastRefresh < 3000) return Promise.resolve();
+  lastRefresh = Date.now();
+  const sources = [...memo.keys()];
+  refreshing = (async () => {
+    clearStudioCache();
+    const before = new Map(await Promise.all(sources.map(async (k) => [k, JSON.stringify(await memo.get(k)!.catch(() => []))] as const)));
+    let changed = false;
+    await Promise.all(sources.map(async (k) => {
+      try { const l = await load(k); if (JSON.stringify(l) !== before.get(k)) { memo.set(k, Promise.resolve(l)); changed = true; } } catch { /* keep the old list */ }
+    }));
+    if (changed) for (const f of listeners) f();
+  })().finally(() => { refreshing = null; });
+  return refreshing;
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('focus', () => { void refreshOptions(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void refreshOptions(); });
+}
+
+/** options for a select control: static list, or fetched (with `fallback` shown meanwhile); follows refreshOptions */
 export function useOptions(source: string | undefined, fallback: string[]): string[] {
   const [opts, setOpts] = useState<string[]>(source ? (FALLBACK[source] ?? fallback) : fallback);
   useEffect(() => {
     if (!source) { setOpts(fallback); return; }
     let live = true;
-    void loadOptions(source).then((o) => { if (live && o.length) setOpts(o); });
-    return () => { live = false; };
+    const get = () => void loadOptions(source).then((o) => { if (live && o.length) setOpts((prev) => (JSON.stringify(prev) === JSON.stringify(o) ? prev : o)); });
+    get(); listeners.add(get);
+    return () => { live = false; listeners.delete(get); };
   }, [source]);
   return opts;
 }

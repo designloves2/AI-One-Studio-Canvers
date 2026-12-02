@@ -3,7 +3,7 @@
 import { migrateTiledParams } from '../backend/tiledMigrate';
 import type { Asset, Primitive } from '../types';
 import type { Ctx } from './run';
-import { assetFromFile, ensureInput, runPrompt } from '../backend/comfy';
+import { assetFromFile, ensureInput, fetchBlob, runPrompt, uploadToInput } from '../backend/comfy';
 import { getJson } from '../backend/http';
 import { DEFAULT_OPT, ONE_TAKE_OVERLAP_SEC, copyToInput, type H3Options } from '../backend/h3';
 import { buildPostGraph, type PostStep, type RecaVsrParams, type RelayVsrParams, type RtxSize } from '../backend/post';
@@ -210,12 +210,39 @@ export const EXTRA_RUNNERS: Record<string, Runner> = {
   // ---------------- H3 still image
   'h3-image': async (c) => {
     const p = c.p; const s = useSettings.getState();
-    const refs: string[] = []; for (const a of c.inputs('image').slice(0, 9)) refs.push(await ensureInput(a));
-    let prompt = c.text('prompt');
+    const refs: string[] = []; const refLines: string[] = [];
+    let tags: [string, string][] = [];   // library @token -> <Picture N> (node v1.61.0)
+    const lib = (() => { try { const t = c.inputs('assets')[0]?.text; const j = t ? JSON.parse(t) : null; return j?.kind === 'assetlib' ? j as { project?: string; ids?: string[] } : null; } catch { return null; } })();
+    if (lib) {   // Asset Library source: its pictures replace the image port (each uploaded to input as h3img_asset_<id>.<ext>)
+      c.progress(1, 'loading library references…');
+      const r = await resolveRefs(lib.project ? 'project' : 'assets', lib.project || undefined, lib.ids ?? []);
+      if (r.errors?.length) throw new Error(r.errors.map((e) => e.message).join('; '));
+      const att = r.attached ?? [];
+      const bad = att.find((a) => a.kind !== 'image' && a.kind !== 'set'); if (bad) throw new Error(`Image Generate (H3) takes pictures only — "${bad.name}" is a ${bad.kind}`);
+      if (att.length > 9) throw new Error('At most 9 reference pictures fit in one H3 image');
+      for (const [i, a] of att.entries()) {
+        const blob = await fetchBlob(libFile(a.id));
+        const ext = blob.type.includes('jpeg') ? 'jpg' : blob.type.includes('webp') ? 'webp' : 'png';
+        refs.push((await uploadToInput(blob, `h3img_asset_${a.id}.${ext}`)).filename);
+        const label = a.label || `<Picture ${i + 1}>`;
+        for (const n of [a.mention, a.alias, a.name]) if (n) tags.push([`@${n}`, label]);
+        refLines.push(`Reference Media: ${label}, aspect_ratio unavailable. (Image pixels are not attached on this route; it shows: ${a.name}.)`);
+      }
+      tags = tags.sort((x, y) => y[0].length - x[0].length);
+      if (c.inputs('image').length) c.progress(1, 'the Asset Library is connected: the image port is not used');
+    } else {
+      for (const a of c.inputs('image').slice(0, 9)) refs.push(await ensureInput(a));
+      refs.forEach((_, i) => refLines.push(`Reference Media: <Picture ${i + 1}>, aspect_ratio unavailable. (Image pixels are not attached on this route.)`));
+    }
+    const toTags = (t: string) => tags.reduce((acc, [tok, lab]) => acc.replace(new RegExp(tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}_])', 'gu'), lab), t);
+    let prompt = toTags(c.text('prompt'));
     if (p.auto_enhance && prompt) {   // Prompt Enhance with the format of the mode (T2I / R2I), right before generating
       c.progress(1, 'enhancing prompt…');
-      const style = { ...formatFor(c.def.id, c.engineId, refs.length > 0), aesthetic: NO_AESTHETIC, extra_instructions: 'Dialogue: sentences wrapped in <d> </d> are spoken lines in their original language. Use the text inside <d> </d> exactly as it is - never translate, never rewrite, never remove the <d> </d> markers.' };
-      prompt = (await runLlm({ system: '', prompt, style, where: 'bottom' })) || prompt;
+      // the server swaps in the official H3 Image system prompt and drops extra_instructions, so R2I goes in the official input shape
+      const ar = str(p.aspect, '1:1').split(' ')[0] || 'adaptive';
+      const input = refs.length ? [...refLines, `User Editing Instruction: "${prompt}"`, `User Aspect Ratio Selection: ${ar}`].join('\n') : prompt;
+      const style = { ...formatFor(c.def.id, c.engineId, refs.length > 0), aesthetic: NO_AESTHETIC, extra_instructions: refs.length ? refLines.join('\n') : 'Dialogue: sentences wrapped in <d> </d> are spoken lines in their original language. Use the text inside <d> </d> exactly as it is - never translate, never rewrite, never remove the <d> </d> markers.' };
+      prompt = toTags((await runLlm({ system: '', prompt: input, style, where: 'bottom' })) || prompt);
     }
     const pvCfg = await previewFor(c.node.id, 'taeh3', true);   // the Model Preview card on this card's Live preview output (one still frame)
     const g = await buildH3ImageGraph({

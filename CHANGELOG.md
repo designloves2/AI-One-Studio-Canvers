@@ -2,6 +2,28 @@
 
 형식: 버전 · 날짜 / 추가 · 변경 · 수정. 버전은 `package.json`, `mcp/server.ts`와 같습니다.
 
+## 2.38.1 — 2026-12-01
+
+### 변경
+- 모델·LoRA 목록 자동 갱신: 카드의 선택 상자에 마우스를 올리거나 포커스할 때, 그리고 창으로 돌아올 때 목록을 다시 받아 옵니다(3초에 한 번, 바뀌었을 때만 다시 그림). 쓰는 중에 폴더에 넣은 모델·LoRA 가 새로고침 없이 보입니다. 골라 둔 이름이 폴더에서 사라져도 그 이름은 남습니다.
+
+## 2.38.0 — 2026-12-01 (노드 v1.61.0 이식)
+
+### 추가
+- Image Generate (H3) 카드에 **Asset Library 입력**: 에셋 라이브러리 카드의 For H3 출력을 연결하면 그 그림들(최대 9장)이 레퍼런스가 됩니다. 프롬프트의 `@이름`은 생성할 때 `<Picture N>`으로 바뀌고, 그림은 ComfyUI input에 `h3img_asset_<id>.<확장자>`로 올라갑니다. 라이브러리가 연결되면 이미지 입력은 쓰지 않습니다.
+
+### 수정
+- H3 이미지 R2I 자동 향상: 서버가 공식 프롬프트로 바꾸며 추가 지시를 버리므로, 입력을 공식 R2I 모양(`Reference Media` 줄 + `User Editing Instruction` + `User Aspect Ratio Selection`)으로 보냅니다.
+
+## 2.37.0 — 2026-11-25
+### 추가
+- Moss Image I2I Depth · EDIT (노드 SPEC_RELAY_MOSS_I2I_DEPTH_EDIT): Image Edit 카드의 새 엔진 "Moss Image — I2I Depth"(MoGe 윤곽/깊이 + 컨트롤 LoRA)와 "Moss Image — EDIT"(소스 + 참조 3장, 엣지 LoRA, MP 크기). LoRA·MoGe 모델은 비워 두면 설치된 것에서 자동 선택. EDIT 용 프롬프트 다듬기 문구 포함.
+- Turbo Mode: 설정 → 이미지 모델에서 모델 종류별로 Turbo LoRA(+강도)를 정해 두면, 이미지 카드의 Turbo Mode 스위치를 켤 때 그 LoRA 가 LoRA 맨 앞에 자동으로 붙습니다(LoRA 슬롯 값은 그대로). 설정에 터보 LoRA 가 없으면 스위치는 비활성.
+
+## 2.36.2 — 2026-11-25
+### 수정
+- 이 PC에 로컬 LLM 모델 파일(.gguf·텍스트 인코더)이 없을 때, 내부 자리표시자(NO_GGUF_FILES…) 대신 "모델을 넣거나 OpenRouter / Connect Custom 으로 바꾸세요" 안내가 나옵니다. 기본 백엔드는 이미 Connect Custom 입니다.
+
 ## 2.36.1 — 2026-11-18
 
 ### 수정

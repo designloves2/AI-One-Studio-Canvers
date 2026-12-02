@@ -3,7 +3,8 @@ import { fieldFill, fieldStale } from '../backend/bilingual';
 import { koParams, protectWords, translateLlm, useTranslating, whileTranslating } from '../backend/translate';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type TextareaHTMLAttributes } from 'react';
 import type { ParamDef, Primitive } from '../types';
-import { useOptions } from '../backend/options';
+import { useSettings } from '../store/settings';
+import { refreshOptions, useOptions } from '../backend/options';
 import { t } from '../i18n';
 
 /** where a long text field keeps its Korean view (the KO / EN button, node v1.49.0): the card's params and a setter */
@@ -137,12 +138,19 @@ function SelectControl({ def, value, onChange }: Props) {
   const opts = useOptions(def.control.source, def.control.options);
   const list = opts.includes(String(value)) ? opts : [String(value), ...opts];
   // long lists (LoRAs, models) get a search field on top; short ones (aspect ratio ...) stay a plain list
-  return <SearchSelect value={String(value)} options={list} labels={def.control.labels} onChange={onChange} searchAt={def.control.source ? 0 : 8} />;
+  return <SearchSelect value={String(value)} options={list} labels={def.control.labels} onChange={onChange} searchAt={def.control.source ? 0 : 8} onPeek={def.control.source ? () => void refreshOptions() : undefined} />;
 }
 
 function TextInput({ value, onChange }: { value: string; onChange(v: string): void }) {
   const ime = useComposing(value, onChange);
   return <input className="nodrag" type="text" value={ime.value} onChange={ime.onChange} onCompositionStart={ime.onCompositionStart} onCompositionEnd={ime.onCompositionEnd} onKeyDown={(e) => e.stopPropagation()} />;
+}
+
+function TurboSwitch({ def, value, onChange }: { def: ParamDef; value: Primitive; onChange(v: boolean): void }) {
+  const lora = useSettings((s) => s.models[def.turboFor ?? '']?.turboLora);
+  const usable = !!lora && lora !== 'none';
+  const on = !!value && usable;
+  return <div className="switch-row" title={usable ? `Turbo LoRA: ${lora}` : 'Pick a Turbo LoRA in Settings → Image models to enable this switch.'}><button type="button" disabled={!usable} style={usable ? undefined : { opacity: 0.45, cursor: 'not-allowed' }} className={`switch nodrag ${on ? 'on' : ''}`} onClick={() => onChange(!value)} aria-pressed={on}><i /></button><span className="switch-note">{usable ? t(def.note ?? '') : 'no Turbo LoRA'}</span></div>;
 }
 
 export function ParamControl({ def, value, onChange, bil }: Props) {
@@ -167,6 +175,7 @@ export function ParamControl({ def, value, onChange, bil }: Props) {
       );
     case 'select': return <SelectControl def={def} value={value} onChange={onChange} />;
     case 'toggle':
+      if (def.turboFor) return <TurboSwitch def={def} value={value} onChange={onChange} />;
       return <div className="switch-row"><button type="button" className={`switch nodrag ${value ? 'on' : ''}`} onClick={() => onChange(!value)} aria-pressed={!!value}><i /></button>{def.note && <span className="switch-note">{t(def.note)}</span>}</div>;
     case 'seed': {
       const n = Number(value);
