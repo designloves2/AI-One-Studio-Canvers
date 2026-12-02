@@ -16,7 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
-        window.title = "AI ONE Studio Canvers"
+        let ver = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
+        window.title = "AI ONE Studio Canvers" + (ver.isEmpty ? "" : " v\(ver)")
         window.minSize = NSSize(width: min(900, size.width), height: min(600, size.height))
         window.contentView = web.view
         window.setFrameAutosaveName("main")
