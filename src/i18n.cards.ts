@@ -83,6 +83,7 @@ export const KO_CARDS: Record<string, string> = {
   'High quality 2nd pass (latent upscale)': '고품질 2차 패스 (래턴트 업스케일)', '2nd pass steps': '2차 스텝', 'Fizgig single-frame latent': 'Fizgig 단일 프레임 래턴트',
   'Change amount': '변경 정도', 'Trim overlap (s)': '겹침 자르기 (초)', 'Beats — one per line:  start-end: prompt  (seconds)': '비트 — 한 줄에 하나:  시작-끝: 프롬프트 (초)', 'Image times (s), in the order connected': '이미지 시간 (초), 연결한 순서대로', 'Pin the last image to the end': '마지막 이미지를 끝에 고정',
   // asset library
+  'Manage categories': '카테고리 관리', 'Drag to reorder. etc is fixed (it cannot be renamed or deleted). Names: a-z, 0-9, _ (up to 32).': '끌어서 순서를 바꿉니다. etc 는 고정이라 이름 변경·삭제를 할 수 없습니다. 이름: a-z, 0-9, _ (최대 32자).', 'New category': '새 카테고리', Add: '추가', move: '이동', to: '→',
   'Search': '검색', 'All categories': '모든 카테고리', '— pick assets below —': '— 아래에서 에셋 선택 —', 'Category for new assets': '새 에셋 카테고리', 'Register files…': '파일 등록…', Use: '사용', 'No assets yet — register some files.': '아직 에셋이 없습니다 — 파일을 등록하세요.',
   'Connect a video first': '먼저 영상을 연결하세요', 'Scanning… (nothing else should be rendering)': '스캔 중… (다른 렌더가 없어야 합니다)', 'none picked': '선택 없음',
   // context menu

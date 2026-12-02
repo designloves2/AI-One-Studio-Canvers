@@ -3800,6 +3800,12 @@ var init_i18n_cards = __esm({
       "Image times (s), in the order connected": "\uC774\uBBF8\uC9C0 \uC2DC\uAC04 (\uCD08), \uC5F0\uACB0\uD55C \uC21C\uC11C\uB300\uB85C",
       "Pin the last image to the end": "\uB9C8\uC9C0\uB9C9 \uC774\uBBF8\uC9C0\uB97C \uB05D\uC5D0 \uACE0\uC815",
       // asset library
+      "Manage categories": "\uCE74\uD14C\uACE0\uB9AC \uAD00\uB9AC",
+      "Drag to reorder. etc is fixed (it cannot be renamed or deleted). Names: a-z, 0-9, _ (up to 32).": "\uB04C\uC5B4\uC11C \uC21C\uC11C\uB97C \uBC14\uAFC9\uB2C8\uB2E4. etc \uB294 \uACE0\uC815\uC774\uB77C \uC774\uB984 \uBCC0\uACBD\xB7\uC0AD\uC81C\uB97C \uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. \uC774\uB984: a-z, 0-9, _ (\uCD5C\uB300 32\uC790).",
+      "New category": "\uC0C8 \uCE74\uD14C\uACE0\uB9AC",
+      Add: "\uCD94\uAC00",
+      move: "\uC774\uB3D9",
+      to: "\u2192",
       "Search": "\uAC80\uC0C9",
       "All categories": "\uBAA8\uB4E0 \uCE74\uD14C\uACE0\uB9AC",
       "\u2014 pick assets below \u2014": "\u2014 \uC544\uB798\uC5D0\uC11C \uC5D0\uC14B \uC120\uD0DD \u2014",
@@ -9486,6 +9492,8 @@ async function registerAsset(file, category, name, subcategory) {
   if (!j.ok) throw new Error(j.detail ?? j.code ?? "register failed");
   return j.asset;
 }
+var FALLBACK_CATS = ["character", "background", "prop", "etc"];
+var catList = FALLBACK_CATS.map((name) => ({ name, count: 0 }));
 var deleteAsset = (id) => postJson(`${BASE}/assets/${id}/delete`, { force: false });
 
 // src/engine/more.ts
@@ -11493,7 +11501,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.38.1" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.39.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

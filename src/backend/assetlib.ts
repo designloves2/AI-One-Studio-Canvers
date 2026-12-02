@@ -36,7 +36,37 @@ export async function registerAsset(file: File, category: string, name?: string,
   return j.asset as LibAsset;
 }
 export interface LibInfo { categories: string[]; asset_count: number }
-export const libCategories = () => libInfo().then((i) => (Array.isArray(i.categories) ? (i.categories as string[]) : ['character', 'background', 'prop', 'etc']));
+const FALLBACK_CATS = ['character', 'background', 'prop', 'etc'];
+export const FIXED_CATEGORY = 'etc';   // cannot be renamed or deleted (it can be moved)
+/** Live category list (node a96bfd4 / v1.64.0): names in the library's own order, with how many assets each holds. */
+let catList: { name: string; count: number }[] = FALLBACK_CATS.map((name) => ({ name, count: 0 }));
+const catListeners = new Set<() => void>();
+const setCats = (l: { name: string; count: number }[]) => { if (JSON.stringify(l) !== JSON.stringify(catList)) { catList = l; for (const f of catListeners) f(); } };
+export const categoryCounts = () => catList;
+export const onCategoriesChanged = (fn: () => void) => { catListeners.add(fn); return () => { catListeners.delete(fn); }; };
+export async function loadCategories(): Promise<string[]> {
+  try {
+    const r = await getJson<{ ok?: boolean; categories?: { name: string; count: number }[] }>(`${BASE}/categories`);
+    if (Array.isArray(r.categories)) setCats(r.categories);
+  } catch {   // an older node without the route: the plain name list from /info
+    try { const i = await libInfo(); if (Array.isArray(i.categories)) setCats((i.categories as string[]).map((name) => ({ name, count: 0 }))); } catch { /* keep what we have */ }
+  }
+  return catList.map((c) => c.name);
+}
+export const libCategories = loadCategories;
+export type CategoryReply = { ok: boolean; code?: string; detail?: string };
+async function catCall(path: string, body: Record<string, unknown>): Promise<CategoryReply> {
+  try {
+    const r = await fetch(url(`${BASE}/categories${path}`), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({ ok: false, code: `HTTP ${r.status}` })) as CategoryReply & { categories?: { name: string; count: number }[] };
+    if (j.ok && Array.isArray(j.categories)) setCats(j.categories);
+    return j;
+  } catch (e) { return { ok: false, code: 'ERROR', detail: (e as Error).message }; }
+}
+export const addCategory = (name: string) => catCall('/add', { name });
+export const renameCategory = (name: string, new_name: string) => catCall('/rename', { name, new_name });
+export const deleteCategory = (name: string, move_to: string) => catCall('/delete', { name, move_to });
+export const orderCategories = (names: string[]) => catCall('/order', { names });
 /** rename / move / retag; the server moves the file when name or category changes */
 export const updateAsset = (id: number, fields: { name?: string; category?: string; tags?: string; note?: string }) =>
   postJson<{ ok: boolean; asset: LibAsset }>(`${BASE}/assets/${id}/update`, fields);

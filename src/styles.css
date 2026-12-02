@@ -853,3 +853,9 @@ button.save-state.dirty { cursor: pointer; } button.save-state.dirty:hover { bac
 .ptab-edit { flex: 1; min-width: 0; width: 140px; height: 24px; padding: 0 6px; font-size: 12.5px; font-weight: 600; border: 1px solid var(--acc); border-radius: 5px; background: var(--bg); color: inherit; outline: none; }
 .toolbar .tidy { width: auto; min-width: 30px; padding: 0 10px; white-space: nowrap; flex: none; }
 .subbar .project-btn { cursor: text; } .subbar .project-btn .ptab-edit { width: 220px; }
+
+.dlg.catmgr { width: min(520px, 94vw); max-width: none; display: flex; flex-direction: column; gap: 10px; } .dlg.catmgr h3 { margin: 0; }
+.cm-list { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow: auto; }
+.cm-row { border: 1px solid var(--line, #3a3a3a); border-radius: 8px; padding: 4px 8px; } .cm-row.drag { opacity: .5; }
+.cm-main { display: flex; align-items: center; gap: 6px; } .cm-grip { cursor: grab; opacity: .6; } .cm-name { flex: 1; } .cm-count { min-width: 36px; text-align: right; }
+.cm-del { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 0 2px; }

@@ -1,8 +1,9 @@
 // Asset Library manager (side menu): browse registered characters / backgrounds / props. Registering and editing happen in popups.
 // The Asset Library card and prompts use these as @name.
 import { useEffect, useMemo, useState } from 'react';
-import { libCategories, libThumb, listAssets, type LibAsset } from '../backend/assetlib';
+import { categoryCounts, libCategories, libThumb, listAssets, onCategoriesChanged, type LibAsset } from '../backend/assetlib';
 import { AssetDialog } from './AssetDialog';
+import { CategoryManager } from './CategoryManager';
 import { assetKey, useIsBlurred, useSensitive } from '../backend/sensitive';
 import { useT } from '../i18n';
 
@@ -17,12 +18,13 @@ export function LibraryPanel() {
   const [err, setErr] = useState('');
   /** undefined = closed, null = register new, asset = edit */
   const [dlg, setDlg] = useState<LibAsset | null | undefined>(undefined);
+  const [mgr, setMgr] = useState(false);
 
   const load = async () => {
     try { setAssets(await listAssets()); setErr(''); setCats(await libCategories()); }
     catch (e) { setErr(`${(e as Error).message} — is ComfyUI-TJ_NODE installed?`); }
   };
-  useEffect(() => { void load(); void useSensitive.getState().load(); }, []);
+  useEffect(() => { void load(); void useSensitive.getState().load(); return onCategoriesChanged(() => { const n = categoryCounts().map((c) => c.name); setCats(n); setCat((c) => (c && !n.includes(c) ? '' : c)); }); }, []);
   const revealAll = useSensitive((st) => st.revealAll);
 
   const shown = useMemo(() => assets.filter((a) => (!cat || a.category === cat) && (!q || a.name.toLowerCase().includes(q.toLowerCase()) || tagsOf(a).toLowerCase().includes(q.toLowerCase()))), [assets, cat, q]);
@@ -38,12 +40,14 @@ export function LibraryPanel() {
       <div className="lib-cats">
         <button className={`chip${!cat ? ' on' : ''}`} onClick={() => setCat('')}>{T('All categories')}</button>
         {cats.map((c) => <button key={c} className={`chip${cat === c ? ' on' : ''}`} onClick={() => setCat(c)}>{c}</button>)}
+        <button className="chip" title={T('Manage categories')} onClick={() => setMgr(true)}>⚙ {T('Manage categories')}</button>
       </div>
       {err && <p className="status bad">{err}</p>}
       <div className="lib-grid">
         {shown.map((a) => <LibTile key={a.id} a={a} onOpen={() => setDlg(a)} />)}
       </div>
       {!shown.length && !err && <p className="muted">{T('No assets yet — register some files.')}</p>}
+      {mgr && <CategoryManager onClose={() => setMgr(false)} onChange={() => void load()} />}
       {dlg !== undefined && <AssetDialog key={dlg?.id ?? 'new'} asset={dlg ?? undefined} cats={cats.length ? cats : ['character', 'background', 'prop', 'etc']} onClose={() => setDlg(undefined)} onChanged={() => void load()} />}
     </div>
   );
