@@ -97,6 +97,15 @@ export async function ensureGraphEnglish(report?: (text: string) => void): Promi
   }
 }
 
+/** One card's field, before it is used: Korean typed or edited after the English is translated first. */
+export async function ensureCardEnglish(id: string, key: string): Promise<void> {
+  const node = useGraph.getState().nodes.find((n) => n.id === id);
+  if (!node || !getUseKo() || !fieldNeedsEnglish(node.params, key)) return;
+  const obj: Record<string, any> = { ...node.params, [key]: node.params[key] ?? '' };
+  const protect = await protectWords();
+  if (await whileTranslating(id, key, 'en', () => ensureEnglish(obj, key, translateLlm(), { protect }))) for (const k of [key, koKey(key), newestKey(key)]) useGraph.getState().setParam(id, k, obj[k] ?? '');
+}
+
 // Which field is being translated right now and into which language (node: translatingTo / onTranslating / whileTranslating).
 // A field is told apart by its card id + key (a card's params object is a new object on every render).
 const translating = new Map<string, 'ko' | 'en'>();

@@ -3345,6 +3345,8 @@ var init_i18n_cards = __esm({
       "Legacy: load original STUDIO_ONE panels": "\uB808\uAC70\uC2DC: \uC6D0\uBCF8 STUDIO_ONE \uD328\uB110 \uBD88\uB7EC\uC624\uAE30",
       "Adds the old all-in-one panels as extra nodes (reload needed). Off = card nodes only.": "\uC608\uC804 \uD1B5\uC9DC \uD328\uB110\uC744 \uCD94\uAC00 \uB178\uB4DC\uB85C \uBD88\uB7EC\uC635\uB2C8\uB2E4(\uC0C8\uB85C\uACE0\uCE68 \uD544\uC694). \uAEBC\uC9D0 = \uCE74\uB4DC \uB178\uB4DC\uB9CC.",
       // cards
+      "Prompt Enhance": "\uD504\uB86C\uD504\uD2B8 \uAC15\uD654",
+      "Save the current prompt into Prompt Preset": "\uC9C0\uAE08 \uD504\uB86C\uD504\uD2B8\uB97C Prompt Preset \uC5D0 \uC800\uC7A5",
       "Camera Control": "\uCE74\uBA54\uB77C \uCEE8\uD2B8\uB864",
       "Wire into the Camera input of a Prompt card: the camera sentence is added to the prompt when an image is generated.": "\uD504\uB86C\uD504\uD2B8 \uCE74\uB4DC\uC758 \uCE74\uBA54\uB77C \uC785\uB825\uC5D0 \uC5F0\uACB0\uD558\uBA74, \uC774\uBBF8\uC9C0\uB97C \uC0DD\uC131\uD560 \uB54C \uCE74\uBA54\uB77C \uBB38\uC7A5\uC774 \uD504\uB86C\uD504\uD2B8\uC5D0 \uBD99\uC2B5\uB2C8\uB2E4.",
       "Restart ComfyUI?": "ComfyUI \uB97C \uC7AC\uC2DC\uC791\uD560\uAE4C\uC694?",
@@ -11640,7 +11642,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.40.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.41.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

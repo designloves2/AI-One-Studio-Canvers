@@ -1,4 +1,4 @@
-// Under the Prompt card's text: ✨ Enhance (model-aware, sees the connected reference images), ✎ Refine (change an
+// Under the Prompt card's text: ⌨️ Save Prompt, ✨ Prompt Enhance (model-aware, sees the connected reference images), ✎ Refine (change an
 // existing prompt from a typed instruction) and ⚙ options (target model format / aesthetic / extra instructions).
 import { useEffect, useState } from 'react';
 import { useGraph } from '../store/graph';
@@ -7,8 +7,12 @@ import { downstreamImages, enhanceWithImages } from '../backend/refEnhance';
 import { AUTO, NO_AESTHETIC, downstreamTarget, styleCatalog, styleOf, type StyleCatalog } from '../backend/promptStyle';
 import { runRefine } from '../ui/refine';
 import { cameraForLlm } from '../backend/camera';
-import { fillKoLater, putEnglish } from '../backend/translate';
+import { ensureCardEnglish, fillKoLater, putEnglish } from '../backend/translate';
+import { openSaveDialog } from '../camera/save_prompt.js';
+import { byId, engineFor } from '../registry';
 import { useT } from '../i18n';
+
+const POOLS: Record<string, string> = { krea2: 'krea2', zimage: 'zimage', klein: 'klein', sdxl: 'sdxl', anima: 'anima', moss: 'moss', qwen21: 'qwen21', qwen: 'qwen2511' };
 
 export function PromptTools({ id }: { id: string }) {
   const T = useT();
@@ -31,11 +35,30 @@ export function PromptTools({ id }: { id: string }) {
   };
   const current = () => String(useGraph.getState().nodes.find((n) => n.id === id)?.params.text ?? '');
 
+  // the preset list of the image tool this prompt feeds (STUDIO_ONE "Prompt Preset" pools)
+  const pool = (() => {
+    const { nodes, edges } = useGraph.getState();
+    for (const e of edges.filter((x) => x.source === id)) {
+      const t = nodes.find((n) => n.id === e.target); const def = t && byId.get(t.defId);
+      const family = def && engineFor(def, t!.engineId)?.family;
+      if (family && POOLS[family]) return POOLS[family];
+    }
+    return '';
+  })();
+  const savePrompt = async () => {
+    setErr('');
+    try { await ensureCardEnglish(id, 'text'); } catch (e) { setErr((e as Error).message); return; }   // presets hold the English prompt
+    if (!current().trim()) { setErr('Nothing to save yet — write a prompt first.'); return; }
+    openSaveDialog(pool, current().trim());
+  };
+
   const enhance = async () => {
+    setErr('');
+    try { await ensureCardEnglish(id, 'text'); } catch (e) { setErr((e as Error).message); return; }
     const cur = current();
     const hasImages = downstreamImages(id).images.length > 0;
-    if (!hasImages && !cur.trim()) { setErr(T('Write a prompt first.')); return; }
-    await withBusy('enhancing…', async () => {
+    if (!hasImages && !cur.trim()) { setErr('Nothing to enhance yet — write a prompt first.'); return; }
+    await withBusy('Prompt: Enhance…', async () => {
       const style = styleOf(id, useGraph.getState().nodes.find((n) => n.id === id)!.params);
       const { images } = downstreamImages(id);
       const cam = await cameraForLlm(id);   // a wired Camera Control card goes with the request
@@ -61,9 +84,10 @@ export function PromptTools({ id }: { id: string }) {
   return (
     <div className="prompt-tools nodrag">
       <div className="enhance-row">
-        <button className="btn" disabled={busy} onClick={() => void enhance()}>{busy ? '…' : '✨ ' + T('Enhance')}</button>
+        <button className="btn" disabled={busy} onClick={() => void enhance()}>{busy ? '…' : '✨ ' + T('Prompt Enhance')}</button>
         <button className="btn" disabled={busy} onClick={() => void refine()}>✎ {T('Refine')}</button>
         <button className={`btn${open ? ' active' : ''}`} title={T('Prompt options')} onClick={() => setOpen(!open)}>⚙</button>
+        {pool && <button className="btn" disabled={busy} title={T('Save the current prompt into Prompt Preset')} onClick={() => void savePrompt()}>⌨️ Save Prompt</button>}
         {prev !== null && <button className="btn" onClick={() => { putEnglish(id, 'text', prev); if (p.cameraApplied) set('cameraApplied', ''); void fillKoLater(id, 'text'); setPrev(null); }}>{T('Restore')}</button>}
         {downstreamImages(id).images.length > 0 && <label className="switch-note" title={T('Use the existing text (merge the box with the images)')}><input type="checkbox" checked={useExisting} onChange={(e) => { setUseExisting(e.target.checked); try { localStorage.setItem('canvers.enhance_use_existing', e.target.checked ? '1' : '0'); } catch { /* not remembered */ } }} /> {T('Use the existing text (merge the box with the images)')}</label>}
         {err && <span className="error-inline">{err}</span>}
