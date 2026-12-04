@@ -6,6 +6,7 @@ import { runLlm } from '../backend/llm';
 import { downstreamImages, enhanceWithImages } from '../backend/refEnhance';
 import { AUTO, NO_AESTHETIC, downstreamTarget, styleCatalog, styleOf, type StyleCatalog } from '../backend/promptStyle';
 import { runRefine } from '../ui/refine';
+import { cameraForLlm } from '../backend/camera';
 import { fillKoLater, putEnglish } from '../backend/translate';
 import { useT } from '../i18n';
 
@@ -37,10 +38,12 @@ export function PromptTools({ id }: { id: string }) {
     await withBusy('enhancing…', async () => {
       const style = styleOf(id, useGraph.getState().nodes.find((n) => n.id === id)!.params);
       const { images } = downstreamImages(id);
+      const cam = await cameraForLlm(id);   // a wired Camera Control card goes with the request
+      const join = (text: string) => [text, cam.sentence].filter(Boolean).join('\n\n');
       const out = images.length
-        ? await enhanceWithImages({ idea: useExisting ? cur : '', images: images.map((x) => x.asset), purpose: style.purpose, modelStyle: style, progress: (pct, label) => useGraph.getState().setRuntime(id, { status: 'running', pct, label }) })
-        : await runLlm({ system: '', prompt: cur, style });
-      if (out) { setPrev(cur); putEnglish(id, 'text', out); void fillKoLater(id, 'text'); }
+        ? await enhanceWithImages({ idea: join(useExisting ? cur : ''), images: images.map((x) => x.asset), purpose: style.purpose, modelStyle: style, progress: (pct, label) => useGraph.getState().setRuntime(id, { status: 'running', pct, label }) })
+        : await runLlm({ system: '', prompt: join(cur), style });
+      if (out) { setPrev(cur); putEnglish(id, 'text', out); cam.mark(out); void fillKoLater(id, 'text'); }
     });
   };
 
@@ -49,8 +52,10 @@ export function PromptTools({ id }: { id: string }) {
     if (!cur.trim()) { setErr(T('Write a prompt first.')); return; }
     setErr('');
     const style = styleOf(id, useGraph.getState().nodes.find((n) => n.id === id)!.params);
-    const accepted = await runRefine(cur, (instruction) => runLlm({ system: '', prompt: cur, refine: instruction, style }));
-    if (accepted) { setPrev(cur); putEnglish(id, 'text', accepted.text, accepted.ko); void fillKoLater(id, 'text'); }
+    let cam: Awaited<ReturnType<typeof cameraForLlm>>;
+    try { cam = await cameraForLlm(id); } catch (e) { setErr((e as Error).message); return; }
+    const accepted = await runRefine(cur, (instruction) => runLlm({ system: '', prompt: [cur, cam.sentence].filter(Boolean).join('\n\n'), refine: instruction, style }));
+    if (accepted) { setPrev(cur); putEnglish(id, 'text', accepted.text, accepted.ko); cam.mark(accepted.text); void fillKoLater(id, 'text'); }
   };
 
   return (
@@ -59,7 +64,7 @@ export function PromptTools({ id }: { id: string }) {
         <button className="btn" disabled={busy} onClick={() => void enhance()}>{busy ? '…' : '✨ ' + T('Enhance')}</button>
         <button className="btn" disabled={busy} onClick={() => void refine()}>✎ {T('Refine')}</button>
         <button className={`btn${open ? ' active' : ''}`} title={T('Prompt options')} onClick={() => setOpen(!open)}>⚙</button>
-        {prev !== null && <button className="btn" onClick={() => { putEnglish(id, 'text', prev); void fillKoLater(id, 'text'); setPrev(null); }}>{T('Restore')}</button>}
+        {prev !== null && <button className="btn" onClick={() => { putEnglish(id, 'text', prev); if (p.cameraApplied) set('cameraApplied', ''); void fillKoLater(id, 'text'); setPrev(null); }}>{T('Restore')}</button>}
         {downstreamImages(id).images.length > 0 && <label className="switch-note" title={T('Use the existing text (merge the box with the images)')}><input type="checkbox" checked={useExisting} onChange={(e) => { setUseExisting(e.target.checked); try { localStorage.setItem('canvers.enhance_use_existing', e.target.checked ? '1' : '0'); } catch { /* not remembered */ } }} /> {T('Use the existing text (merge the box with the images)')}</label>}
         {err && <span className="error-inline">{err}</span>}
       </div>

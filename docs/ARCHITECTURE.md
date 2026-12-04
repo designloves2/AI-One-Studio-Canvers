@@ -24,6 +24,7 @@ ComfyUI :8188  ── 표준 API: /prompt /ws /upload/image /view /history /obje
 | OpenRouter 키/모델 | `POST /tj_studio_one/llm/config` |
 | Connect Custom 연결 시험·키 전달 | `POST /tj_shared/custom_llm/connect` (역할 `img_enhance`, `img_i2p`) |
 | LLM 설정 서버 저장 | `GET/POST /tj_shared/llm_settings` (이 앱은 `canvers_llm_*` 키만 사용) |
+| Camera Control 카드의 카메라 문장 | `POST /tj/camera/preview` (ComfyUI-TJ_NODE v2.32.0+, `src/backend/camera.ts`) |
 
 ## 코드 지도 (`src/`)
 

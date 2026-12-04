@@ -264,6 +264,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .dlg.refine h3 { margin: 0 0 4px; } .dlg.refine textarea { width: 100%; min-height: 64px; background: var(--bg); border: 1px solid var(--line2); border-radius: 6px; padding: 6px 8px; outline: none; resize: vertical; }
 .refine-cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .refine-cmp pre { margin: 4px 0 0; white-space: pre-wrap; word-break: break-word; font: 12px/1.45 inherit; background: var(--bg); border: 1px solid var(--line2); border-radius: 6px; padding: 8px; max-height: 38vh; overflow: auto; user-select: text; }
 @media (max-width: 700px) { .refine-cmp { grid-template-columns: 1fr; } }
+.camera-body { display: flex; flex-direction: column; gap: 6px; }
 .prompt-tools { display: flex; flex-direction: column; gap: 6px; } .prompt-tools .enhance-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .prompt-opts { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--bg); border: 1px solid var(--line2); border-radius: 8px; }
 .prompt-opts select, .prompt-opts textarea { width: 100%; background: var(--bg2); border: 1px solid var(--line2); border-radius: 6px; padding: 4px 6px; min-width: 0; } .prompt-opts textarea { min-height: 44px; resize: none; }

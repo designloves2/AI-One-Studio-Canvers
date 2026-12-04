@@ -1,5 +1,6 @@
 // Runners for the card-style nodes: LoRA / H3 option cards / Asset Library, the Postprocess steps,
 // Face Refine and Character Sheet.  Every node here talks to ComfyUI through the STUDIO_ONE / TJ_NODE API.
+import { withCamera } from '../backend/camera';
 import { migrateTiledParams } from '../backend/tiledMigrate';
 import type { Asset, Primitive } from '../types';
 import type { Ctx } from './run';
@@ -244,6 +245,8 @@ export const EXTRA_RUNNERS: Record<string, Runner> = {
       const style = { ...formatFor(c.def.id, c.engineId, refs.length > 0), aesthetic: NO_AESTHETIC, extra_instructions: refs.length ? refLines.join('\n') : 'Dialogue: sentences wrapped in <d> </d> are spoken lines in their original language. Use the text inside <d> </d> exactly as it is - never translate, never rewrite, never remove the <d> </d> markers.' };
       prompt = toTags((await runLlm({ system: '', prompt: input, style, where: 'bottom' })) || prompt);
     }
+    const cam = await withCamera(c.inputs('prompt'), c.text('prompt'), prompt, refs.length > 0);
+    prompt = cam.prompt;
     const pvCfg = await previewFor(c.node.id, 'taeh3', true);   // the Model Preview card on this card's Live preview output (one still frame)
     const g = await buildH3ImageGraph({
       refs, prompt, aspect: str(p.aspect, '1:1'), megapixels: num(p.final_mp, 1.5), refMp: num(p.ref_mp, 1), steps: num(p.steps, 6),
@@ -251,7 +254,8 @@ export const EXTRA_RUNNERS: Record<string, Runner> = {
       loras: cardLoras(c), seed: withLegacySeed(c), models: s.video, saveSubfolder: s.saveSubfolder, stem: 'MMH3', preview: pvCfg,
     });
     const res = await runPrompt(g.graph, { onProgress: c.progress, signal: c.signal, previewKey: pvCfg?.key, onPreview: c.preview });
-    return [assetFromFile(outFile(res.raw, g.save), 'image', 'image')];
+    const out = assetFromFile(outFile(res.raw, g.save), 'image', 'image');
+    return [cam.record ? { ...out, meta: { ...out.meta, ...cam.record } } : out];
   },
 
   // ---------------- LTX Director (timeline)

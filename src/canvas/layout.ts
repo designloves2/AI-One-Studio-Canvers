@@ -16,9 +16,9 @@ export interface LayoutOptions {
 }
 
 /** cards that show no picture / video (their height is just their controls and text) */
-const TEXT_ONLY = new Set(['prompt', 'note', 'h3-turbo', 'import-audio']);
+const TEXT_ONLY = new Set(['camera-control', 'prompt', 'note', 'h3-turbo', 'import-audio']);
 /** the height of the card without its picture / video */
-const BASE_H: Record<string, number> = { prompt: 300, note: 170, 'h3-turbo': 460, 'image-generate': 440, 'image-edit': 440, outpaint: 440, 'video-generate': 520, 'video-stitch': 400, 'video-audio': 400, 'music-generate': 520, import: 140, 'import-video': 140, 'import-audio': 220 };
+const BASE_H: Record<string, number> = { 'camera-control': 660, prompt: 300, note: 170, 'h3-turbo': 460, 'image-generate': 440, 'image-edit': 440, outpaint: 440, 'video-generate': 520, 'video-stitch': 400, 'video-audio': 400, 'music-generate': 520, import: 140, 'import-video': 140, 'import-audio': 220 };
 
 function ratioOf(aspect: unknown): number {
   const m = /^(\d+(?:\.\d+)?)\s*[:/x]\s*(\d+(?:\.\d+)?)$/.exec(String(aspect ?? '').trim());

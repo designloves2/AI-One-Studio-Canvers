@@ -9,8 +9,8 @@ var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __esm = (fn, res) => function __init() {
   return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
 };
-var __commonJS = (cb, mod) => function __require() {
-  return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+var __commonJS = (cb, mod2) => function __require() {
+  return mod2 || (0, cb[__getOwnPropNames(cb)[0]])((mod2 = { exports: {} }).exports, mod2), mod2.exports;
 };
 var __export = (target, all) => {
   for (var name in all)
@@ -24,13 +24,13 @@ var __copyProps = (to, from, except, desc) => {
   }
   return to;
 };
-var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+var __toESM = (mod2, isNodeMode, target) => (target = mod2 != null ? __create(__getProtoOf(mod2)) : {}, __copyProps(
   // If the importer is in node compatibility mode or this is not an ESM
   // file that has been converted to a CommonJS file using a Babel-
   // compatible transform (i.e. "__esModule" has not been set), then set
   // "default" to the CommonJS "module.exports" for node compatibility.
-  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
-  mod
+  isNodeMode || !mod2 || !mod2.__esModule ? __defProp(target, "default", { value: mod2, enumerable: true }) : target,
+  mod2
 ));
 
 // node_modules/zustand/esm/vanilla.mjs
@@ -2533,10 +2533,20 @@ var init_registry = __esm({
         title: "Prompt",
         category: "Text / LLM",
         kind: "source",
-        inputs: [{ id: "vars", label: "Add-ons", type: "text", optional: true, multi: true }],
+        inputs: [{ id: "vars", label: "Add-ons", type: "text", optional: true, multi: true }, { id: "camera", label: "Camera", type: "pipe", optional: true }],
         outputs: [P.textOut()],
         params: [text("text", "Prompt", "", true)],
         description: "Free text. Anything wired into Add-ons is appended."
+      },
+      {
+        id: "camera-control",
+        title: "Camera Control",
+        category: "Text / LLM",
+        kind: "source",
+        inputs: [],
+        outputs: [{ id: "camera", label: "Camera", type: "pipe" }],
+        params: [],
+        description: "Wire into the Camera input of a Prompt card: the camera sentence is added to the prompt when an image is generated."
       },
       {
         id: "concat",
@@ -3335,6 +3345,8 @@ var init_i18n_cards = __esm({
       "Legacy: load original STUDIO_ONE panels": "\uB808\uAC70\uC2DC: \uC6D0\uBCF8 STUDIO_ONE \uD328\uB110 \uBD88\uB7EC\uC624\uAE30",
       "Adds the old all-in-one panels as extra nodes (reload needed). Off = card nodes only.": "\uC608\uC804 \uD1B5\uC9DC \uD328\uB110\uC744 \uCD94\uAC00 \uB178\uB4DC\uB85C \uBD88\uB7EC\uC635\uB2C8\uB2E4(\uC0C8\uB85C\uACE0\uCE68 \uD544\uC694). \uAEBC\uC9D0 = \uCE74\uB4DC \uB178\uB4DC\uB9CC.",
       // cards
+      "Camera Control": "\uCE74\uBA54\uB77C \uCEE8\uD2B8\uB864",
+      "Wire into the Camera input of a Prompt card: the camera sentence is added to the prompt when an image is generated.": "\uD504\uB86C\uD504\uD2B8 \uCE74\uB4DC\uC758 \uCE74\uBA54\uB77C \uC785\uB825\uC5D0 \uC5F0\uACB0\uD558\uBA74, \uC774\uBBF8\uC9C0\uB97C \uC0DD\uC131\uD560 \uB54C \uCE74\uBA54\uB77C \uBB38\uC7A5\uC774 \uD504\uB86C\uD504\uD2B8\uC5D0 \uBD99\uC2B5\uB2C8\uB2E4.",
       "Restart ComfyUI?": "ComfyUI \uB97C \uC7AC\uC2DC\uC791\uD560\uAE4C\uC694?",
       "Running / waiting jobs": "\uC2E4\uD589 \uC911 / \uB300\uAE30 \uC911 \uC791\uC5C5",
       "they will be stopped": "\uC911\uB2E8\uB429\uB2C8\uB2E4",
@@ -8646,6 +8658,185 @@ function need(v, what) {
   return v;
 }
 
+// src/camera/camera_panel.js
+init_i18n();
+
+// src/camera/camera_scene.js
+var DEFAULT_STATE = {
+  version: 1,
+  azimuth: 0,
+  subject_heading: 0,
+  height: "standing",
+  angle: "eye",
+  lateral: "center",
+  distance: "waist",
+  frame_pos: "none",
+  lens: "50",
+  focus: "none"
+};
+var HEIGHTS = [["ground", "\uBC14\uB2E5"], ["waist", "\uD5C8\uB9AC", true], ["seated", "\uC549\uC740 \uB208\uB192\uC774"], ["standing", "\uC120 \uB208\uB192\uC774"], ["above", "\uBA38\uB9AC \uC704"], ["overhead", "\uBC14\uB85C \uC704"]];
+var ANGLES = { ground: ["low", "eye"], waist: ["eye", "low", "high"], seated: ["eye", "low", "high"], standing: ["eye", "low", "high"], above: ["high", "eye"], overhead: ["high"] };
+var DISTANCES = [["ecu", "\uCD08\uADFC\uC811"], ["cu", "\uC5BC\uAD74"], ["mcu", "\uAC00\uC2B4 \uC704"], ["waist", "\uD5C8\uB9AC \uC704", true], ["knee", "\uBB34\uB98E \uC704", true], ["full", "\uC804\uC2E0"], ["wide", "\uC6D0\uACBD"]];
+var LATERALS = [["center", "\uC911\uC559"], ["left", "\uC67C\uCABD\uC73C\uB85C"], ["right", "\uC624\uB978\uCABD\uC73C\uB85C"], ["shoulder", "\uC5B4\uAE68 \uB108\uBA38"]];
+var FRAMES = [["none", "\uC9C0\uC815 \uC548 \uD568"], ["left", "\uC67C\uCABD 1/3"], ["center", "\uC911\uC559"], ["right", "\uC624\uB978\uCABD 1/3"]];
+var LENSES = [["none", "\uC9C0\uC815 \uC548 \uD568"], ["24", "24mm"], ["35", "35mm"], ["50", "50mm"], ["85", "85mm"], ["135", "135mm"]];
+var FOCUSES = [["none", "\uC9C0\uC815 \uC548 \uD568"], ["eyes", "\uB208", true], ["subject", "\uC778\uBB3C \uC804\uCCB4"], ["deep", "\uC804\uCCB4 \uC120\uBA85"]];
+var mod = (a, n2) => (a % n2 + n2) % n2;
+function normalizeState(raw) {
+  let data = raw;
+  if (typeof data === "string") {
+    try {
+      data = JSON.parse(data || "{}");
+    } catch (_) {
+      data = {};
+    }
+  }
+  const st = { ...DEFAULT_STATE };
+  if (data && typeof data === "object") {
+    for (const key of ["azimuth", "subject_heading"]) {
+      const v = Number(data[key]);
+      if (Number.isFinite(v)) st[key] = mod(Math.round(v / 45) * 45, 360);
+    }
+    const lists = { height: HEIGHTS, distance: DISTANCES, lateral: LATERALS, frame_pos: FRAMES, lens: LENSES, focus: FOCUSES };
+    for (const [key, list] of Object.entries(lists)) {
+      if (list.some((o) => o[0] === String(data[key]))) st[key] = String(data[key]);
+    }
+    st.angle = data.angle;
+  }
+  if (!ANGLES[st.height].includes(st.angle)) st.angle = ANGLES[st.height][0];
+  if (st.distance === "wide" && st.focus === "eyes") st.focus = "subject";
+  return st;
+}
+
+// src/camera/camera_panel.js
+async function preview(state, reference) {
+  const r = await fetch("/tj/camera/preview", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ state: normalizeState(state), reference: !!reference, base_prompt: "" })
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const d = await r.json();
+  if (!d.ok || !d.camera_prompt) throw new Error(d.detail || d.error || "empty");
+  return d.camera_prompt;
+}
+
+// src/backend/camera.ts
+init_graph();
+
+// src/backend/refEnhance.ts
+init_graph();
+init_registry();
+
+// src/canvas/helpers.ts
+init_registry();
+init_graph();
+function portAssets(node, port) {
+  const def = byId.get(node.defId);
+  if (!def) return node.results;
+  const p = port ?? def.outputs[0]?.id;
+  return node.results.filter((a) => def.outputs.length === 1 || (a.port ?? def.outputs[0]?.id) === p);
+}
+function activeAsset(node, port) {
+  const list = portAssets(node, port);
+  return list[Math.min(node.activeResult, list.length - 1)] ?? list[0];
+}
+function shownAsset(nodes, edges, src, handle2, depth = 0) {
+  const a = activeAsset(src, handle2);
+  if (a || depth > 6 || !["preview", "export", "router"].includes(src.defId)) return a;
+  const up = edges.find((e) => e.target === src.id);
+  const from = up && nodes.find((n2) => n2.id === up.source);
+  return from ? shownAsset(nodes, edges, from, up.sourceHandle, depth + 1) : void 0;
+}
+
+// src/backend/refEnhance.ts
+function downstreamImages(nodeId) {
+  const { nodes, edges } = useGraph.getState();
+  const images = [];
+  let purpose = "Image";
+  const seen = /* @__PURE__ */ new Set();
+  for (const e of edges.filter((x) => x.source === nodeId)) {
+    const target = nodes.find((n2) => n2.id === e.target);
+    const def = target && byId.get(target.defId);
+    if (!target || !def) continue;
+    if (def.category === "Video") purpose = "Video";
+    for (const inp of def.inputs.filter((i) => i.type === "image")) {
+      for (const ie of edges.filter((x) => x.target === target.id && x.targetHandle === inp.id)) {
+        const src = nodes.find((n2) => n2.id === ie.source);
+        const a = src && shownAsset(nodes, edges, src, ie.sourceHandle);
+        if (src && a && a.type === "image" && !seen.has(a.id)) {
+          seen.add(a.id);
+          images.push({ asset: a, from: src.id });
+        }
+      }
+    }
+  }
+  return { images, purpose };
+}
+var DESCRIBE = "Describe this image for a reference-based video/image prompt in 1-2 short sentences: who or what it shows (appearance, hair, clothing, colours), pose, setting. Output ONLY the description.";
+async function enhanceWithImages(o) {
+  const imgs = o.images.slice(0, 9);
+  const descs = [];
+  for (let i = 0; i < imgs.length; i++) {
+    o.progress?.(10 + Math.round(i / imgs.length * 60), `looking at @image${i + 1}\u2026`);
+    descs.push(await runLlm({ system: DESCRIBE, prompt: "Describe this image.", images: [imgs[i]] }));
+  }
+  o.progress?.(80, "writing\u2026");
+  const refRules = [
+    `The generator receives ${imgs.length} reference image${imgs.length > 1 ? "s" : ""}. They are numbered in the order they are connected and MUST be referred to by these exact tokens in the prompt:`,
+    ...descs.map((d, i) => `@image${i + 1}: ${d}`),
+    '- Use the @imageN tokens (not "the first image") wherever the prompt talks about those subjects, e.g. "@image1 walks toward @image2".',
+    "- Do not re-describe what each image already shows in detail; say what they DO, how they move/interact, camera and light."
+  ].join("\n");
+  if (o.modelStyle) {
+    return runLlm({ system: "", prompt: o.idea, style: { ...o.modelStyle, extra_instructions: [o.modelStyle.extra_instructions, refRules].filter(Boolean).join("\n") } });
+  }
+  const system = [enhanceInstruction(o.purpose, o.style ?? "", o.english ?? true), refRules].join("\n");
+  return runLlm({ system, prompt: o.idea });
+}
+
+// src/backend/camera.ts
+var parse = (s) => {
+  try {
+    return s ? JSON.parse(String(s)) : null;
+  } catch {
+    return null;
+  }
+};
+var cameraStateOf = (params) => normalizeState(parse(params.camera));
+var cameraOnOf = (params) => params.cameraOn !== false;
+var sig = (state, reference) => JSON.stringify([normalizeState(state), reference]);
+var words = (text3) => new Set(text3.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2));
+function similar(marked, current) {
+  const a = words(marked), b = words(current);
+  if (!a.size) return false;
+  let hit = 0;
+  for (const w of a) if (b.has(w)) hit++;
+  return hit / a.size >= 0.5;
+}
+function isApplied(mark, state, reference, prompt) {
+  const m = parse(mark);
+  return !!m && m.sig === sig(state, reference) && similar(String(m.text), prompt);
+}
+async function cameraSentence(state, reference) {
+  try {
+    return await preview(state, reference);
+  } catch (e) {
+    throw new Error(`Camera Control: could not get the camera sentence from /tj/camera/preview (${e.message}). ComfyUI-TJ_NODE v2.32.0 or later is needed.`);
+  }
+}
+async function withCamera(inputs, written, prompt, reference) {
+  const meta = inputs.map((a) => a.meta).find((m) => m?.camera);
+  if (!meta?.camera) return { prompt };
+  const state = meta.camera;
+  const record = (sentence2, sent2) => ({ camera: state, cameraSentence: sentence2, sentPrompt: sent2 });
+  if (isApplied(meta.cameraApplied, state, reference, written)) return { prompt, record: record("", prompt) };
+  const sentence = await cameraSentence(state, reference);
+  if (prompt.includes(sentence)) return { prompt, record: record(sentence, prompt) };
+  const sent = [prompt.trim(), sentence].filter(Boolean).join("\n\n");
+  return { prompt: sent, record: record(sentence, sent) };
+}
+
 // src/engine/more.ts
 init_tiledMigrate();
 init_comfy();
@@ -9901,7 +10092,7 @@ async function runLtxUpscaleCore(c) {
 
 // src/engine/more.ts
 init_comfy();
-var parse = (a) => {
+var parse2 = (a) => {
   try {
     return a?.text ? JSON.parse(a.text) : null;
   } catch {
@@ -9910,12 +10101,12 @@ var parse = (a) => {
 };
 var real4 = (l) => !!l.name && l.name !== "none" && l.strength !== 0;
 function cardLoras(c) {
-  return c.inputs("loras").flatMap((a) => parse(a)?.items ?? []).filter(real4);
+  return c.inputs("loras").flatMap((a) => parse2(a)?.items ?? []).filter(real4);
 }
 function h3Cards(c) {
   const out = {};
   for (const a of c.inputs("cards")) {
-    const j = parse(a);
+    const j = parse2(a);
     if (j?.kind === "turbo") out.turbo = j;
     else if (j?.kind === "speed") out.speed = j;
     else if (j?.kind === "lock") out.lock = j;
@@ -10069,7 +10260,7 @@ var ppUpscale = async (c) => {
 var EXTRA_RUNNERS = {
   // ---------------- cards
   "lora-card": async (c) => {
-    const upstream2 = c.inputs("lora_in").flatMap((a) => parse(a)?.items ?? []);
+    const upstream2 = c.inputs("lora_in").flatMap((a) => parse2(a)?.items ?? []);
     const mine = { name: str(c.p.lora, "none"), strength: num2(c.p.strength, 1) };
     return [textAsset(JSON.stringify({ kind: "lora", items: [...upstream2, ...real4(mine) ? [mine] : []] }), "lora")];
   },
@@ -10156,6 +10347,8 @@ var EXTRA_RUNNERS = {
       const style = { ...formatFor(c.def.id, c.engineId, refs.length > 0), aesthetic: NO_AESTHETIC, extra_instructions: refs.length ? refLines.join("\n") : "Dialogue: sentences wrapped in <d> </d> are spoken lines in their original language. Use the text inside <d> </d> exactly as it is - never translate, never rewrite, never remove the <d> </d> markers." };
       prompt = toTags(await runLlm({ system: "", prompt: input, style, where: "bottom" }) || prompt);
     }
+    const cam = await withCamera(c.inputs("prompt"), c.text("prompt"), prompt, refs.length > 0);
+    prompt = cam.prompt;
     const pvCfg = await previewFor(c.node.id, "taeh3", true);
     const g = await buildH3ImageGraph({
       refs,
@@ -10178,7 +10371,8 @@ var EXTRA_RUNNERS = {
       preview: pvCfg
     });
     const res = await runPrompt(g.graph, { onProgress: c.progress, signal: c.signal, previewKey: pvCfg?.key, onPreview: c.preview });
-    return [assetFromFile(outFile(res.raw, g.save), "image", "image")];
+    const out = assetFromFile(outFile(res.raw, g.save), "image", "image");
+    return [cam.record ? { ...out, meta: { ...out.meta, ...cam.record } } : out];
   },
   // ---------------- LTX Director (timeline)
   "ltx-director": async (c) => {
@@ -10387,77 +10581,6 @@ beats at (s): ${secs.join(", ")}`)];
     return [assetFromFile(outFile(r2.raw, gg.save), "image", "image"), assetFromFile(vf, "video", "video")];
   }
 };
-
-// src/backend/refEnhance.ts
-init_graph();
-init_registry();
-
-// src/canvas/helpers.ts
-init_registry();
-init_graph();
-function portAssets(node, port) {
-  const def = byId.get(node.defId);
-  if (!def) return node.results;
-  const p = port ?? def.outputs[0]?.id;
-  return node.results.filter((a) => def.outputs.length === 1 || (a.port ?? def.outputs[0]?.id) === p);
-}
-function activeAsset(node, port) {
-  const list = portAssets(node, port);
-  return list[Math.min(node.activeResult, list.length - 1)] ?? list[0];
-}
-function shownAsset(nodes, edges, src, handle2, depth = 0) {
-  const a = activeAsset(src, handle2);
-  if (a || depth > 6 || !["preview", "export", "router"].includes(src.defId)) return a;
-  const up = edges.find((e) => e.target === src.id);
-  const from = up && nodes.find((n2) => n2.id === up.source);
-  return from ? shownAsset(nodes, edges, from, up.sourceHandle, depth + 1) : void 0;
-}
-
-// src/backend/refEnhance.ts
-function downstreamImages(nodeId) {
-  const { nodes, edges } = useGraph.getState();
-  const images = [];
-  let purpose = "Image";
-  const seen = /* @__PURE__ */ new Set();
-  for (const e of edges.filter((x) => x.source === nodeId)) {
-    const target = nodes.find((n2) => n2.id === e.target);
-    const def = target && byId.get(target.defId);
-    if (!target || !def) continue;
-    if (def.category === "Video") purpose = "Video";
-    for (const inp of def.inputs.filter((i) => i.type === "image")) {
-      for (const ie of edges.filter((x) => x.target === target.id && x.targetHandle === inp.id)) {
-        const src = nodes.find((n2) => n2.id === ie.source);
-        const a = src && shownAsset(nodes, edges, src, ie.sourceHandle);
-        if (src && a && a.type === "image" && !seen.has(a.id)) {
-          seen.add(a.id);
-          images.push({ asset: a, from: src.id });
-        }
-      }
-    }
-  }
-  return { images, purpose };
-}
-var DESCRIBE = "Describe this image for a reference-based video/image prompt in 1-2 short sentences: who or what it shows (appearance, hair, clothing, colours), pose, setting. Output ONLY the description.";
-async function enhanceWithImages(o) {
-  const imgs = o.images.slice(0, 9);
-  const descs = [];
-  for (let i = 0; i < imgs.length; i++) {
-    o.progress?.(10 + Math.round(i / imgs.length * 60), `looking at @image${i + 1}\u2026`);
-    descs.push(await runLlm({ system: DESCRIBE, prompt: "Describe this image.", images: [imgs[i]] }));
-  }
-  o.progress?.(80, "writing\u2026");
-  const refRules = [
-    `The generator receives ${imgs.length} reference image${imgs.length > 1 ? "s" : ""}. They are numbered in the order they are connected and MUST be referred to by these exact tokens in the prompt:`,
-    ...descs.map((d, i) => `@image${i + 1}: ${d}`),
-    '- Use the @imageN tokens (not "the first image") wherever the prompt talks about those subjects, e.g. "@image1 walks toward @image2".',
-    "- Do not re-describe what each image already shows in detail; say what they DO, how they move/interact, camera and light."
-  ].join("\n");
-  if (o.modelStyle) {
-    return runLlm({ system: "", prompt: o.idea, style: { ...o.modelStyle, extra_instructions: [o.modelStyle.extra_instructions, refRules].filter(Boolean).join("\n") } });
-  }
-  const system = [enhanceInstruction(o.purpose, o.style ?? "", o.english ?? true), refRules].join("\n");
-  return runLlm({ system, prompt: o.idea });
-}
 
 // src/backend/h3Prompt.ts
 var PREAMBLE = "You rewrite the user's request into a finished prompt for the MiniMax H3 video model. Follow the guide below exactly. Write the prompt in the structure and labels the guide defines, stay grounded in what the request and any image analysis actually show, and output ONLY the finished prompt text - no preamble, no commentary, no code fences.\n\n";
@@ -10818,9 +10941,16 @@ function imageRunner(mode) {
       const style = { ...formatFor(c.def.id, c.engineId), aesthetic: NO_AESTHETIC, extra_instructions: "Dialogue: sentences wrapped in <d> </d> are spoken lines in their original language (a Korean line stays Korean, a Japanese line stays Japanese). Use the text inside <d> </d> exactly as it is - never translate, never rewrite, never remove the <d> </d> markers." };
       job.prompt = await runLlm({ system: "", prompt: job.prompt, style, where: "bottom" }) || job.prompt;
     }
+    let camera;
+    if (m !== "removebg" && m !== "faceswap") {
+      const cam = await withCamera(c.inputs("prompt"), c.text("prompt"), job.prompt, inputFiles.length > 0);
+      job.prompt = cam.prompt;
+      camera = cam.record;
+    }
     const built = await buildImageGraph(job);
     c.progress(2, built.hint);
-    return runGraph(c, built.graph);
+    const out = await runGraph(c, built.graph);
+    return camera ? out.map((a) => ({ ...a, meta: { ...a.meta, ...camera } })) : out;
   };
 }
 var previewOf = (c, tiny) => previewFor(c.node.id, tiny);
@@ -11159,15 +11289,24 @@ var RUNNERS = {
   // ---- sources / data
   prompt: async (c) => {
     const extra = c.inputs("vars").map((a) => a.text ?? "").filter(Boolean);
-    return [textAsset([str(c.p.text), ...extra].filter(Boolean).join("\n"))];
+    const out = textAsset([str(c.p.text), ...extra].filter(Boolean).join("\n"));
+    const camera = c.inputs("camera").map(parseCard).find((j) => j?.kind === "camera" && j.on);
+    if (camera) out.meta = { camera: camera.state, cameraApplied: c.p.cameraApplied };
+    return [out];
   },
+  "camera-control": async (c) => [textAsset(JSON.stringify({ kind: "camera", on: cameraOnOf(c.p), state: cameraStateOf(c.p) }), "camera")],
   "melody-editor": async (c) => {
     const abc = str(c.p.abc);
     if (!abc.trim()) throw new Error("Open the editor (double-click the node) and play or draw a melody first");
     return [textAsset(abc, "abc")];
   },
   "text-data": async (c) => [textAsset(str(c.p.text))],
-  concat: async (c) => [textAsset(c.inputs("texts").map((a) => a.text ?? "").filter(Boolean).join(str(c.p.separator, ", ")))],
+  concat: async (c) => {
+    const out = textAsset(c.inputs("texts").map((a) => a.text ?? "").filter(Boolean).join(str(c.p.separator, ", ")));
+    const camera = c.inputs("texts").find((a) => a.meta?.camera);
+    if (camera) out.meta = { camera: camera.meta.camera, cameraApplied: camera.meta.cameraApplied };
+    return [out];
+  },
   number: async (c) => [textAsset(String(num2(c.p.value)), "value")],
   "seed-node": async (c) => [textAsset(String(num2(c.p.value, 0)), "value")],
   toggle: async (c) => [textAsset(c.p.value ? "true" : "false", "value")],
@@ -11501,7 +11640,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.39.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.40.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

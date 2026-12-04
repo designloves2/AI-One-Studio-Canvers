@@ -111,8 +111,10 @@ const edit = (id: string, title: string, params: ParamDef[], description: string
 
 export const REGISTRY: NodeDef[] = [
   // ============================================================ Text / LLM
-  { id: 'prompt', title: 'Prompt', category: 'Text / LLM', kind: 'source', inputs: [{ id: 'vars', label: 'Add-ons', type: 'text', optional: true, multi: true }], outputs: [P.textOut()],
+  { id: 'prompt', title: 'Prompt', category: 'Text / LLM', kind: 'source', inputs: [{ id: 'vars', label: 'Add-ons', type: 'text', optional: true, multi: true }, { id: 'camera', label: 'Camera', type: 'pipe', optional: true }], outputs: [P.textOut()],
     params: [text('text', 'Prompt', '', true)], description: 'Free text. Anything wired into Add-ons is appended.' },
+  { id: 'camera-control', title: 'Camera Control', category: 'Text / LLM', kind: 'source', inputs: [], outputs: [{ id: 'camera', label: 'Camera', type: 'pipe' }],
+    params: [], description: 'Wire into the Camera input of a Prompt card: the camera sentence is added to the prompt when an image is generated.' },
   { id: 'concat', title: 'Prompt Concatenator', category: 'Text / LLM', kind: 'source', inputs: [{ id: 'texts', label: 'Texts', type: 'text', multi: true }], outputs: [P.textOut()],
     params: [text('separator', 'Separator', ', ')], description: 'Join several texts into one.' },
   { id: 'llm-tj', title: 'LLM (TJ)', category: 'Text / LLM', kind: 'llm',

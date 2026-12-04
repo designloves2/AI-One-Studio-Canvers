@@ -12,6 +12,7 @@ import { runNode, stopNode, addImports, download } from '../engine/actions';
 import { importFile, enhanceInstruction } from '../engine/run';
 import { runLlm } from '../backend/llm';
 import { PromptTools, NoteTools } from './PromptTools';
+import { CameraBody } from './CameraBody';
 import { PairApply } from '../director/PairApply';
 import { useSensitive } from '../backend/sensitive';
 import { useSettings } from '../store/settings';
@@ -414,6 +415,7 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
       {def.id === 'prompt' && <PairApply id={id} />}
       {hasAdv && <button className="adv-toggle nodrag" onClick={() => setAdv((v) => !v)}>{adv ? '▾' : '▸'} {T('Advanced')}</button>}
 
+      {def.id === 'camera-control' && <CameraBody id={id} />}
       {def.id === 'melody-editor' && <MelodyBody id={id} />}
       {def.id === 'asset-library' && <AssetLibBody id={id} />}
       {def.id === 'face-refine' && <FacePickBody id={id} />}

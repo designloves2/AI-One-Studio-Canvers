@@ -18,6 +18,7 @@ import { textAsset, num, str, need } from './util';
 import { EXTRA_RUNNERS, cardLoras, h3Cards, h3Opt } from './more';
 import { downstreamImages, enhanceWithImages } from '../backend/refEnhance';
 import { styleOf, formatFor, NO_AESTHETIC } from '../backend/promptStyle';
+import { cameraOnOf, cameraStateOf, withCamera } from '../backend/camera';
 import { autoPromptH3, autoPromptLtx } from '../backend/autoPrompt';
 import { deleteAsset, listAssets, registerAsset } from '../backend/assetlib';
 
@@ -236,9 +237,15 @@ function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
       const style = { ...formatFor(c.def.id, c.engineId), aesthetic: NO_AESTHETIC, extra_instructions: 'Dialogue: sentences wrapped in <d> </d> are spoken lines in their original language (a Korean line stays Korean, a Japanese line stays Japanese). Use the text inside <d> </d> exactly as it is - never translate, never rewrite, never remove the <d> </d> markers.' };
       job.prompt = (await runLlm({ system: '', prompt: job.prompt, style, where: 'bottom' })) || job.prompt;
     }
+    let camera: Record<string, unknown> | undefined;
+    if (m !== 'removebg' && m !== 'faceswap') {
+      const cam = await withCamera(c.inputs('prompt'), c.text('prompt'), job.prompt, inputFiles.length > 0);
+      job.prompt = cam.prompt; camera = cam.record;
+    }
     const built = await buildImageGraph(job);
     c.progress(2, built.hint);
-    return runGraph(c, built.graph);
+    const out = await runGraph(c, built.graph);
+    return camera ? out.map((a) => ({ ...a, meta: { ...a.meta, ...camera } })) : out;
   };
 }
 
@@ -495,15 +502,24 @@ const RUNNERS: Record<string, Runner> = {
   // ---- sources / data
   prompt: async (c) => {
     const extra = c.inputs('vars').map((a) => a.text ?? '').filter(Boolean);
-    return [textAsset([str(c.p.text), ...extra].filter(Boolean).join('\n'))];
+    const out = textAsset([str(c.p.text), ...extra].filter(Boolean).join('\n'));
+    const camera = c.inputs('camera').map(parseCard).find((j) => j?.kind === 'camera' && j.on);
+    if (camera) out.meta = { camera: camera.state, cameraApplied: c.p.cameraApplied };   // added to the prompt by the image card
+    return [out];
   },
+  'camera-control': async (c) => [textAsset(JSON.stringify({ kind: 'camera', on: cameraOnOf(c.p), state: cameraStateOf(c.p) }), 'camera')],
   'melody-editor': async (c) => {
     const abc = str(c.p.abc);
     if (!abc.trim()) throw new Error('Open the editor (double-click the node) and play or draw a melody first');
     return [textAsset(abc, 'abc')];
   },
   'text-data': async (c) => [textAsset(str(c.p.text))],
-  concat: async (c) => [textAsset(c.inputs('texts').map((a) => a.text ?? '').filter(Boolean).join(str(c.p.separator, ', ')))],
+  concat: async (c) => {
+    const out = textAsset(c.inputs('texts').map((a) => a.text ?? '').filter(Boolean).join(str(c.p.separator, ', ')));
+    const camera = c.inputs('texts').find((a) => a.meta?.camera);
+    if (camera) out.meta = { camera: camera.meta!.camera, cameraApplied: camera.meta!.cameraApplied };
+    return [out];
+  },
   number: async (c) => [textAsset(String(num(c.p.value)), 'value')],
   'seed-node': async (c) => [textAsset(String(num(c.p.value, 0)), 'value')],
   toggle: async (c) => [textAsset(c.p.value ? 'true' : 'false', 'value')],
