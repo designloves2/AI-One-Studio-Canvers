@@ -1,4 +1,4 @@
-// Copied unchanged from ComfyUI-TJ_NODE_STUDIO_ONE v1.68.0 web/shared/camera_scene.js (GPL-3.0).
+// Copied unchanged from ComfyUI-TJ_NODE_STUDIO_ONE v1.68.0 (+ 3251333) web/shared/camera_scene.js (GPL-3.0).
 // camera_scene.js — camera state rules and the 3D scene (the ANGLE panel's scene), copied from ComfyUI-TJ_NODE
 // web/tj_camera_panel.js (same author), with one difference besides the exports: the teal arc sets the ANGLE
 // (low / eye / high) and an orange vertical bar at the left edge sets the camera HEIGHT.
@@ -19,7 +19,7 @@ export const FRAMES = [["none", "지정 안 함"], ["left", "왼쪽 1/3"], ["cen
 export const LENSES = [["none", "지정 안 함"], ["24", "24mm"], ["35", "35mm"], ["50", "50mm"], ["85", "85mm"], ["135", "135mm"]];
 export const FOCUSES = [["none", "지정 안 함"], ["eyes", "눈", true], ["subject", "인물 전체"], ["deep", "전체 선명"]];
 
-export const VIEW_NAMES = { 0: "정면", 45: "왼쪽 앞 3/4 (화면 왼쪽 향함)", 90: "왼쪽 옆모습", 135: "왼쪽 뒤 3/4 (화면 왼쪽 향함)", 180: "뒷모습", 225: "오른쪽 뒤 3/4 (화면 오른쪽 향함)", 270: "오른쪽 옆모습", 315: "오른쪽 앞 3/4 (화면 오른쪽 향함)" };
+export const VIEW_NAMES = { 0: "정면", 45: "오른쪽 앞 3/4 (화면 오른쪽 향함)", 90: "오른쪽 옆모습", 135: "오른쪽 뒤 3/4 (화면 오른쪽 향함)", 180: "뒷모습", 225: "왼쪽 뒤 3/4 (화면 왼쪽 향함)", 270: "왼쪽 옆모습", 315: "왼쪽 앞 3/4 (화면 왼쪽 향함)" };
 
 const rad = (d) => (d * Math.PI) / 180;
 const mod = (a, n) => ((a % n) + n) % n;

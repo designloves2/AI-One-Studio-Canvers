@@ -34,7 +34,7 @@ const s = k => STR[lang()][k];
 
 // English labels for the value lists (Korean ones come with camera_scene.js)
 const EN = {
-  azimuth: { 0: "front view", 45: "left front 3/4", 90: "left side", 135: "left rear 3/4", 180: "back view", 225: "right rear 3/4", 270: "right side", 315: "right front 3/4" },
+  azimuth: { 0: "front view", 45: "right front 3/4", 90: "right side", 135: "right rear 3/4", 180: "back view", 225: "left rear 3/4", 270: "left side", 315: "left front 3/4" },
   height: { ground: "ground", waist: "waist", seated: "seated eye", standing: "standing eye", above: "above head", overhead: "overhead" },
   angle: { low: "low angle", eye: "eye level", high: "high angle" },
   distance: { ecu: "extreme close-up", cu: "close-up", mcu: "chest up", waist: "waist up", knee: "knee up", full: "full body", wide: "wide shot" },
@@ -228,11 +228,17 @@ export function createCameraPanel(state, { persist, getReference = () => false, 
   }
   const watcher = setInterval(() => { if (panel.isConnected && panel.style.display !== "none") watchImage(); }, 600);
 
+  // The height never rewrites the angle the user chose: where that angle is impossible (high from the ground, low from
+  // above the head) the nearest possible one stands in, and the chosen one comes back when the height allows it again.
+  let anglePick = null, angleShown = null;
   function change(patch) {
     const cur = normalizeState(state.camera);
+    if (cur.angle !== angleShown) anglePick = cur.angle;   // first change, or the state came from elsewhere
+    if (patch.angle) anglePick = patch.angle;
     const next = { ...cur, ...patch };
-    if (patch.height && patch.height !== cur.height && !ANGLES[next.height].includes(next.angle)) next.angle = ANGLES[next.height][0];
+    next.angle = ANGLES[next.height].includes(anglePick) ? anglePick : nearestAngle(ANGLE_V[anglePick], next.height);
     state.camera = normalizeState(next);
+    angleShown = state.camera.angle;
     persist?.(); refresh();
   }
 

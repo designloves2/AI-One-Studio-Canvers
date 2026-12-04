@@ -19,8 +19,8 @@ git tag --list 'v2.*' --sort=-creatordate | head -3
 | 항목 | 값 |
 |---|---|
 | 최신 커밋 (`main`) | 맥 브랜치 합친 커밋(아래 5절 맨 위) — 이전 값 `f3817ec` (2026-11-21) — 이 문서만 바뀐 커밋은 그 다음에 더 생길 수 있음. **기준은 `git log` 의 마지막 코드/릴리즈 커밋 = `5e95e13`(v2.36.1)** |
-| 최신 릴리즈 태그 | `v2.41.0` — https://github.com/designloves2/AI-One-Studio-Canvers/releases/tag/v2.41.0 |
-| `package.json` 버전 | 2.41.0 (`src-tauri/tauri.conf.json`·`Cargo.toml` 은 빌드 때 이 값으로 맞춰짐) |
+| 최신 릴리즈 태그 | `v2.41.1` — https://github.com/designloves2/AI-One-Studio-Canvers/releases/tag/v2.41.1 |
+| `package.json` 버전 | 2.41.1 (`src-tauri/tauri.conf.json`·`Cargo.toml` 은 빌드 때 이 값으로 맞춰짐) |
 | 맥 앱 코드 상태 | **맥 앱 1.0.0 완료·릴리즈** — `macos/`(Xcode, Swift + WKWebView, 원격 전용). 릴리즈 `mac-v1.0.0`(`Canvers_1.0.0_macos.dmg`). 서명·공증은 아직(ad-hoc, 첫 실행 우클릭 → 열기). `src-tauri/` 는 Windows 전용 그대로(맥에서 안 씀) |
 | 릴리즈에 올라가는 것 | Windows: `v2.x` 릴리즈(`Canvers_<ver>_windows-x64.zip`, `Canvers_<ver>_x64-setup.exe`, `latest.json`) · 맥: **`mac-vX.Y.Z` 릴리즈**(`Canvers_<ver>_macos.dmg`) — 서로 다른 태그, 맥 릴리즈는 `latest` 로 잡히지 않게 해서 Windows 자동 업데이트를 건드리지 않음 |
 | 열린 결정 사항 | Apple Developer 가입·공증(미정), 맥 앱 업데이트를 자동 설치로 바꿀지(지금은 알림 → 내려받기). 맥 시험 못 한 것: 다운로드·영상 재생·한글 입력·단축키 |
@@ -51,6 +51,12 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 맥 할 일: (없음 | git pull 후 빌드/시험 항목 번호)
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
+
+### 2026-12-05 · 커밋 (Release 2.41.1) · 태그 v2.41.1 · 분류 A
+- 요약: 카메라 H 좌/우 이름 바로잡기, 높이를 바꿔도 고른 앵글 유지(노드 v1.68.1).
+- 변경 파일: src/camera/camera_panel.js, src/camera/camera_scene.js, 버전 파일
+- 맥 할 일: 없음
+- 주의: 좌우 이름은 ComfyUI-TJ_NODE v2.34.0 이상의 카메라 문장 기준
 
 ### 2026-12-05 · 커밋 (Release 2.41.0) · 태그 v2.41.0 · 분류 A
 - 요약: 카메라 패널 개선, 프롬프트 카드 Save Prompt(노드 STUDIO_ONE v1.68.0).
