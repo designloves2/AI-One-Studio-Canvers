@@ -40,6 +40,7 @@ export function PromptTools({ id }: { id: string }) {
     const { nodes, edges } = useGraph.getState();
     for (const e of edges.filter((x) => x.source === id)) {
       const t = nodes.find((n) => n.id === e.target); const def = t && byId.get(t.defId);
+      if (t?.defId === 'h3-image') return 'minimax_h3';
       const family = def && engineFor(def, t!.engineId)?.family;
       if (family && POOLS[family]) return POOLS[family];
     }

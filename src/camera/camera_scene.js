@@ -1,4 +1,4 @@
-// Copied unchanged from ComfyUI-TJ_NODE_STUDIO_ONE v1.68.0 (+ 3251333) web/shared/camera_scene.js (GPL-3.0).
+// Copied unchanged from ComfyUI-TJ_NODE_STUDIO_ONE v1.69.0 web/shared/camera_scene.js (GPL-3.0).
 // camera_scene.js — camera state rules and the 3D scene (the ANGLE panel's scene), copied from ComfyUI-TJ_NODE
 // web/tj_camera_panel.js (same author), with one difference besides the exports: the teal arc sets the ANGLE
 // (low / eye / high) and an orange vertical bar at the left edge sets the camera HEIGHT.
@@ -39,6 +39,7 @@ export function normalizeState(raw) {
             if (list.some((o) => o[0] === String(data[key]))) st[key] = String(data[key]);
         }
         st.angle = data.angle;
+        if (data.values === true) st.values = true;   // numbers in the sentence (off = no key)
     }
     if (!ANGLES[st.height].includes(st.angle)) st.angle = ANGLES[st.height][0];
     if (st.distance === "wide" && st.focus === "eyes") st.focus = "subject";

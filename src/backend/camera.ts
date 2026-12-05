@@ -4,6 +4,7 @@ import { preview } from '../camera/camera_panel.js';
 import { normalizeState, type CameraState } from '../camera/camera_scene.js';
 import { useGraph } from '../store/graph';
 import { downstreamImages } from './refEnhance';
+import { libThumb } from './assetlib';
 import type { Asset, Primitive } from '../types';
 
 const parse = (s: unknown): any => { try { return s ? JSON.parse(String(s)) : null; } catch { return null; } };
@@ -27,7 +28,19 @@ export function promptReference(promptId: string): { reference: boolean; url: st
   const { images } = downstreamImages(promptId);
   const { edges } = useGraph.getState();
   const library = edges.some((e) => e.source === promptId && edges.some((a) => a.target === e.target && a.targetHandle === 'assets'));
-  return { reference: images.length > 0 || library, url: images[0]?.asset.url ?? '' };
+  return { reference: images.length > 0 || library, url: images[0]?.asset.url ?? libraryPicture(promptId) };
+}
+
+/** the first Asset Library picture of a generation this prompt feeds (for the 3D board) */
+function libraryPicture(promptId: string): string {
+  const { nodes, edges } = useGraph.getState();
+  for (const e of edges.filter((x) => x.source === promptId)) {
+    for (const a of edges.filter((x) => x.target === e.target && x.targetHandle === 'assets')) {
+      const first = String(nodes.find((n) => n.id === a.source)?.params.ids ?? '').split(/[,\s]+/).filter(Boolean)[0];
+      if (first) return libThumb(first);
+    }
+  }
+  return '';
 }
 
 const sig = (state: CameraState, reference: boolean) => JSON.stringify([normalizeState(state), reference]);

@@ -8704,6 +8704,7 @@ function normalizeState(raw) {
       if (list.some((o) => o[0] === String(data[key]))) st[key] = String(data[key]);
     }
     st.angle = data.angle;
+    if (data.values === true) st.values = true;
   }
   if (!ANGLES[st.height].includes(st.angle)) st.angle = ANGLES[st.height][0];
   if (st.distance === "wide" && st.focus === "eyes") st.focus = "subject";
@@ -8712,10 +8713,11 @@ function normalizeState(raw) {
 
 // src/camera/camera_panel.js
 async function preview(state, reference) {
+  const st = normalizeState(state);
   const r = await fetch("/tj/camera/preview", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ state: normalizeState(state), reference: !!reference, base_prompt: "" })
+    body: JSON.stringify({ state: st, reference: !!reference, base_prompt: "", values: st.values === true })
   });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const d = await r.json();
@@ -8796,6 +8798,34 @@ async function enhanceWithImages(o) {
   const system = [enhanceInstruction(o.purpose, o.style ?? "", o.english ?? true), refRules].join("\n");
   return runLlm({ system, prompt: o.idea });
 }
+
+// src/backend/assetlib.ts
+init_http();
+var BASE = "/tj_node/reflib";
+var libFile = (id) => url(`${BASE}/file/${id}`);
+async function listAssets(q = {}) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v) p.set(k, v);
+  p.set("limit", "500");
+  const r = await getJson(`${BASE}/assets?${p}`);
+  return r.assets ?? [];
+}
+var resolveRefs = (mode, project, assets, prompt = "") => postJson(`${BASE}/resolve`, { mode, project: project ? Number(project) : void 0, assets: assets.map(Number), prompt });
+var safeAssetName = (n2) => n2.replace(/[^\wㄱ-힝]+/g, "_").replace(/^_+|_+$/g, "");
+async function registerAsset(file, category, name, subcategory) {
+  const fd = new FormData();
+  if (subcategory) fd.append("subcategory", subcategory);
+  fd.append("file", file, file.name);
+  fd.append("category", category);
+  fd.append("name", safeAssetName(name || file.name.replace(/\.[^.]+$/, "")) || "asset");
+  const r = await fetch(url(`${BASE}/assets`), { method: "POST", body: fd });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.detail ?? j.code ?? "register failed");
+  return j.asset;
+}
+var FALLBACK_CATS = ["character", "background", "prop", "etc"];
+var catList = FALLBACK_CATS.map((name) => ({ name, count: 0 }));
+var deleteAsset = (id) => postJson(`${BASE}/assets/${id}/delete`, { force: false });
 
 // src/backend/camera.ts
 var parse = (s) => {
@@ -9660,34 +9690,6 @@ async function buildSheetGridGraph(o) {
   g.save = { class_type: "SaveImage", inputs: { filename_prefix: `${o.folder}/${o.stem}_charsheet`, images: ["max", 0] } };
   return { graph: g, save: "save" };
 }
-
-// src/backend/assetlib.ts
-init_http();
-var BASE = "/tj_node/reflib";
-var libFile = (id) => url(`${BASE}/file/${id}`);
-async function listAssets(q = {}) {
-  const p = new URLSearchParams();
-  for (const [k, v] of Object.entries(q)) if (v) p.set(k, v);
-  p.set("limit", "500");
-  const r = await getJson(`${BASE}/assets?${p}`);
-  return r.assets ?? [];
-}
-var resolveRefs = (mode, project, assets, prompt = "") => postJson(`${BASE}/resolve`, { mode, project: project ? Number(project) : void 0, assets: assets.map(Number), prompt });
-var safeAssetName = (n2) => n2.replace(/[^\wㄱ-힝]+/g, "_").replace(/^_+|_+$/g, "");
-async function registerAsset(file, category, name, subcategory) {
-  const fd = new FormData();
-  if (subcategory) fd.append("subcategory", subcategory);
-  fd.append("file", file, file.name);
-  fd.append("category", category);
-  fd.append("name", safeAssetName(name || file.name.replace(/\.[^.]+$/, "")) || "asset");
-  const r = await fetch(url(`${BASE}/assets`), { method: "POST", body: fd });
-  const j = await r.json();
-  if (!j.ok) throw new Error(j.detail ?? j.code ?? "register failed");
-  return j.asset;
-}
-var FALLBACK_CATS = ["character", "background", "prop", "etc"];
-var catList = FALLBACK_CATS.map((name) => ({ name, count: 0 }));
-var deleteAsset = (id) => postJson(`${BASE}/assets/${id}/delete`, { force: false });
 
 // src/engine/more.ts
 init_settings();
@@ -11642,7 +11644,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.41.1" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.42.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);
