@@ -2992,6 +2992,19 @@ var init_registry = __esm({
         description: "H3 attention backends, memory optimiser, block cache, Spectrum and sigma shift."
       },
       {
+        id: "h3-refmod",
+        title: "H3 RefMod",
+        category: "Cards",
+        kind: "source",
+        inputs: [],
+        outputs: [{ id: "card", label: "RefMod", type: "pipe" }],
+        params: [
+          slider("retention", "Retention", 0, 1, 0.05, 1),
+          ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => [dyn(`mod_${i}`, `Mod ${i}`, "refmods", "none", i > 2 ? { advanced: true } : {}), slider(`strength_${i}`, `Strength ${i}`, 0, 1, 0.05, 1, i > 2 ? { advanced: true } : {}), slider(`copies_${i}`, `Copies ${i}`, 1, 10, 1, 1, i > 2 ? { advanced: true } : {})])
+        ],
+        description: "Add saved reference mods (ComfyUI-MiniMaxH3Mod) on top of the references of an H3 multi-reference clip. Wire it into the cards port of the Video card."
+      },
+      {
         id: "h3-audiolock",
         title: "H3 Audio Lock",
         category: "Cards",
@@ -3345,6 +3358,12 @@ var init_i18n_cards = __esm({
       "Legacy: load original STUDIO_ONE panels": "\uB808\uAC70\uC2DC: \uC6D0\uBCF8 STUDIO_ONE \uD328\uB110 \uBD88\uB7EC\uC624\uAE30",
       "Adds the old all-in-one panels as extra nodes (reload needed). Off = card nodes only.": "\uC608\uC804 \uD1B5\uC9DC \uD328\uB110\uC744 \uCD94\uAC00 \uB178\uB4DC\uB85C \uBD88\uB7EC\uC635\uB2C8\uB2E4(\uC0C8\uB85C\uACE0\uCE68 \uD544\uC694). \uAEBC\uC9D0 = \uCE74\uB4DC \uB178\uB4DC\uB9CC.",
       // cards
+      "Retention": "\uC720\uC9C0 \uC815\uB3C4",
+      "Add saved reference mods (ComfyUI-MiniMaxH3Mod) on top of the references of an H3 multi-reference clip. Wire it into the cards port of the Video card.": "\uC800\uC7A5\uD574 \uB454 \uB808\uD37C\uB7F0\uC2A4 \uBAA8\uB4DC(ComfyUI-MiniMaxH3Mod)\uB97C H3 \uB2E4\uC911 \uB808\uD37C\uB7F0\uC2A4 \uD074\uB9BD\uC758 \uB808\uD37C\uB7F0\uC2A4\uC5D0 \uB354\uD569\uB2C8\uB2E4. \uC601\uC0C1 \uCE74\uB4DC\uC758 cards \uD3EC\uD2B8\uC5D0 \uC5F0\uACB0\uD558\uC138\uC694.",
+      "History": "\uAE30\uB85D",
+      "Prompts you typed before (not the LLM results)": "\uC774\uC804\uC5D0 \uC9C1\uC811 \uC4F4 \uD504\uB86C\uD504\uD2B8 (LLM \uACB0\uACFC\uB294 \uC81C\uC678)",
+      "Prompt history": "\uD504\uB86C\uD504\uD2B8 \uAE30\uB85D",
+      "How many prompts you typed to keep per tool (LLM results are not kept). Files: history/ in the STUDIO_ONE folder.": "\uB3C4\uAD6C\uB9C8\uB2E4 \uC9C1\uC811 \uC4F4 \uD504\uB86C\uD504\uD2B8\uB97C \uBA87 \uAC1C \uB0A8\uAE38\uC9C0 (LLM \uACB0\uACFC\uB294 \uB0A8\uAE30\uC9C0 \uC54A\uC74C). \uD30C\uC77C: STUDIO_ONE \uD3F4\uB354\uC758 history/",
       "Prompt Enhance": "\uD504\uB86C\uD504\uD2B8 \uAC15\uD654",
       "Save the current prompt into Prompt Preset": "\uC9C0\uAE08 \uD504\uB86C\uD504\uD2B8\uB97C Prompt Preset \uC5D0 \uC800\uC7A5",
       "Camera Control": "\uCE74\uBA54\uB77C \uCEE8\uD2B8\uB864",
@@ -6569,6 +6588,63 @@ init_settings();
 import fs from "node:fs";
 import path from "node:path";
 
+// src/backend/promptHistory.ts
+init_registry();
+
+// src/ui/prompt_history.js
+var URL2 = "/tj_shared/prompt_history";
+var DEFAULT_MAX = 50;
+function getMax(node) {
+  const n2 = parseInt(localStorage.getItem(`tj_history_max_${node}`) || "", 10);
+  return n2 >= 1 ? Math.min(n2, 1e3) : DEFAULT_MAX;
+}
+var hash = (s) => {
+  let h = 5381;
+  const t2 = String(s).trim();
+  for (let i = 0; i < t2.length; i++) h = (h << 5) + h + t2.charCodeAt(i) | 0;
+  return String(h) + ":" + t2.length;
+};
+var mKey = (node) => `tj_history_machine_${node}`;
+function machineList(node) {
+  try {
+    return JSON.parse(localStorage.getItem(mKey(node)) || "[]");
+  } catch {
+    return [];
+  }
+}
+function isMachine(node, text3) {
+  return machineList(node).includes(hash(text3));
+}
+async function call(node, body) {
+  const r = await fetch(URL2, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ node, max: getMax(node), ...body }) });
+  const d = await r.json();
+  if (!d.ok) throw new Error(d.error || "history error");
+  return d.items;
+}
+var lastSent = {};
+async function recordPrompt(node, text3, mode = "") {
+  const t2 = String(text3 || "").trim();
+  if (!node || !t2 || isMachine(node, t2) || lastSent[node] === t2) return;
+  lastSent[node] = t2;
+  try {
+    await call(node, { action: "add", text: t2, mode });
+  } catch {
+    lastSent[node] = "";
+  }
+}
+
+// src/backend/promptHistory.ts
+function historyKeyOf(defId, engineId) {
+  if (defId === "h3-image") return "minimax_h3";
+  const def = byId.get(defId);
+  const eng = def && engineFor(def, engineId);
+  if (defId === "video-generate" && eng?.family === "h3") return "minimax_h3_video";
+  if (eng?.family === "ltx25") return "ltx25";
+  const f = eng?.family;
+  if (f === "qwen") return "qwen2511";
+  return f && ["krea2", "zimage", "klein", "sdxl", "anima", "moss", "qwen21"].includes(f) ? f : "";
+}
+
 // src/engine/run.ts
 init_registry();
 init_comfy();
@@ -7786,6 +7862,10 @@ async function load2(source) {
     const l = await getJson("/minimax_h3_one/models");
     return ["none", ...(l.diffusion_models ?? []).filter((x) => x && x !== "none")];
   }
+  if (source === "refmods") {
+    const l = await getJson("/refmods/library").catch(() => []);
+    return ["none", ...Array.isArray(l) ? l.map((m) => m.name ?? "").filter(Boolean) : []];
+  }
   if (source === "recavsr") {
     const l = await getJson("/minimax_h3_one/models");
     return ["none", ...(l.recavsr_models ?? []).filter((x) => /transformer/i.test(x))];
@@ -8495,6 +8575,25 @@ async function buildH3Graph(job) {
   g.sel = turbo === "larryvrh" && has("MiniMaxH3TurboSampler") ? { class_type: "MiniMaxH3TurboSampler", inputs: {} } : { class_type: "KSamplerSelect", inputs: { sampler_name: turbo === "pdd" ? "euler" : job.sampler } };
   g.sched = { class_type: "BasicScheduler", inputs: { model, scheduler: job.scheduler, steps, denoise: 1 } };
   let condLink = ["cond", 0], hrCondLink = hrCond ? ["hrCond", 0] : condLink;
+  if (o.refMod && job.mode === "reference") {
+    needNode("MiniMaxH3RefModsLoader", "RefMod");
+    needNode("MiniMaxH3RefModApply", "RefMod");
+    const loader = { show_info: false };
+    for (let i = 1; i <= 8; i++) {
+      const s = o.refMod.slots[i - 1];
+      loader[`mod_${i}`] = s?.name || "(none)";
+      loader[`strength_${i}`] = s?.name ? s.strength : 1;
+      loader[`copies_${i}`] = s?.name ? s.copies : 1;
+    }
+    g.refModLoader = { class_type: "MiniMaxH3RefModsLoader", inputs: loader };
+    const apply = (key, cond2) => {
+      g[key] = { class_type: "MiniMaxH3RefModApply", inputs: { conditioning: cond2, mods: ["refModLoader", 0], override: false, retention: o.refMod.retention, curve_direction: "constant", scramble_seed: -1, curve_shape: "linear", curve_value: 1 } };
+      return [key, 0];
+    };
+    const was = hrCond;
+    condLink = apply("refModApply", condLink);
+    hrCondLink = was ? apply("refModApplyHr", hrCondLink) : condLink;
+  }
   if (has("TJ_FreeTextEncoderVRAM")) {
     g.free = { class_type: "TJ_FreeTextEncoderVRAM", inputs: { clip: ["clip", 0], trigger: hrCond ? hrCondLink : condLink } };
     if (hrCond) hrCondLink = ["free", 0];
@@ -10115,13 +10214,17 @@ function h3Cards(c) {
     else if (j?.kind === "speed") out.speed = j;
     else if (j?.kind === "lock") out.lock = j;
     else if (j?.kind === "cont") out.cont = j;
+    else if (j?.kind === "refmod") out.refmod = j;
   }
   return out;
 }
 function optFromCards(cards) {
   const t2 = cards.turbo ? migrateTiledParams(cards.turbo) : cards.turbo, s = cards.speed;
+  const rm = cards.refmod;
+  const refMod = rm ? { retention: Number(rm.retention ?? 1), slots: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ name: String(rm[`mod_${i}`] ?? "none"), strength: Number(rm[`strength_${i}`] ?? 1), copies: Math.round(Number(rm[`copies_${i}`] ?? 1)) })).filter((x) => x.name && x.name !== "none") } : void 0;
   return {
     ...DEFAULT_OPT,
+    ...refMod?.slots.length ? { refMod } : {},
     ...s ? { attnBackend: s.attn_backend, attnForward: s.attn_forward, optimizer: s.optimizer, blockCache: s.block_cache, spectrum: !!s.spectrum, fusedModulation: !!s.fused_mod, shiftVideo: s.shift_video, shiftAudio: s.shift_audio } : {},
     ...t2 ? { turbo: t2.turbo, turboLora: t2.turbo_lora, turboStrength: t2.turbo_strength, turboSteps: t2.turbo_steps, hires: !!t2.hires, hiresUpscaler: t2.hires_upscaler === "tiled" ? "tiled" : "h3", hiresTiledUp: t2.hires_tiled_up === "bicubic" || t2.hires_tiled_up === "trilinear" ? t2.hires_tiled_up : "neural", hiresStartMp: t2.hires_upscaler === "tiled" ? t2.hires_tiled_start_mp : t2.hires_start_mp, hiresFinalMp: t2.hires_upscaler === "tiled" ? t2.hires_tiled_final_mp : t2.hires_final_mp, hiresLastFixed: t2.hires_last === "fixed", hiresLastModel: t2.hires_last_model, hiresNoOpt: !!t2.hires_no_opt, hiresChunkRows: t2.hires_chunk_rows, hiresHighSteps: t2.hires_high_steps != null ? Number(t2.hires_high_steps) : t2.hires_split_step != null ? Math.max(1, 8 - Number(t2.hires_split_step)) : 1 } : {}
   };
@@ -10276,6 +10379,7 @@ var EXTRA_RUNNERS = {
     if (!f) throw new Error("The previous video has no file");
     return [textAsset(JSON.stringify({ kind: "cont", mode: str(c.p.mode, "lastframe"), filename: f.filename, subfolder: f.subfolder ?? "", checkpoint: v.meta?.checkpoint }), "card")];
   },
+  "h3-refmod": async (c) => [textAsset(JSON.stringify({ kind: "refmod", ...c.p }), "card")],
   "h3-speed": async (c) => [textAsset(JSON.stringify({ kind: "speed", ...c.p }), "card")],
   "moss-bboxes": async (c) => [textAsset(JSON.stringify({ kind: "mossboxes", ...c.p }), "card")],
   "h3-audiolock": async (c) => {
@@ -10344,6 +10448,7 @@ var EXTRA_RUNNERS = {
     }
     const toTags = (t2) => tags.reduce((acc, [tok, lab]) => acc.replace(new RegExp(tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}_])", "gu"), lab), t2);
     let prompt = toTags(c.text("prompt"));
+    if (prompt) void recordPrompt(historyKeyOf(c.def.id, c.engineId), c.text("prompt"), refs.length ? "R2I" : "T2I");
     if (p.auto_enhance && prompt) {
       c.progress(1, "enhancing prompt\u2026");
       const ar = str(p.aspect, "1:1").split(" ")[0] || "adaptive";
@@ -10940,6 +11045,7 @@ function imageRunner(mode) {
       };
     }
     if ((m === "t2i" || m === "edit" || m === "mossdepth" || m === "mossedit" || m === "i2i" || m === "inpaint" || m === "outpaint") && !job.prompt && m !== "outpaint") throw new Error("Prompt is empty");
+    if (job.prompt && m !== "outpaint" && m !== "removebg") void recordPrompt(historyKeyOf(c.def.id, c.engineId), c.text("prompt"), m);
     if (p.auto_enhance && job.prompt && m !== "outpaint" && m !== "removebg") {
       c.progress(1, "enhancing prompt\u2026");
       const style = { ...formatFor(c.def.id, c.engineId), aesthetic: NO_AESTHETIC, extra_instructions: "Dialogue: sentences wrapped in <d> </d> are spoken lines in their original language (a Korean line stays Korean, a Japanese line stays Japanese). Use the text inside <d> </d> exactly as it is - never translate, never rewrite, never remove the <d> </d> markers." };
@@ -11073,6 +11179,7 @@ async function runH3Core(c, temp) {
     imgs = [];
   }
   let promptSrc = resume ? String(resume.promptSrc) : c.text("prompt");
+  if (!resume) void recordPrompt("minimax_h3_video", promptSrc, ref ? "Reference" : "Video");
   if (p.auto_prompt && !resume) promptSrc = await autoWrite(c, () => autoPromptH3({ prompt: promptSrc, seconds: num2(p.seconds, 8), mode: ref ? "reference" : imgs[0] || lastA ? "firstlast" : "t2v", images: ref ? imgs : [imgs[0], lastA].filter((x) => !!x), assetRef, tempImages, warn: (m) => c.progress(2, m), oneTake: !ref && str(p.continuity, "lastframe") === "onetake", clips: promptSrc.split(/\n\s*-{3,}\s*\n/).filter((x) => x.trim()).length }), promptSrc);
   const prompts = promptSrc.split(/\n\s*-{3,}\s*\n/).map((x) => x.trim()).filter(Boolean);
   if (!prompts.length) throw new Error("Prompt is empty");
@@ -11208,6 +11315,7 @@ async function runLtxCore(c) {
   const seconds = num2(p.seconds, 5);
   const split = (t2) => t2.split(/\n\s*-{3,}\s*\n/).map((x) => x.trim()).filter(Boolean);
   let promptSrc = resume ? String(resume.promptSrc) : c.text("prompt");
+  if (!resume) void recordPrompt("ltx25", promptSrc, "LTX");
   if (p.auto_prompt && !resume) {
     promptSrc = await autoWrite(c, async () => {
       const out = [];
@@ -11644,7 +11752,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.42.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.43.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

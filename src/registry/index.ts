@@ -316,6 +316,12 @@ export const REGISTRY: NodeDef[] = [
       toggle('spectrum', 'Spectrum', false), toggle('fused_mod', 'Fused modulation', false),
       slider('shift_video', 'Shift (video)', 1, 20, 0.5, 12, { advanced: true }), slider('shift_audio', 'Shift (audio)', 1, 10, 0.5, 3, { advanced: true }),
     ], description: 'H3 attention backends, memory optimiser, block cache, Spectrum and sigma shift.' },
+  { id: 'h3-refmod', title: 'H3 RefMod', category: 'Cards', kind: 'source', inputs: [], outputs: [{ id: 'card', label: 'RefMod', type: 'pipe' }],
+    params: [
+      slider('retention', 'Retention', 0, 1, 0.05, 1),
+      ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => [dyn(`mod_${i}`, `Mod ${i}`, 'refmods', 'none', i > 2 ? { advanced: true } : {}), slider(`strength_${i}`, `Strength ${i}`, 0, 1, 0.05, 1, i > 2 ? { advanced: true } : {}), slider(`copies_${i}`, `Copies ${i}`, 1, 10, 1, 1, i > 2 ? { advanced: true } : {})]),
+    ],
+    description: 'Add saved reference mods (ComfyUI-MiniMaxH3Mod) on top of the references of an H3 multi-reference clip. Wire it into the cards port of the Video card.' },
   { id: 'h3-audiolock', title: 'H3 Audio Lock', category: 'Cards', kind: 'source',
     inputs: [{ id: 'audio', label: 'Audio', type: 'audio' }], outputs: [{ id: 'card', label: 'Audio lock', type: 'pipe' }],
     params: [sel('lock_mode', 'Mode', ['lock', 'remix'], 'lock'), slider('lock_strength', 'Strength (remix)', 0, 1, 0.05, 0.5, { when: (p) => p.lock_mode === 'remix' }), sel('lock_fit', 'If the audio is shorter', ['pad_silence', 'loop', 'none'], 'pad_silence')],

@@ -1,5 +1,6 @@
 // Runners for the card-style nodes: LoRA / H3 option cards / Asset Library, the Postprocess steps,
 // Face Refine and Character Sheet.  Every node here talks to ComfyUI through the STUDIO_ONE / TJ_NODE API.
+import { historyKeyOf, recordPrompt } from '../backend/promptHistory';
 import { withCamera } from '../backend/camera';
 import { migrateTiledParams } from '../backend/tiledMigrate';
 import type { Asset, Primitive } from '../types';
@@ -38,18 +39,21 @@ export function cardLoras(c: Ctx): Lora[] {
   return c.inputs('loras').flatMap((a) => (parse(a)?.items ?? []) as Lora[]).filter(real);
 }
 
-export interface H3Cards { turbo?: any; speed?: any; lock?: any; cont?: any }
+export interface H3Cards { turbo?: any; speed?: any; lock?: any; cont?: any; refmod?: any }
 /** the H3 option cards wired into this node, merged by kind */
 export function h3Cards(c: Ctx): H3Cards {
   const out: H3Cards = {};
-  for (const a of c.inputs('cards')) { const j = parse(a); if (j?.kind === 'turbo') out.turbo = j; else if (j?.kind === 'speed') out.speed = j; else if (j?.kind === 'lock') out.lock = j; else if (j?.kind === 'cont') out.cont = j; }
+  for (const a of c.inputs('cards')) { const j = parse(a); if (j?.kind === 'turbo') out.turbo = j; else if (j?.kind === 'speed') out.speed = j; else if (j?.kind === 'lock') out.lock = j; else if (j?.kind === 'cont') out.cont = j; else if (j?.kind === 'refmod') out.refmod = j; }
   return out;
 }
 
 export function optFromCards(cards: H3Cards): H3Options {
   const t = cards.turbo ? migrateTiledParams(cards.turbo) : cards.turbo, s = cards.speed;
+  const rm = cards.refmod;
+  const refMod = rm ? { retention: Number(rm.retention ?? 1), slots: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ name: String(rm[`mod_${i}`] ?? 'none'), strength: Number(rm[`strength_${i}`] ?? 1), copies: Math.round(Number(rm[`copies_${i}`] ?? 1)) })).filter((x) => x.name && x.name !== 'none') } : undefined;
   return {
     ...DEFAULT_OPT,
+    ...(refMod?.slots.length ? { refMod } : {}),
     ...(s ? { attnBackend: s.attn_backend, attnForward: s.attn_forward, optimizer: s.optimizer, blockCache: s.block_cache, spectrum: !!s.spectrum, fusedModulation: !!s.fused_mod, shiftVideo: s.shift_video, shiftAudio: s.shift_audio } : {}),
     ...(t ? { turbo: t.turbo, turboLora: t.turbo_lora, turboStrength: t.turbo_strength, turboSteps: t.turbo_steps, hires: !!t.hires, hiresUpscaler: t.hires_upscaler === 'tiled' ? 'tiled' : 'h3', hiresTiledUp: t.hires_tiled_up === 'bicubic' || t.hires_tiled_up === 'trilinear' ? t.hires_tiled_up : 'neural', hiresStartMp: t.hires_upscaler === 'tiled' ? t.hires_tiled_start_mp : t.hires_start_mp, hiresFinalMp: t.hires_upscaler === 'tiled' ? t.hires_tiled_final_mp : t.hires_final_mp, hiresLastFixed: t.hires_last === 'fixed', hiresLastModel: t.hires_last_model, hiresNoOpt: !!t.hires_no_opt, hiresChunkRows: t.hires_chunk_rows, hiresHighSteps: t.hires_high_steps != null ? Number(t.hires_high_steps) : t.hires_split_step != null ? Math.max(1, 8 - Number(t.hires_split_step)) : 1 } : {}),
   };
@@ -178,6 +182,7 @@ export const EXTRA_RUNNERS: Record<string, Runner> = {
     const f = v.file; if (!f) throw new Error('The previous video has no file');
     return [textAsset(JSON.stringify({ kind: 'cont', mode: str(c.p.mode, 'lastframe'), filename: f.filename, subfolder: f.subfolder ?? '', checkpoint: (v.meta as { checkpoint?: string } | undefined)?.checkpoint }), 'card')];
   },
+  'h3-refmod': async (c) => [textAsset(JSON.stringify({ kind: 'refmod', ...c.p }), 'card')],
   'h3-speed': async (c) => [textAsset(JSON.stringify({ kind: 'speed', ...c.p }), 'card')],
   'moss-bboxes': async (c) => [textAsset(JSON.stringify({ kind: 'mossboxes', ...c.p }), 'card')],
   'h3-audiolock': async (c) => {
@@ -237,6 +242,7 @@ export const EXTRA_RUNNERS: Record<string, Runner> = {
     }
     const toTags = (t: string) => tags.reduce((acc, [tok, lab]) => acc.replace(new RegExp(tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}_])', 'gu'), lab), t);
     let prompt = toTags(c.text('prompt'));
+    if (prompt) void recordPrompt(historyKeyOf(c.def.id, c.engineId), c.text('prompt'), refs.length ? 'R2I' : 'T2I');
     if (p.auto_enhance && prompt) {   // Prompt Enhance with the format of the mode (T2I / R2I), right before generating
       c.progress(1, 'enhancing prompt…');
       // the server swaps in the official H3 Image system prompt and drops extra_instructions, so R2I goes in the official input shape

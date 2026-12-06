@@ -1,5 +1,6 @@
 // Graph executor: walks the nodes upstream of a target and runs each one.
 // Generators/LLMs run on the backend (ComfyUI + STUDIO_ONE); edit nodes run in the browser.
+import { historyKeyOf, recordPrompt } from '../backend/promptHistory';
 import type { Asset, GraphEdge, GraphNode, NodeDef, Primitive } from '../types';
 import { byId, engineFor } from '../registry';
 import { assetFromFile, clearPlan, ensureInput, fetchBlob, recoverPrompt, runPrompt, takeResume, uid, uploadToInput, writePlan } from '../backend/comfy';
@@ -231,6 +232,7 @@ function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
       };
     }
     if ((m === 't2i' || m === 'edit' || m === 'mossdepth' || m === 'mossedit' || m === 'i2i' || m === 'inpaint' || m === 'outpaint') && !job.prompt && m !== 'outpaint') throw new Error('Prompt is empty');
+    if (job.prompt && m !== 'outpaint' && m !== 'removebg') void recordPrompt(historyKeyOf(c.def.id, c.engineId), c.text('prompt'), m);   // what the user typed, before the model changes it
     if (p.auto_enhance && job.prompt && m !== 'outpaint' && m !== 'removebg') {
       c.progress(1, 'enhancing prompt…');
       // sentences wrapped in <d>..</d> are dialogue in its original language: they must stay exactly as they are, never translated
@@ -343,6 +345,7 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
     assetRef = { project: undefined, ids }; imgs = [];
   }
   let promptSrc = resume ? String(resume.promptSrc) : c.text('prompt');
+  if (!resume) void recordPrompt('minimax_h3_video', promptSrc, ref ? 'Reference' : 'Video');   // the user's own text, before Auto Prompt
   if (p.auto_prompt && !resume) promptSrc = await autoWrite(c, () => autoPromptH3({ prompt: promptSrc, seconds: num(p.seconds, 8), mode: ref ? 'reference' : (imgs[0] || lastA) ? 'firstlast' : 't2v', images: ref ? imgs : [imgs[0], lastA].filter((x): x is Asset => !!x), assetRef, tempImages, warn: (m) => c.progress(2, m), oneTake: !ref && str(p.continuity, 'lastframe') === 'onetake', clips: promptSrc.split(/\n\s*-{3,}\s*\n/).filter((x) => x.trim()).length }), promptSrc);
   const prompts = promptSrc.split(/\n\s*-{3,}\s*\n/).map((x) => x.trim()).filter(Boolean);
   if (!prompts.length) throw new Error('Prompt is empty');
@@ -438,6 +441,7 @@ async function runLtxCore(c: Ctx): Promise<Asset[]> {
   const seconds = num(p.seconds, 5);
   const split = (t: string) => t.split(/\n\s*-{3,}\s*\n/).map((x) => x.trim()).filter(Boolean);
   let promptSrc = resume ? String(resume.promptSrc) : c.text('prompt');
+  if (!resume) void recordPrompt('ltx25', promptSrc, 'LTX');
   if (p.auto_prompt && !resume) {
     // one request per clip: each `---` block is written on its own
     promptSrc = await autoWrite(c, async () => {

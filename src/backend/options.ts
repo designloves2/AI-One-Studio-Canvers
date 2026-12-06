@@ -24,6 +24,7 @@ async function load(source: string): Promise<string[]> {
     return ['none', ...new Set(lists.flat().filter((x) => x && x !== 'none'))];
   }
   if (source === 'h3unets') { const l = await getJson<{ diffusion_models?: string[] }>('/minimax_h3_one/models'); return ['none', ...(l.diffusion_models ?? []).filter((x) => x && x !== 'none')]; }
+  if (source === 'refmods') { const l = await getJson<{ name?: string }[]>('/refmods/library').catch(() => []); return ['none', ...(Array.isArray(l) ? l.map((m) => m.name ?? '').filter(Boolean) : [])]; }   // ComfyUI-MiniMaxH3Mod: saved reference mods
   if (source === 'recavsr') { const l = await getJson<{ recavsr_models?: string[] }>('/minimax_h3_one/models'); return ['none', ...(l.recavsr_models ?? []).filter((x) => /transformer/i.test(x))]; }   // models/recavsr: only the transformer files
   if (source === 'relayvsr_unets') { const l = await getJson<{ diffusion_models?: string[] }>('/minimax_h3_one/models'); return ['none', ...(l.diffusion_models ?? []).filter((x) => /relayvsr/i.test(x))]; }
   if (source === 'relayvsr_vaes') { const l = await getJson<{ vaes?: string[] }>('/minimax_h3_one/models'); return ['none', ...(l.vaes ?? []).filter((x) => /relayvsr/i.test(x))]; }

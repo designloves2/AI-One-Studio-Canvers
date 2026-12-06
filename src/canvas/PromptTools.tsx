@@ -9,10 +9,12 @@ import { runRefine } from '../ui/refine';
 import { cameraForLlm } from '../backend/camera';
 import { ensureCardEnglish, fillKoLater, putEnglish } from '../backend/translate';
 import { openSaveDialog } from '../camera/save_prompt.js';
-import { byId, engineFor } from '../registry';
+import { historyKeyOf, markMachine, recordPrompt, unmark, PROMPT_FALLBACK_KEY } from '../backend/promptHistory';
+import { openHistory } from '../ui/prompt_history.js';
+import { byId } from '../registry';
 import { useT } from '../i18n';
 
-const POOLS: Record<string, string> = { krea2: 'krea2', zimage: 'zimage', klein: 'klein', sdxl: 'sdxl', anima: 'anima', moss: 'moss', qwen21: 'qwen21', qwen: 'qwen2511' };
+const POOLS: Record<string, string> = { krea2: 'krea2', zimage: 'zimage', klein: 'klein', sdxl: 'sdxl', anima: 'anima', moss: 'moss', qwen21: 'qwen21', qwen2511: 'qwen2511' };
 
 export function PromptTools({ id }: { id: string }) {
   const T = useT();
@@ -36,16 +38,19 @@ export function PromptTools({ id }: { id: string }) {
   const current = () => String(useGraph.getState().nodes.find((n) => n.id === id)?.params.text ?? '');
 
   // the preset list of the image tool this prompt feeds (STUDIO_ONE "Prompt Preset" pools)
-  const pool = (() => {
+  // the tool this prompt feeds: its Prompt Preset list (pool) and its history list (key)
+  const target = (() => {
     const { nodes, edges } = useGraph.getState();
     for (const e of edges.filter((x) => x.source === id)) {
-      const t = nodes.find((n) => n.id === e.target); const def = t && byId.get(t.defId);
-      if (t?.defId === 'h3-image') return 'minimax_h3';
-      const family = def && engineFor(def, t!.engineId)?.family;
-      if (family && POOLS[family]) return POOLS[family];
+      const t = nodes.find((n) => n.id === e.target); const key = t ? historyKeyOf(t.defId, t.engineId) : '';
+      if (key) return key;
     }
     return '';
   })();
+  const pool = target === 'minimax_h3' ? 'minimax_h3' : POOLS[target] ?? '';
+  const histKey = target || PROMPT_FALLBACK_KEY;
+  const keep = (text: string, mode: string) => { void recordPrompt(histKey, text, mode); };   // the user's own text, before a model changes it
+  const result = (text: string) => { markMachine(histKey, text); };
   const savePrompt = async () => {
     setErr('');
     try { await ensureCardEnglish(id, 'text'); } catch (e) { setErr((e as Error).message); return; }   // presets hold the English prompt
@@ -57,6 +62,7 @@ export function PromptTools({ id }: { id: string }) {
     setErr('');
     try { await ensureCardEnglish(id, 'text'); } catch (e) { setErr((e as Error).message); return; }
     const cur = current();
+    keep(cur, 'Enhance');
     const hasImages = downstreamImages(id).images.length > 0;
     if (!hasImages && !cur.trim()) { setErr('Nothing to enhance yet — write a prompt first.'); return; }
     await withBusy('Prompt: Enhance…', async () => {
@@ -67,7 +73,7 @@ export function PromptTools({ id }: { id: string }) {
       const out = images.length
         ? await enhanceWithImages({ idea: join(useExisting ? cur : ''), images: images.map((x) => x.asset), purpose: style.purpose, modelStyle: style, progress: (pct, label) => useGraph.getState().setRuntime(id, { status: 'running', pct, label }) })
         : await runLlm({ system: '', prompt: join(cur), style });
-      if (out) { setPrev(cur); putEnglish(id, 'text', out); cam.mark(out); void fillKoLater(id, 'text'); }
+      if (out) { setPrev(cur); putEnglish(id, 'text', out); cam.mark(out); result(out); void fillKoLater(id, 'text'); }
     });
   };
 
@@ -75,16 +81,18 @@ export function PromptTools({ id }: { id: string }) {
     const cur = current();
     if (!cur.trim()) { setErr(T('Write a prompt first.')); return; }
     setErr('');
+    keep(cur, 'Refine');
     const style = styleOf(id, useGraph.getState().nodes.find((n) => n.id === id)!.params);
     let cam: Awaited<ReturnType<typeof cameraForLlm>>;
     try { cam = await cameraForLlm(id); } catch (e) { setErr((e as Error).message); return; }
     const accepted = await runRefine(cur, (instruction) => runLlm({ system: '', prompt: [cur, cam.sentence].filter(Boolean).join('\n\n'), refine: instruction, style }));
-    if (accepted) { setPrev(cur); putEnglish(id, 'text', accepted.text, accepted.ko); cam.mark(accepted.text); void fillKoLater(id, 'text'); }
+    if (accepted) { setPrev(cur); putEnglish(id, 'text', accepted.text, accepted.ko); cam.mark(accepted.text); result(accepted.text); void fillKoLater(id, 'text'); }
   };
 
   return (
     <div className="prompt-tools nodrag">
       <div className="enhance-row">
+        <button className="btn" title={T('Prompts you typed before (not the LLM results)')} onClick={() => void openHistory(histKey, { onPick: (text: string) => { unmark(histKey, text); putEnglish(id, 'text', text); void fillKoLater(id, 'text'); } })}>🕘 {T('History')}</button>
         <button className="btn" disabled={busy} onClick={() => void enhance()}>{busy ? '…' : '✨ ' + T('Prompt Enhance')}</button>
         <button className="btn" disabled={busy} onClick={() => void refine()}>✎ {T('Refine')}</button>
         <button className={`btn${open ? ' active' : ''}`} title={T('Prompt options')} onClick={() => setOpen(!open)}>⚙</button>

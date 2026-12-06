@@ -5,6 +5,8 @@ export const KO_CARDS: Record<string, string> = {
   'Select cards on the canvas first': '캔버스에서 카드를 먼저 선택하세요', 'Select some cards on the canvas and save them as a deck.': '캔버스에서 카드 몇 장을 선택해 덱으로 저장하세요.',
   'Legacy: load original STUDIO_ONE panels': '레거시: 원본 STUDIO_ONE 패널 불러오기', 'Adds the old all-in-one panels as extra nodes (reload needed). Off = card nodes only.': '예전 통짜 패널을 추가 노드로 불러옵니다(새로고침 필요). 꺼짐 = 카드 노드만.',
   // cards
+  'Retention': '유지 정도', 'Add saved reference mods (ComfyUI-MiniMaxH3Mod) on top of the references of an H3 multi-reference clip. Wire it into the cards port of the Video card.': '저장해 둔 레퍼런스 모드(ComfyUI-MiniMaxH3Mod)를 H3 다중 레퍼런스 클립의 레퍼런스에 더합니다. 영상 카드의 cards 포트에 연결하세요.',
+  'History': '기록', 'Prompts you typed before (not the LLM results)': '이전에 직접 쓴 프롬프트 (LLM 결과는 제외)', 'Prompt history': '프롬프트 기록', 'How many prompts you typed to keep per tool (LLM results are not kept). Files: history/ in the STUDIO_ONE folder.': '도구마다 직접 쓴 프롬프트를 몇 개 남길지 (LLM 결과는 남기지 않음). 파일: STUDIO_ONE 폴더의 history/',
   'Prompt Enhance': '프롬프트 강화', 'Save the current prompt into Prompt Preset': '지금 프롬프트를 Prompt Preset 에 저장',
   'Camera Control': '카메라 컨트롤', 'Wire into the Camera input of a Prompt card: the camera sentence is added to the prompt when an image is generated.': '프롬프트 카드의 카메라 입력에 연결하면, 이미지를 생성할 때 카메라 문장이 프롬프트에 붙습니다.',
   'Restart ComfyUI?': 'ComfyUI 를 재시작할까요?', 'Running / waiting jobs': '실행 중 / 대기 중 작업', 'they will be stopped': '중단됩니다', 'It takes about a minute. Save unsaved ComfyUI workflows first.': '약 1분 걸립니다. ComfyUI 에서 저장 안 한 워크플로우는 먼저 저장하세요.', 'Between 02:00 and 08:00 long batch jobs may be running.': '새벽 02~08시에는 긴 배치 작업이 돌고 있을 수 있어요.', 'Restarting…': '재시작 중…', 'Restart ComfyUI': 'ComfyUI 재시작',

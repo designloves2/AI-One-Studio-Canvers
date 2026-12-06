@@ -1,3 +1,4 @@
+import { getMax, setMax, trimHistory } from '../ui/prompt_history.js';
 import { MTP_CHOICES, useNativeOpts } from '../backend/nativeOpts';
 import { postJson } from '../backend/http';
 import { useEffect, useState } from 'react';
@@ -132,6 +133,7 @@ function ImageModels() {
         }),
         ['other', T('Output & legacy'), <>
           <Row label={T('Legacy: load original STUDIO_ONE panels')} hint={T('Adds the old all-in-one panels as extra nodes (reload needed). Off = card nodes only.')}><input type="checkbox" checked={hostPanels} onChange={(e) => set({ hostPanels: e.target.checked })} /></Row>
+          <Row label={T('Prompt history')} hint={T('How many prompts you typed to keep per tool (LLM results are not kept). Files: history/ in the STUDIO_ONE folder.')}><input type="number" min={1} max={1000} defaultValue={getMax('krea2')} onChange={(e) => { const n = +e.target.value; if (n >= 1) for (const k of HISTORY_KEYS) { setMax(k, n); void trimHistory(k).catch(() => {}); } }} /></Row>
           <Row label={T('Output folder')} hint="ComfyUI/output/<folder>"><input value={save} onChange={(e) => set({ saveSubfolder: e.target.value.replace(/[^\w\-/]+/g, '_') })} /></Row>
         </>],
       ]} />
@@ -355,6 +357,7 @@ function VideoModels() {
 }
 
 type Sec = 'general' | 'main' | 'vision' | 'live' | 'director' | 'translate' | 'image' | 'video' | 'music';
+const HISTORY_KEYS = ['krea2', 'zimage', 'klein', 'sdxl', 'anima', 'moss', 'qwen21', 'qwen2511', 'minimax_h3', 'minimax_h3_video', 'ltx25', 'canvers_prompt'];
 const OPEN_KEY = 'canvers.settings.open';
 
 /** one accordion: only one section is open at a time, so the list never grows long */

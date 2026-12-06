@@ -26,6 +26,8 @@ export interface H3Options {
   /** Split Sigma (node v1.53.1): the whole schedule is the Turbo step; HIGH steps run after the latent upscale, LOW = Turbo step − HIGH run small (1 ≤ HIGH ≤ Turbo step − 1, 1 recommended) */
   hiresHighSteps?: number;
   shiftVideo: number; shiftAudio: number;
+  /** RefMod (ComfyUI-MiniMaxH3Mod): saved reference mods on top of the Reference conditioning (multi-reference clips only) */
+  refMod?: { retention: number; slots: { name: string; strength: number; copies: number }[] };
   audioLock?: { file: string; startSec: number; mode: string; strength: number; fit: string };
 }
 
@@ -230,6 +232,16 @@ export async function buildH3Graph(job: H3Job): Promise<H3Graph> {
     : { class_type: 'KSamplerSelect', inputs: { sampler_name: turbo === 'pdd' ? 'euler' : job.sampler } };
   g.sched = { class_type: 'BasicScheduler', inputs: { model, scheduler: job.scheduler, steps, denoise: 1 } };
   let condLink: L = ['cond', 0], hrCondLink: L = hrCond ? ['hrCond', 0] : condLink;
+  if (o.refMod && job.mode === 'reference') {
+    needNode('MiniMaxH3RefModsLoader', 'RefMod'); needNode('MiniMaxH3RefModApply', 'RefMod');
+    const loader: Record<string, any> = { show_info: false };
+    for (let i = 1; i <= 8; i++) { const s = o.refMod.slots[i - 1]; loader[`mod_${i}`] = s?.name || '(none)'; loader[`strength_${i}`] = s?.name ? s.strength : 1; loader[`copies_${i}`] = s?.name ? s.copies : 1; }
+    g.refModLoader = { class_type: 'MiniMaxH3RefModsLoader', inputs: loader };
+    const apply = (key: string, cond: L): L => { g[key] = { class_type: 'MiniMaxH3RefModApply', inputs: { conditioning: cond, mods: ['refModLoader', 0], override: false, retention: o.refMod!.retention, curve_direction: 'constant', scramble_seed: -1, curve_shape: 'linear', curve_value: 1.0 } }; return [key, 0]; };
+    const was = hrCond;
+    condLink = apply('refModApply', condLink);
+    hrCondLink = was ? apply('refModApplyHr', hrCondLink) : condLink;
+  }
   if (has('TJ_FreeTextEncoderVRAM')) {
     g.free = { class_type: 'TJ_FreeTextEncoderVRAM', inputs: { clip: ['clip', 0], trigger: hrCond ? hrCondLink : condLink } };
     if (hrCond) hrCondLink = ['free', 0]; else condLink = hrCondLink = ['free', 0];
