@@ -3002,7 +3002,7 @@ var init_registry = __esm({
           slider("retention", "Retention", 0, 1, 0.05, 1),
           ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => [dyn(`mod_${i}`, `Mod ${i}`, "refmods", "none", i > 2 ? { advanced: true } : {}), slider(`strength_${i}`, `Strength ${i}`, 0, 1, 0.05, 1, i > 2 ? { advanced: true } : {}), slider(`copies_${i}`, `Copies ${i}`, 1, 10, 1, 1, i > 2 ? { advanced: true } : {})])
         ],
-        description: "Add saved reference mods (ComfyUI-MiniMaxH3Mod) on top of the references of an H3 multi-reference clip. Wire it into the cards port of the Video card."
+        description: "Add saved reference mods (ComfyUI-MiniMaxH3Mod) on top of the references of an H3 multi-reference clip. A mod must be registered in the Asset tab (Mods) first. Wire it into the cards port of the Video card."
       },
       {
         id: "h3-audiolock",
@@ -3358,8 +3358,18 @@ var init_i18n_cards = __esm({
       "Legacy: load original STUDIO_ONE panels": "\uB808\uAC70\uC2DC: \uC6D0\uBCF8 STUDIO_ONE \uD328\uB110 \uBD88\uB7EC\uC624\uAE30",
       "Adds the old all-in-one panels as extra nodes (reload needed). Off = card nodes only.": "\uC608\uC804 \uD1B5\uC9DC \uD328\uB110\uC744 \uCD94\uAC00 \uB178\uB4DC\uB85C \uBD88\uB7EC\uC635\uB2C8\uB2E4(\uC0C8\uB85C\uACE0\uCE68 \uD544\uC694). \uAEBC\uC9D0 = \uCE74\uB4DC \uB178\uB4DC\uB9CC.",
       // cards
+      "In (s)": "\uC2DC\uC791 (\uCD08)",
+      "Out (s)": "\uB05D (\uCD08)",
+      "0 = to the end": "0 = \uB05D\uAE4C\uC9C0",
+      "out must be later than in (0 = to the end)": "\uB05D\uC740 \uC2DC\uC791\uBCF4\uB2E4 \uB4A4\uC5EC\uC57C \uD569\uB2C8\uB2E4 (0 = \uB05D\uAE4C\uC9C0)",
+      "Asset": "\uC5D0\uC14B",
+      "Assets": "\uC5D0\uC14B",
+      "Mods": "\uBAA8\uB4DC",
+      "A mod must be registered here first, then it can be used in the H3 RefMod card.": "\uBAA8\uB4DC\uB294 \uBA3C\uC800 \uC5EC\uAE30\uC11C \uB4F1\uB85D\uD574\uC57C H3 RefMod \uCE74\uB4DC\uC5D0\uC11C \uC4F8 \uC218 \uC788\uC2B5\uB2C8\uB2E4.",
+      "There is no H3 RefMod card on the canvas. Create one?": "\uCE94\uBC84\uC2A4\uC5D0 H3 RefMod \uCE74\uB4DC\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uB9CC\uB4E4\uAE4C\uC694?",
+      "All 8 slots of the RefMod card are full.": "RefMod \uCE74\uB4DC\uC758 \uC2AC\uB86F 8\uAC1C\uAC00 \uBAA8\uB450 \uCC3C\uC2B5\uB2C8\uB2E4.",
       "Retention": "\uC720\uC9C0 \uC815\uB3C4",
-      "Add saved reference mods (ComfyUI-MiniMaxH3Mod) on top of the references of an H3 multi-reference clip. Wire it into the cards port of the Video card.": "\uC800\uC7A5\uD574 \uB454 \uB808\uD37C\uB7F0\uC2A4 \uBAA8\uB4DC(ComfyUI-MiniMaxH3Mod)\uB97C H3 \uB2E4\uC911 \uB808\uD37C\uB7F0\uC2A4 \uD074\uB9BD\uC758 \uB808\uD37C\uB7F0\uC2A4\uC5D0 \uB354\uD569\uB2C8\uB2E4. \uC601\uC0C1 \uCE74\uB4DC\uC758 cards \uD3EC\uD2B8\uC5D0 \uC5F0\uACB0\uD558\uC138\uC694.",
+      "Add saved reference mods (ComfyUI-MiniMaxH3Mod) on top of the references of an H3 multi-reference clip. A mod must be registered in the Asset tab (Mods) first. Wire it into the cards port of the Video card.": "\uC800\uC7A5\uD574 \uB454 \uB808\uD37C\uB7F0\uC2A4 \uBAA8\uB4DC(ComfyUI-MiniMaxH3Mod)\uB97C H3 \uB2E4\uC911 \uB808\uD37C\uB7F0\uC2A4 \uD074\uB9BD\uC758 \uB808\uD37C\uB7F0\uC2A4\uC5D0 \uB354\uD569\uB2C8\uB2E4. \uBAA8\uB4DC\uB294 \uBA3C\uC800 \uC5D0\uC14B \uD0ED(\uBAA8\uB4DC)\uC5D0\uC11C \uB4F1\uB85D\uD574\uC57C \uD569\uB2C8\uB2E4. \uC601\uC0C1 \uCE74\uB4DC\uC758 cards \uD3EC\uD2B8\uC5D0 \uC5F0\uACB0\uD558\uC138\uC694.",
       "History": "\uAE30\uB85D",
       "Prompts you typed before (not the LLM results)": "\uC774\uC804\uC5D0 \uC9C1\uC811 \uC4F4 \uD504\uB86C\uD504\uD2B8 (LLM \uACB0\uACFC\uB294 \uC81C\uC678)",
       "Prompt history": "\uD504\uB86C\uD504\uD2B8 \uAE30\uB85D",
@@ -11752,7 +11762,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.43.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.44.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

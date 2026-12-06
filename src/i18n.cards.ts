@@ -5,7 +5,9 @@ export const KO_CARDS: Record<string, string> = {
   'Select cards on the canvas first': '캔버스에서 카드를 먼저 선택하세요', 'Select some cards on the canvas and save them as a deck.': '캔버스에서 카드 몇 장을 선택해 덱으로 저장하세요.',
   'Legacy: load original STUDIO_ONE panels': '레거시: 원본 STUDIO_ONE 패널 불러오기', 'Adds the old all-in-one panels as extra nodes (reload needed). Off = card nodes only.': '예전 통짜 패널을 추가 노드로 불러옵니다(새로고침 필요). 꺼짐 = 카드 노드만.',
   // cards
-  'Retention': '유지 정도', 'Add saved reference mods (ComfyUI-MiniMaxH3Mod) on top of the references of an H3 multi-reference clip. Wire it into the cards port of the Video card.': '저장해 둔 레퍼런스 모드(ComfyUI-MiniMaxH3Mod)를 H3 다중 레퍼런스 클립의 레퍼런스에 더합니다. 영상 카드의 cards 포트에 연결하세요.',
+  'In (s)': '시작 (초)', 'Out (s)': '끝 (초)', '0 = to the end': '0 = 끝까지', 'out must be later than in (0 = to the end)': '끝은 시작보다 뒤여야 합니다 (0 = 끝까지)',
+  'Asset': '에셋', 'Assets': '에셋', 'Mods': '모드', 'A mod must be registered here first, then it can be used in the H3 RefMod card.': '모드는 먼저 여기서 등록해야 H3 RefMod 카드에서 쓸 수 있습니다.', 'There is no H3 RefMod card on the canvas. Create one?': '캔버스에 H3 RefMod 카드가 없습니다. 만들까요?', 'All 8 slots of the RefMod card are full.': 'RefMod 카드의 슬롯 8개가 모두 찼습니다.',
+  'Retention': '유지 정도', 'Add saved reference mods (ComfyUI-MiniMaxH3Mod) on top of the references of an H3 multi-reference clip. A mod must be registered in the Asset tab (Mods) first. Wire it into the cards port of the Video card.': '저장해 둔 레퍼런스 모드(ComfyUI-MiniMaxH3Mod)를 H3 다중 레퍼런스 클립의 레퍼런스에 더합니다. 모드는 먼저 에셋 탭(모드)에서 등록해야 합니다. 영상 카드의 cards 포트에 연결하세요.',
   'History': '기록', 'Prompts you typed before (not the LLM results)': '이전에 직접 쓴 프롬프트 (LLM 결과는 제외)', 'Prompt history': '프롬프트 기록', 'How many prompts you typed to keep per tool (LLM results are not kept). Files: history/ in the STUDIO_ONE folder.': '도구마다 직접 쓴 프롬프트를 몇 개 남길지 (LLM 결과는 남기지 않음). 파일: STUDIO_ONE 폴더의 history/',
   'Prompt Enhance': '프롬프트 강화', 'Save the current prompt into Prompt Preset': '지금 프롬프트를 Prompt Preset 에 저장',
   'Camera Control': '카메라 컨트롤', 'Wire into the Camera input of a Prompt card: the camera sentence is added to the prompt when an image is generated.': '프롬프트 카드의 카메라 입력에 연결하면, 이미지를 생성할 때 카메라 문장이 프롬프트에 붙습니다.',

@@ -5,6 +5,7 @@ import { categoryCounts, libCategories, libThumb, listAssets, onCategoriesChange
 import { AssetDialog } from './AssetDialog';
 import { CategoryManager } from './CategoryManager';
 import { assetKey, useIsBlurred, useSensitive } from '../backend/sensitive';
+import { ModsPanel } from './ModsPanel';
 import { useT } from '../i18n';
 
 const tagsOf = (a: LibAsset): string => { const t = (a as { tags?: unknown }).tags; return Array.isArray(t) ? t.join(', ') : String(t ?? ''); };
@@ -19,6 +20,7 @@ export function LibraryPanel() {
   /** undefined = closed, null = register new, asset = edit */
   const [dlg, setDlg] = useState<LibAsset | null | undefined>(undefined);
   const [mgr, setMgr] = useState(false);
+  const [tab, setTab] = useState<'assets' | 'mods'>('assets');
 
   const load = async () => {
     try { setAssets(await listAssets()); setErr(''); setCats(await libCategories()); }
@@ -29,8 +31,17 @@ export function LibraryPanel() {
 
   const shown = useMemo(() => assets.filter((a) => (!cat || a.category === cat) && (!q || a.name.toLowerCase().includes(q.toLowerCase()) || tagsOf(a).toLowerCase().includes(q.toLowerCase()))), [assets, cat, q]);
 
+  const tabs = (
+    <div className="lib-cats">
+      <button className={`chip${tab === 'assets' ? ' on' : ''}`} onClick={() => setTab('assets')}>{T('Assets')}</button>
+      <button className={`chip${tab === 'mods' ? ' on' : ''}`} onClick={() => setTab('mods')}>{T('Mods')}</button>
+    </div>
+  );
+  if (tab === 'mods') return <div className="panel-body lib-panel">{tabs}<p className="muted">{T('A mod must be registered here first, then it can be used in the H3 RefMod card.')}</p><ModsPanel /></div>;
+
   return (
     <div className="panel-body lib-panel">
+      {tabs}
       <div className="panel-row">
         <input className="panel-search" placeholder={T('Search')} value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn" title={T(revealAll ? 'Hide the hidden items again' : 'Temporarily show every hidden item')} onClick={() => useSensitive.getState().setRevealAll(!revealAll)}>{revealAll ? '🙈' : '👁'}</button>

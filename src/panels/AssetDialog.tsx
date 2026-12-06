@@ -1,6 +1,6 @@
 // Asset Library popups: register a new asset (upload or pick from the gallery, name, category, tags) and edit / delete an existing one.
 import { useEffect, useRef, useState } from 'react';
-import { deleteAsset, libPreview, registerAsset, safeAssetName, replaceAssetMedia, updateAsset, type LibAsset } from '../backend/assetlib';
+import { deleteAsset, libFile, libPreview, registerAsset, safeAssetName, replaceAssetMedia, updateAsset, type LibAsset } from '../backend/assetlib';
 import { getGalleryScoped, type GalleryItem } from '../backend/studio';
 import { fetchBlob, viewUrl } from '../backend/comfy';
 import { assetKey, mediaKey, useIsBlurred, useSensitive } from '../backend/sensitive';
@@ -62,6 +62,8 @@ export function AssetDialog({ asset, cats, onClose, onChanged }: { asset?: LibAs
   const [category, setCategory] = useState(asset?.category ?? 'character');
   const [tags, setTags] = useState(tagsOf(asset));
   const [note, setNote] = useState(String((asset as { note?: string } | undefined)?.note ?? ''));
+  const [tIn, setTIn] = useState(String(asset?.settings?.start ?? 0));   // in / out of a video or audio (seconds, out 0 = to the end), used by H3 and RefMod when the asset is used
+  const [tOut, setTOut] = useState(String(asset?.settings?.end ?? 0));
   const [gallery, setGallery] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -80,11 +82,12 @@ export function AssetDialog({ asset, cats, onClose, onChanged }: { asset?: LibAs
   const choose = (f: File | undefined | null) => { if (!f) return; setFile(f); if (!editing && !name.trim()) setName(stem(f.name).replace(/[^\wㄱ-힝-]+/g, '_')); };
   const isVideo = (file?.type ?? '').startsWith('video/') || (!file && asset?.kind === 'video');
   const isAudio = (file?.type ?? '').startsWith('audio/') || (!file && asset?.kind === 'audio');
+  const media = preview || (asset ? libFile(asset.id) : '');
   const shown = preview || (asset ? libPreview(asset.id) : '');
 
   const run = async (fn: () => Promise<void>) => { setBusy(true); setErr(''); try { await fn(); onChanged(); onClose(); } catch (e) { setErr((e as Error).message); setBusy(false); } };
   const save = () => run(async () => {
-    if (editing && asset) { if (file) await replaceAssetMedia(asset.id, file); await updateAsset(asset.id, { name: name.trim(), category, tags, note }); }
+    if (editing && asset) { if (file) await replaceAssetMedia(asset.id, file); const start = Math.max(0, Number(tIn) || 0), end = Math.max(0, Number(tOut) || 0); if (end > 0 && end <= start) throw new Error(T('out must be later than in (0 = to the end)')); await updateAsset(asset.id, { name: name.trim(), category, tags, note, ...(asset.kind === 'video' || asset.kind === 'audio' ? { settings: { ...(asset.settings ?? {}), start, end } } : {}) }); }
     else if (file) { const a = await registerAsset(file, category, name.trim() || undefined); if (tags.trim() || note.trim()) await updateAsset(a.id, { tags, note }); }
   });
   const remove = async () => { if (asset && await askConfirm(`${T('Delete')} @${asset.name}?`)) await run(async () => { await deleteAsset(asset.id); }); };
@@ -97,7 +100,7 @@ export function AssetDialog({ asset, cats, onClose, onChanged }: { asset?: LibAs
           <div className="ad-body">
             <div className="ad-image">
               <div className={`ad-preview${hidden && !file ? ' blurred' : ''}`} onClick={() => input.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choose(e.dataTransfer.files?.[0]); }}>
-                {shown && !isAudio ? (isVideo ? <video src={shown} muted loop autoPlay /> : <img src={shown} alt="" />) : <span className="muted">{isAudio ? '♪ ' + (file?.name ?? asset?.name) : T('Click or drop an image here')}</span>}
+                {isAudio && media ? <audio src={media} controls onClick={(e) => e.stopPropagation()} /> : shown && !isAudio ? (isVideo ? <video src={media} controls loop onClick={(e) => e.stopPropagation()} /> : <img src={shown} alt="" />) : <span className="muted">{T('Click or drop an image here')}</span>}
               </div>
               <input ref={input} type="file" hidden accept="image/*,video/*,audio/*" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ''; }} />
               <div className="panel-row">
@@ -111,6 +114,7 @@ export function AssetDialog({ asset, cats, onClose, onChanged }: { asset?: LibAs
             <div className="ad-form">
               <label className="field-label">{T('Name')} <small className="muted">(@{name.trim() || '…'})</small><input value={name} onChange={(e) => setName(safeAssetName(e.target.value))} autoFocus /></label>
               <label className="field-label">{T('Category')}<select value={category} onChange={(e) => setCategory(e.target.value)}>{catList.map((c) => <option key={c}>{c}</option>)}</select></label>
+              {editing && (asset?.kind === 'video' || asset?.kind === 'audio') && <div className="row"><label className="field-label">{T('In (s)')}<input type="number" min={0} step={0.01} value={tIn} onChange={(e) => setTIn(e.target.value)} /></label><label className="field-label" title={T('0 = to the end')}>{T('Out (s)')}<input type="number" min={0} step={0.01} value={tOut} onChange={(e) => setTOut(e.target.value)} /></label></div>}
               <label className="field-label">{T('Tags')}<input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="a, b" /></label>
               <label className="field-label">{T('Note')}<textarea value={note} onChange={(e) => setNote(e.target.value)} /></label>
             </div>

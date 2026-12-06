@@ -68,7 +68,7 @@ export const renameCategory = (name: string, new_name: string) => catCall('/rena
 export const deleteCategory = (name: string, move_to: string) => catCall('/delete', { name, move_to });
 export const orderCategories = (names: string[]) => catCall('/order', { names });
 /** rename / move / retag; the server moves the file when name or category changes */
-export const updateAsset = (id: number, fields: { name?: string; category?: string; tags?: string; note?: string }) =>
+export const updateAsset = (id: number, fields: { name?: string; category?: string; tags?: string; note?: string; settings?: Record<string, unknown> }) =>
   postJson<{ ok: boolean; asset: LibAsset }>(`${BASE}/assets/${id}/update`, fields);
 export async function replaceAssetMedia(id: number, file: File): Promise<LibAsset> {
   const fd = new FormData(); fd.append('file', file, file.name);

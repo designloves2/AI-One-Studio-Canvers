@@ -1,0 +1,1 @@
+export function mountRefModBrowser(o: { onUse?: (mod: { name: string }) => void; getState?: () => Promise<{ vaeVideo: string; vaeAudio: string }>; ask: (q: string) => Promise<boolean> }): { el: HTMLElement; reload(): Promise<void>; setQuery(q: string): void; show(on: boolean): void };

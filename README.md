@@ -82,7 +82,7 @@ LLM 4가지 방식은 [ComfyUI-TJ_NODE](https://github.com/designloves2/ComfyUI-
 | LLM 노드 3종 + 4가지 백엔드, 프롬프트 노드 ✨ 강화 버튼 | ✅ |
 | 그룹, 잠금, 실행취소/다시실행, 비교, 메모, 갤러리 | ✅ |
 | freavy 전용: Foley · Image→3D · Alpha Matte · Mask by Text | ➖ 미포함 |
-| H3 부가 기능: Asset Library(@토큰), Face Refine, Postprocess 체인, Character Sheet, 프롬프트 기록(🕘), H3 RefMod 카드, 프롬프트 에디터(LLM 브리프) | ➖ 미포함 (STUDIO_ONE 노드 UI 전용 기능) |
+| H3 부가 기능: Asset Library(@토큰), Face Refine, Postprocess 체인, Character Sheet, 프롬프트 기록(🕘), H3 RefMod 카드, Asset 탭(에셋 + 모드 등록/가져오기/삭제), 프롬프트 에디터(LLM 브리프) | ➖ 미포함 (STUDIO_ONE 노드 UI 전용 기능) |
 
 **그 밖의 비디오/고급 H3:** ComfyUI에서 워크플로우를 `Save (API Format)`으로 저장 → `ComfyUI Workflow` 노드에서 불러오기 → 프롬프트·이미지·시드 칸 선택.
 

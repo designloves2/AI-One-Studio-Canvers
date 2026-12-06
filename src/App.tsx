@@ -131,7 +131,7 @@ function Rail() {
   const mode = useGraph((s) => s.mode);
   const panel = useGraph((s) => s.panel);
   const setPanel = useGraph((s) => s.setPanel);
-  const items: [Exclude<PanelId, null>, string, string][] = [['projects', 'Projects', ICONS.canvases], ['live', 'Live Canvas', ICONS.live], ['decks', 'Decks', ICONS.nodes], ['nodes', 'Nodes', ICONS.nodes], ['assets', 'Gallery', ICONS.assets], ['library', 'Asset Library', ICONS.library], ['models', 'Models', ICONS.status], ['settings', 'Settings', ICONS.settings]];
+  const items: [Exclude<PanelId, null>, string, string][] = [['projects', 'Projects', ICONS.canvases], ['live', 'Live Canvas', ICONS.live], ['decks', 'Decks', ICONS.nodes], ['nodes', 'Nodes', ICONS.nodes], ['assets', 'Gallery', ICONS.assets], ['library', 'Asset', ICONS.library], ['models', 'Models', ICONS.status], ['settings', 'Settings', ICONS.settings]];
   // decks / nodes only make sense on the canvas, so the simple mode hides them
   const visible = mode === 'canvas' ? items : items.filter(([id]) => id !== 'decks' && id !== 'nodes' && id !== 'live');
   return (
@@ -270,7 +270,7 @@ export function App() {
         <Rail />
         {panel && (mode === 'canvas' || panel === 'projects' || panel === 'assets' || panel === 'library' || panel === 'settings' || panel === 'models') ? (
           <aside className="panel" style={{ width: panelW }}>
-            <header><b>{T(({ projects: 'Projects', director: 'Director projects', canvases: 'Canvases', decks: 'Decks', nodes: 'Nodes', assets: 'Gallery', settings: 'Settings', models: 'Models', library: 'Asset Library', live: 'Live Canvas' } as const)[panel!])}</b><button onClick={() => useGraph.getState().setPanel(null)}>✕</button></header>
+            <header><b>{T(({ projects: 'Projects', director: 'Director projects', canvases: 'Canvases', decks: 'Decks', nodes: 'Nodes', assets: 'Gallery', settings: 'Settings', models: 'Models', library: 'Asset', live: 'Live Canvas' } as const)[panel!])}</b><button onClick={() => useGraph.getState().setPanel(null)}>✕</button></header>
             {panel === 'projects' && <ProjectsPanel />}
             {panel === 'decks' && <DecksPanel />}
             {panel === 'nodes' && <NodesPanel />}
