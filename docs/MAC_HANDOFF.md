@@ -19,8 +19,8 @@ git tag --list 'v2.*' --sort=-creatordate | head -3
 | 항목 | 값 |
 |---|---|
 | 최신 커밋 (`main`) | 맥 브랜치 합친 커밋(아래 5절 맨 위) — 이전 값 `f3817ec` (2026-11-21) — 이 문서만 바뀐 커밋은 그 다음에 더 생길 수 있음. **기준은 `git log` 의 마지막 코드/릴리즈 커밋 = `5e95e13`(v2.36.1)** |
-| 최신 릴리즈 태그 | `v2.44.0` — https://github.com/designloves2/AI-One-Studio-Canvers/releases/tag/v2.44.0 |
-| `package.json` 버전 | 2.44.0 (`src-tauri/tauri.conf.json`·`Cargo.toml` 은 빌드 때 이 값으로 맞춰짐) |
+| 최신 릴리즈 태그 | `v2.45.0` — https://github.com/designloves2/AI-One-Studio-Canvers/releases/tag/v2.45.0 |
+| `package.json` 버전 | 2.45.0 (`src-tauri/tauri.conf.json`·`Cargo.toml` 은 빌드 때 이 값으로 맞춰짐) |
 | 맥 앱 코드 상태 | **맥 앱 1.0.0 완료·릴리즈** — `macos/`(Xcode, Swift + WKWebView, 원격 전용). 릴리즈 `mac-v1.0.0`(`Canvers_1.0.0_macos.dmg`). 서명·공증은 아직(ad-hoc, 첫 실행 우클릭 → 열기). `src-tauri/` 는 Windows 전용 그대로(맥에서 안 씀) |
 | 릴리즈에 올라가는 것 | Windows: `v2.x` 릴리즈(`Canvers_<ver>_windows-x64.zip`, `Canvers_<ver>_x64-setup.exe`, `latest.json`) · 맥: **`mac-vX.Y.Z` 릴리즈**(`Canvers_<ver>_macos.dmg`) — 서로 다른 태그, 맥 릴리즈는 `latest` 로 잡히지 않게 해서 Windows 자동 업데이트를 건드리지 않음 |
 | 열린 결정 사항 | Apple Developer 가입·공증(미정), 맥 앱 업데이트를 자동 설치로 바꿀지(지금은 알림 → 내려받기). 맥 시험 못 한 것: 다운로드·영상 재생·한글 입력·단축키 |
@@ -52,13 +52,16 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
 
+### 2026-12-07 · 커밋 (Release 2.45.0) · 태그 v2.45.0 · 분류 A
+- 모드 등록에 갤러리·내 컴퓨터 파일 추가(노드 v1.72.0). 화면/서버만 변경, 맥 앱 할 일 없음. 변경: src/refmod/create.js, src/refmod/gallery.js, serve.mjs, vite.config.ts.
+
 ### 2026-12-07 · 커밋 (Release 2.44.0) · 태그 v2.44.0 · 분류 A
 - Asset 탭(에셋 + 모드). 화면만 변경, 맥 앱 할 일 없음. 변경: src/refmod/*, panels/ModsPanel.tsx, LibraryPanel.tsx, AssetDialog.tsx, App.tsx.
 
 ### 2026-12-07 · 커밋 (Release 2.43.0) · 태그 v2.43.0 · 분류 A
 - 프롬프트 기록(🕘)과 H3 RefMod 카드(노드 v1.71.0). 화면/서버만 변경, 맥 앱 할 일 없음. 변경: PromptTools.tsx, promptHistory.ts, prompt_history.js, h3.ts, more.ts, run.ts, registry, SettingsPanel.tsx, serve.mjs.
 
-### 2026-12-05 · 커밋 (Release 2.42.0) · 태그 v2.44.0 · 분류 A
+### 2026-12-05 · 커밋 (Release 2.42.0) · 태그 v2.42.0 · 분류 A
 - 요약: 카메라 "문장에 수치 넣기", CW/CCW 표시, H3 이미지 Save Prompt(노드 v1.69.0).
 - 변경 파일: src/camera/, src/backend/camera.ts, src/canvas/PromptTools.tsx, 버전 파일
 - 맥 할 일: 없음
