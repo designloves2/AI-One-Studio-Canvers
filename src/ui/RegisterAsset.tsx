@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import type { Asset } from '../types';
 import { libCategories, registerAsset, safeAssetName, resetMentionNames } from '../backend/assetlib';
-import { useT } from '../i18n';
+import { t, useT } from '../i18n';
+import { isCloud } from '../backend/cloud';
+import { NA_TEXT } from '../backend/cloudLimits';
+import { notify } from './dialog';
 
 interface State { menu: { x: number; y: number; asset: Asset } | null; dialog: Asset | null }
 const useReg = create<State>(() => ({ menu: null, dialog: null }));
@@ -13,6 +16,7 @@ const useReg = create<State>(() => ({ menu: null, dialog: null }));
 export function openAssetMenu(e: React.MouseEvent, asset: Asset) {
   if (asset.type === 'text') return;
   e.preventDefault(); e.stopPropagation();
+  if (isCloud()) { void notify(t(NA_TEXT)); return; }
   useReg.setState({ menu: { x: e.clientX, y: e.clientY, asset } });
 }
 

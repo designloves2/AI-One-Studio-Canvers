@@ -9,6 +9,7 @@ import { newCallId, useLlmLog, type LlmUsage } from './llmLog';
 import { acquireLocalLlm, type NoticePlace } from './llmGuard';
 import type { Asset } from '../types';
 import { getJson, postJson } from './http';
+import { isCloud } from './cloud';
 import { fetchBlob, onSocket } from './comfy';
 import { notify } from '../ui/dialog';
 import { DEFAULT_LLM, effectiveLlm, llmDirty, llmOfKind, resolveLlmKind, useSettings, type LlmBackend, type LlmSettings } from '../store/settings';
@@ -85,6 +86,8 @@ export async function saveOpenRouter(keyOrUndefined?: string): Promise<{ openrou
 // ---- Connect Custom: the key goes to server memory once per role
 const sentKeys = new Map<string, string>();
 const ROLES = { text: 'img_enhance', vision: 'img_i2p' } as const;
+/** after a backend switch the other server has not got the key yet */
+export const resetSentKeys = () => sentKeys.clear();
 
 export interface ConnectResult { ok: boolean; error?: string; models?: string[]; modelFound?: boolean | null; ms?: number; keyStored?: boolean; note?: string }
 
@@ -233,6 +236,8 @@ async function runLlmNow(req: LlmRequest, retried: boolean): Promise<string> {
     await ensureCustomKeys(images.length ? [ROLES.text, ROLES.vision] : [ROLES.text], req.llm);
   }
 
+  // cloud: the browser gives up too, so a silent server never leaves a card running (a local model may well take longer)
+  const limit = isCloud() ? AbortSignal.timeout(200_000) : undefined;
   let res: { ok: boolean; result?: string; error?: string };
   if (images.length) {
     const b64 = await imageDataUrl(images[0]);
@@ -244,7 +249,7 @@ async function runLlmNow(req: LlmRequest, retried: boolean): Promise<string> {
       vision_task: 'Custom Instruction',
       custom_instruction: instruction,
       model_format: 'Universal Natural Language',
-    });
+    }, limit);
   } else {
     res = await postJson('/tj_studio_one/llm/enhance', {
       ...common(l, req),
@@ -252,7 +257,7 @@ async function runLlmNow(req: LlmRequest, retried: boolean): Promise<string> {
         : req.style ? { ...req.style }
         : { system_override: req.system || 'You are a helpful assistant. Answer concisely.' }),
       prompt: req.prompt,
-    });
+    }, limit);
   }
   if (!res.ok && !retried && /last_prompt_id/.test(res.error ?? '')) { await warmUpServer(); return runLlmNow(req, true); }
   if (!res.ok) {

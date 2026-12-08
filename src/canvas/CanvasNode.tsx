@@ -1,3 +1,6 @@
+import { cardNeed, engineNeed, useInstall } from '../backend/installNeed';
+import { cardOff, engineOff, NA_TEXT } from '../backend/cloudLimits';
+import { useCloud } from '../backend/cloud';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { parseWorkflow, candidates } from '../backend/workflow';
 import { libThumb } from '../backend/assetlib';
@@ -349,6 +352,7 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
   const [adv, setAdv] = useState(false);
   const [editing, setEditing] = useState(false);
   const T = useT();
+  const cloud = useCloud((s) => s.cloud);
   if (!node) return null;
   const def = byId.get(node.defId);
   if (!def) return null;
@@ -361,6 +365,9 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
   const running = rt?.status === 'running';
   const runnable = def.kind === 'generate' || def.kind === 'llm' || def.kind === 'edit' && def.id !== 'router';
   const engine = engineFor(def, node.engineId);
+  const off = cardOff(def.id, cloud) || engineOff(engine?.id, cloud);
+  useInstall((s) => s.missing);   // redraw when the installed node list arrives
+  const need = cardNeed(def.id) || engineNeed(def.id, engine?.id);
   // result cards can be made as big or as small as you like
   const viewerCard = def.id === 'preview' || def.id === 'compare' || def.id === 'export' || def.id === 'prompt';
 
@@ -388,12 +395,13 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
         <span className="spacer" />
         {runnable && (running
           ? <button className="run stop nodrag" title={T('Stop')} onClick={() => stopNode(id)}>■</button>
-          : <button className="run nodrag" title={T('Run')} onClick={() => void runNode(id)}>▶</button>)}
+          : <button className="run nodrag" disabled={off || !!need} title={off ? T(NA_TEXT) : need || T('Run')} onClick={() => void runNode(id)}>▶</button>)}
       </div>
 
+      {(off || need) && <div className="na-note">{off ? T(NA_TEXT) : need}</div>}
       {def.engines && def.engines.length > 1 && (
         <select className="engine nodrag" value={engine?.id} onChange={(e) => setEngine(id, e.target.value)}>
-          {def.engines.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+          {def.engines.map((e) => <option key={e.id} value={e.id} disabled={engineOff(e.id, cloud) || !!engineNeed(def.id, e.id)}>{e.label}{engineOff(e.id, cloud) ? ` — ${T(NA_TEXT)}` : engineNeed(def.id, e.id) ? ` — ${engineNeed(def.id, e.id)}` : ''}</option>)}
         </select>
       )}
       {def.engines && def.engines.length === 1 && <div className="engine-fixed">{engine?.label}</div>}

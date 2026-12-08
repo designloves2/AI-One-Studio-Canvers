@@ -1,3 +1,5 @@
+import { NA_TEXT } from '../backend/cloudLimits';
+import { isCloud } from '../backend/cloud';
 import { useEffect, useRef, useState } from 'react';
 import { useCanvasMissing } from './useCanvasMissing';
 import { useDirector } from '../store/director';
@@ -375,7 +377,7 @@ function Hideable({ k, children }: { k: string; children: React.ReactNode }) {
 
 function CastPicker({ refId, onClose }: { refId: string; onClose: () => void }) {
   const T = useT(); const edit = useDirector((x) => x.edit); const sub = useSettings((x) => x.saveSubfolder);
-  const [tab, setTab] = useState<'library' | 'gallery'>('library');
+  const [tab, setTab] = useState<'library' | 'gallery'>(isCloud() ? 'gallery' : 'library');
   useEffect(() => { void useSensitive.getState().load(); }, []);
   const [lib, setLib] = useState<LibAsset[] | null>(null); const [gal, setGal] = useState<GalleryItem[] | null>(null); const [err, setErr] = useState('');
   const [gscope, setGscope] = useState<'images' | 'frames'>('images');   // the gallery tab also has the clips' last frames
@@ -400,7 +402,7 @@ function CastPicker({ refId, onClose }: { refId: string; onClose: () => void }) 
     <div className="dx-modal" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="dx-modal-box">
         <header><b>{T('Choose the image')}</b>
-          <div className="dx-seg"><button className={tab === 'library' ? 'on' : ''} onClick={() => setTab('library')}>{T('Asset Library')}</button><button className={tab === 'gallery' ? 'on' : ''} onClick={() => setTab('gallery')}>{T('Gallery')}</button></div>
+          <div className="dx-seg"><button className={tab === 'library' ? 'on' : ''} disabled={isCloud()} title={isCloud() ? T(NA_TEXT) : undefined} onClick={() => setTab('library')}>{T('Asset Library')}</button><button className={tab === 'gallery' ? 'on' : ''} onClick={() => setTab('gallery')}>{T('Gallery')}</button></div>
           <button className="dir-x" onClick={onClose}>✕</button></header>
         {err && tab === 'library' && <p className="dirx-muted">{err}</p>}
         {tab === 'gallery' && <div className="dx-seg"><button className={gscope === 'images' ? 'on' : ''} onClick={() => setGscope('images')}>{T('Images')}</button><button className={gscope === 'frames' ? 'on' : ''} onClick={() => setGscope('frames')}>{T('Video frames')}</button></div>}

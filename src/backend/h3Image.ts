@@ -1,6 +1,8 @@
 // H3 Image Generator on the official MiniMax H3 Image nodes (node SPEC_RELAY_H3_IMAGE_OFFICIAL, section 1):
 // UNETLoader -> (LoRAs) -> KSampler, CLIPLoader(minimax) + VAELoader -> MiniMaxH3ImageConditioning (+ ConditioningZeroOut as the negative) -> VAEDecode -> SaveImage.
 // Text to image, or Reference to image (up to 9 references). Character Sheet does NOT use this: it keeps its own video-pipeline route (charSheet.ts).
+import { t } from '../i18n';
+import { isCloud } from './cloud';
 import { hasNode } from './post';
 import { h3ModelLists, h3Size, real, resolveH3Models, type L } from './h3';
 import { addPreview, type PreviewCfg } from './preview';
@@ -25,6 +27,10 @@ export async function resolveH3ImageModels(user: Record<string, string>, ref: bo
   const video = await resolveH3Models(user, ref ? 'reference' : 'firstlast');
   const find = (list: string[] | undefined, ...res: RegExp[]) => { for (const re of res) { const hit = real(list).find((x) => re.test(x)); if (hit) return hit; } return ''; };
   const own = ref ? user.h3_img_unet_ref2i : user.h3_img_unet_t2i;
+  if (isCloud()) {   // no hidden default: the image MODEL and VAE are the user's own choice; a blank CLIP is the user's H3 text encoder (as its row says)
+    const mine = (v: string | undefined, list: string[] | undefined) => (v && list?.includes(v) ? v : '');
+    return { unet: mine(own, l.diffusion_models), clip: user.h3_img_clip ? mine(user.h3_img_clip, l.text_encoders_all ?? l.text_encoders) : video.clip, vae: mine(user.h3_img_vae, l.vaes) };
+  }
   return {
     unet: own || find(l.diffusion_models, /minimax_h3_image/i, /h3.?image/i) || video.unet,
     clip: user.h3_img_clip || video.clip,
@@ -35,12 +41,15 @@ export async function resolveH3ImageModels(user: Record<string, string>, ref: bo
 export async function buildH3ImageGraph(j: H3ImageJob): Promise<{ graph: Record<string, any>; save: string }> {
   const ref = j.refs.length > 0;
   const m = await resolveH3ImageModels(j.models, ref);
+  const miss = [!m.unet && (ref ? 'H3 Image MODEL · Reference to Image' : 'H3 Image MODEL · Text to Image'), !m.clip && 'H3 Image CLIP', !m.vae && 'H3 Image VAE'].filter(Boolean);
+  if (isCloud() && miss.length) throw new Error(`${t('Choose the models first: Settings → Video models → MiniMax H3.')} (${miss.join(', ')})`);
   if (!m.unet) throw new Error('Image MODEL is not set — pick it in Settings → Video models → MiniMax H3 (Image).');
   if (!m.clip) throw new Error('Image CLIP is not set — pick the text encoder in Settings → Video models → MiniMax H3.');
   if (!m.vae) throw new Error('Image VAE is not set — pick it in Settings → Video models → MiniMax H3 (Image).');
   if (!j.prompt.trim()) throw new Error('Prompt is empty');
-  for (const n of ['MiniMaxH3ImageConditioning', 'ConditioningZeroOut']) if (!(await hasNode(n))) throw new Error(`${n} is not available — update ComfyUI to a version with the official MiniMax H3 Image nodes, then restart.`);
-  if (ref && !(await hasNode('ResizeImageMaskNode'))) throw new Error('ResizeImageMaskNode is not available — update ComfyUI.');
+  const has = async (n: string) => isCloud() || hasNode(n);   // RunningHub gives no node list; these are official ComfyUI nodes
+  for (const n of ['MiniMaxH3ImageConditioning', 'ConditioningZeroOut']) if (!(await has(n))) throw new Error(`${n} is not available — update ComfyUI to a version with the official MiniMax H3 Image nodes, then restart.`);
+  if (ref && !(await has('ResizeImageMaskNode'))) throw new Error('ResizeImageMaskNode is not available — update ComfyUI.');
   const size = h3Size(j.aspect, j.megapixels);   // multiples of 32
   const previewNodeKnown = j.preview ? await hasNode('ModelPreviewOverrideKJ') : false;
   const g: Record<string, any> = {};
@@ -52,7 +61,7 @@ export async function buildH3ImageGraph(j: H3ImageJob): Promise<{ graph: Record<
   });
   if (j.shiftOn) {   // the H3 Sigma Shift node (ModelSamplingAuraFlow when that is all ComfyUI has)
     const shift = Math.max(0.01, j.shift);
-    if (await hasNode('MiniMaxH3SigmaShift')) g.shift = { class_type: 'MiniMaxH3SigmaShift', inputs: { model, shift_video: shift, shift_audio: 3 } };
+    if (await has('MiniMaxH3SigmaShift')) g.shift = { class_type: 'MiniMaxH3SigmaShift', inputs: { model, shift_video: shift, shift_audio: 3 } };
     else g.shift = { class_type: 'ModelSamplingAuraFlow', inputs: { model, shift } };   // a ComfyUI core node: no availability check
     model = ['shift', 0];
   }

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { getJson } from './http';
+import { isCloud } from './cloud';
 import { t } from '../i18n';
 
 /**
@@ -41,7 +42,7 @@ function show(place: NoticePlace, text: string | null) { useLlmNotice.setState({
  * the returned function must be called when the request is over (it is safe to call twice).
  */
 export async function acquireLocalLlm(backend: string, place: NoticePlace = 'bottom'): Promise<() => void> {
-  if (!isLocalBackend(backend)) return () => {};
+  if (isCloud() || !isLocalBackend(backend)) return () => {};   // cloud: no GPU of this PC is used, and /queue holds RunningHub tasks
   let done = false, free!: () => void;
   const mine = new Promise<void>((r) => { free = r; });
   const prev = chain; chain = chain.then(() => mine);

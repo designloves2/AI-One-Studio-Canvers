@@ -17,7 +17,11 @@ export async function runNode(id: string): Promise<void> {
   s.setRuntime(id, { status: 'running', pct: 0, error: undefined, label: undefined, preview: undefined });
   try {
     // a Korean prompt edit is turned into English before the card runs (the KO / EN fields)
-    await ensureGraphEnglish((text) => useGraph.getState().setRuntime(id, { status: 'running', pct: 0, label: text }));
+    try { await ensureGraphEnglish((text) => useGraph.getState().setRuntime(id, { status: 'running', pct: 0, label: text })); }
+    catch (e) {   // no card has started yet, so no hook reports this: say it on the card that was run
+      useGraph.getState().setRuntime(id, { status: 'error', label: undefined, error: ac.signal.aborted ? 'cancelled' : (e as Error).message });
+      return;
+    }
     const s = useGraph.getState();
     await executeGraph({ nodes: s.nodes, edges: s.edges }, id, {
       start: (nid) => { runContext.set(ac.signal, { node: nid }); useGraph.getState().setRuntime(nid, { status: 'running', pct: 0, error: undefined }); },

@@ -17,8 +17,8 @@ export async function getJson<T = any>(path: string): Promise<T> {
   return r.json() as Promise<T>;
 }
 
-export async function postJson<T = any>(path: string, body: unknown): Promise<T> {
-  const r = await fetch(url(path), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+export async function postJson<T = any>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  const r = await fetch(url(path), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
   if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
   return r.json() as Promise<T>;
 }

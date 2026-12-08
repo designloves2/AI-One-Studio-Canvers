@@ -1,4 +1,7 @@
 // MusicMaker engines of STUDIO_ONE: Ace-Step 1.5 and MiniMax Music 3 (YuE2 is not wired yet).
+import { t } from '../i18n';
+import { optionOff, NA_TEXT } from './cloudLimits';
+import { isCloud } from './cloud';
 import { getJson } from './http';
 
 export interface MusicJob {
@@ -35,6 +38,7 @@ export async function resolveMusicModels(user: Record<string, string>) {
   const pick = (key: string, cfgKey: string, list: string[], re: RegExp) => {
     const have = real(list);
     const saved = cfg[cfgKey] as string | undefined;
+    if (isCloud()) return have.includes(user[key]) ? user[key] : '';   // cloud: no hidden default, only the user's own choice
     return user[key] || (saved && have.includes(saved) ? saved : '') || have.find((x) => re.test(x)) || '';
   };
   return {
@@ -46,7 +50,7 @@ export async function resolveMusicModels(user: Record<string, string>) {
     clip: pick('clip', 'clip', models.text_encoders, /minimax|music/i),
     dav: pick('dav', 'dav', models.vaes, /audio|music/i),
     yue2: pick('yue2_ckpt', 'yue2_ckpt', models.checkpoints ?? [], /yue/i),
-    sampler: (cfg.ace_sampler_name as string) || 'jkass_quality',
+    sampler: (cfg.ace_sampler_name as string) || (isCloud() ? 'euler' : 'jkass_quality'),
     scheduler: (cfg.ace_scheduler as string) || 'sgm_uniform',
     shift: Number(cfg.ace_shift ?? 3),
   };
@@ -62,6 +66,8 @@ function saveAudio(link: [string, number], prefix: string, format: string) {
 export async function buildMusicGraph(job: MusicJob): Promise<Record<string, any>> {
   if (!job.caption.trim()) throw new Error('Style (prompt) is empty');
   const m = await resolveMusicModels(job.models);
+  if (isCloud() && job.coverAudio) throw new Error(`${t(NA_TEXT)}: YuE2 cover`);
+  if (isCloud() && job.engine === 'acestep' && optionOff(m.sampler)) throw new Error(`${t(NA_TEXT)}: ${m.sampler}`);
   const g: Record<string, any> = {};
   const prefix = `${job.saveSubfolder}/${job.engine === 'acestep' ? 'ACE' : job.engine === 'yue2' ? 'YUE2' : 'MMM'}`;
 

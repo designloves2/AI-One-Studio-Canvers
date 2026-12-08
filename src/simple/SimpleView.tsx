@@ -1,3 +1,7 @@
+import { cardNeed, engineNeed, useInstall } from '../backend/installNeed';
+import { CLOUD_TURBO_LORAS } from '../backend/cloudLimits';
+import { cardOff, engineOff, NA_TEXT } from '../backend/cloudLimits';
+import { useCloud } from '../backend/cloud';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGraph } from '../store/graph';
 import { byId, engineFor, defaultParams, paramsFor } from '../registry';
@@ -23,6 +27,8 @@ const MODELS = ['image-generate', 'image-edit', 'outpaint', 'video-generate'];
 export function SimpleView() {
   const T = useT();
   const runs = useGraph((s) => s.composerRuns);
+  const cloud = useCloud((s) => s.cloud);
+  useInstall((x) => x.missing);
   const [defId, setDefId] = useState('image-generate');
   const def = byId.get(defId)!;
   const [engineId, setEngineId] = useState(engineFor(def)!.id);
@@ -34,7 +40,7 @@ export function SimpleView() {
   const [note, setNote] = useState('');
   const file = useRef<HTMLInputElement>(null);
 
-  const pickNode = (id: string) => { const d = byId.get(id)!; const e = engineFor(d)!; setDefId(id); setEngineId(e.id); setParams(defaultParams(d, e.id)); };
+  const pickNode = (id: string) => { const d = byId.get(id)!; const e = engineOff(engineFor(d)!.id) ? d.engines!.find((x) => !engineOff(x.id))! : engineFor(d)!; setDefId(id); setEngineId(e.id); setParams(defaultParams(d, e.id)); };
   const pickEngine = (id: string) => { setEngineId(id); setParams({ ...defaultParams(def, id) }); };
   const shown = useMemo(() => paramsFor(def, engineId).filter((p) => (!p.when || p.when(params))), [def, engineId, params]);
   const needsImage = def.inputs.some((i) => i.type === 'image' && !i.optional);
@@ -58,6 +64,7 @@ export function SimpleView() {
   };
   // H3 speed-up (Turbo LoRA + optional 7+1 hi-res finish) rides along as an option card
   const [turbo, setTurbo] = useState({ on: false, lora: 'none', hires: true });
+  const [steps, setSteps] = useState(8);
   const loras = useOptions('loras:h3', ['none']);
   const isH3 = defId === 'video-generate' && engineId !== 'ltx25';
   // the very first sentence of a fresh feed may be a request for a whole canvas or a Director production: open that mode and hand the sentence over
@@ -74,7 +81,7 @@ export function SimpleView() {
   };
   const go = () => {
     if (!runs.length && !refs.length) { const to = routeFirstMessage(prompt); if (to) { void handOff(to, prompt.trim()); return; } }
-    const cards = isH3 && turbo.on ? [{ def: 'h3-turbo', params: { turbo: 'pdd', turbo_lora: turbo.lora, hires: turbo.hires } }] : [];
+    const cards = isH3 && turbo.on ? [{ def: 'h3-turbo', params: (cloud ? { turbo: 'pdd', turbo_lora_ref: turbo.lora, turbo_steps: steps, hires: false } : { turbo: 'pdd', turbo_lora: turbo.lora, hires: turbo.hires }) as Record<string, string | number | boolean> }] : [];
     void runComposer({ defId, engineId, prompt, params, refs, cards });
   };
 
@@ -103,8 +110,8 @@ export function SimpleView() {
         {refs.length > 0 && <div className="refs">{refs.map((a, i) => <figure key={a.id}><img src={a.url} alt="" /><button onClick={() => setRefs(refs.filter((_, j) => j !== i))}>✕</button></figure>)}</div>}
         <textarea value={prompt} placeholder={defId === 'video-generate' ? T('Describe your video…') : T('Describe your image…')} onChange={(e) => setPrompt(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) go(); }} rows={2} />
         <div className="composer-bar">
-          <select value={defId} onChange={(e) => pickNode(e.target.value)}>{MODELS.map((id) => <option key={id} value={id}>{T(byId.get(id)!.title)}</option>)}</select>
-          {def.engines && <select value={engineId} onChange={(e) => pickEngine(e.target.value)}>{def.engines.filter((e) => e.id !== 'moss-r2i').map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}</select>}
+          <select value={defId} onChange={(e) => pickNode(e.target.value)}>{MODELS.map((id) => <option key={id} value={id} disabled={cardOff(id, cloud) || !!cardNeed(id)}>{T(byId.get(id)!.title)}{cardOff(id, cloud) ? ` — ${T(NA_TEXT)}` : cardNeed(id) ? ` — ${cardNeed(id)}` : ''}</option>)}</select>
+          {def.engines && <select value={engineId} onChange={(e) => pickEngine(e.target.value)}>{def.engines.filter((e) => e.id !== 'moss-r2i').map((e) => <option key={e.id} value={e.id} disabled={engineOff(e.id, cloud) || !!engineNeed(defId, e.id)}>{e.label}{engineNeed(defId, e.id) ? ` — ${engineNeed(defId, e.id)}` : ''}</option>)}</select>}
           <input ref={file} type="file" accept="image/*" multiple hidden onChange={async (e) => { const fs = [...(e.target.files ?? [])]; const as = await Promise.all(fs.map(importFile)); setRefs((p) => [...p, ...as]); e.target.value = ''; }} />
           <button className="btn" onClick={() => file.current?.click()}>＋ {T('Reference')}</button>
           <button className="btn" onClick={() => setOpen((o) => !o)}>⚙ {T('Options')}</button>
@@ -117,8 +124,9 @@ export function SimpleView() {
         {open && isH3 && (
           <div className="composer-opts turbo-opts">
             <label className="field"><span className="field-label">{T('Turbo (faster)')}</span><input type="checkbox" checked={turbo.on} onChange={(e) => setTurbo({ ...turbo, on: e.target.checked })} /></label>
-            {turbo.on && <label className="field"><span className="field-label">{T('Turbo LoRA')}</span><select className="nodrag" value={turbo.lora} onChange={(e) => setTurbo({ ...turbo, lora: e.target.value })}>{loras.map((o) => <option key={o}>{o}</option>)}</select></label>}
-            {turbo.on && <label className="field"><span className="field-label">{T('Split Sigma')}</span><input type="checkbox" checked={turbo.hires} onChange={(e) => setTurbo({ ...turbo, hires: e.target.checked })} /></label>}
+            {turbo.on && <label className="field"><span className="field-label">{T('Turbo LoRA')}</span><select className="nodrag" value={turbo.lora} onChange={(e) => setTurbo({ ...turbo, lora: e.target.value })}>{(cloud ? ['none', ...CLOUD_TURBO_LORAS] : loras).map((o) => <option key={o}>{o}</option>)}</select></label>}
+            {turbo.on && cloud && <label className="field"><span className="field-label">{T('Turbo steps')}</span><input type="number" min={1} max={16} value={steps} onChange={(e) => setSteps(Number(e.target.value) || 1)} /></label>}
+            {turbo.on && !cloud && <label className="field"><span className="field-label">{T('Split Sigma')}</span><input type="checkbox" checked={turbo.hires} onChange={(e) => setTurbo({ ...turbo, hires: e.target.checked })} /></label>}
           </div>
         )}
         {open && <div className="composer-opts">{shown.map((p) => <Field key={p.id} def={p} value={params[p.id] ?? p.default} onChange={(v) => setParams({ ...params, [p.id]: v })} />)}</div>}

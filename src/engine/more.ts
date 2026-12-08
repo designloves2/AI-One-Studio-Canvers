@@ -1,5 +1,8 @@
 // Runners for the card-style nodes: LoRA / H3 option cards / Asset Library, the Postprocess steps,
 // Face Refine and Character Sheet.  Every node here talks to ComfyUI through the STUDIO_ONE / TJ_NODE API.
+import { t } from '../i18n';
+import { CLOUD_TURBO_LORAS } from '../backend/cloudLimits';
+import { isCloud } from '../backend/cloud';
 import { historyKeyOf, recordPrompt } from '../backend/promptHistory';
 import { withCamera } from '../backend/camera';
 import { migrateTiledParams } from '../backend/tiledMigrate';
@@ -63,6 +66,13 @@ export function optFromCards(cards: H3Cards): H3Options {
 export async function h3Opt(cards: H3Cards, ref = false): Promise<H3Options> {
   const o = optFromCards(cards);
   if (!cards.turbo) return o;
+  // cloud: only the LoRA picked on the card, never a saved or default one; Split Sigma needs local nodes
+  if (isCloud()) {
+    if (o.turbo === 'none') return { ...o, hires: false };
+    const picked = String(cards.turbo.turbo_lora_ref ?? '');
+    if (o.turbo !== 'pdd' || !CLOUD_TURBO_LORAS.includes(picked)) throw new Error(`${t('Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)')}: ${CLOUD_TURBO_LORAS.join(' / ')}`);
+    return { ...o, turboLora: picked, hires: false };
+  }
   const cfg = await getJson<Record<string, any>>('/minimax_h3_one/config').catch(() => ({} as Record<string, any>));
   // "Fixed model" with no file picked on the card: use the 7+1 last-step model saved in One Studio's settings
   const last = o.hiresLastFixed && (!o.hiresLastModel || o.hiresLastModel === 'none') && cfg.hires_last_model ? { hiresLastModel: String(cfg.hires_last_model) } : {};

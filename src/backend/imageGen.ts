@@ -1,5 +1,7 @@
 // Builds ComfyUI API graphs for the image families that STUDIO_ONE ships (Flux.2 Klein, Z-Image Turbo).
 // Klein graphs start from the templates STUDIO_ONE serves; Z-Image graphs are assembled from core nodes.
+import { t } from '../i18n';
+import { isCloud } from './cloud';
 import { getWorkflow, pickModels, type Family } from './studio';
 
 export type ImageMode = 't2i' | 'i2i' | 'edit' | 'inpaint' | 'outpaint' | 'faceswap' | 'removebg' | 'controlnet' | 'facedraw' | 'krea2control' | 'identity' | 'animactrl' | 'r2i' | 'mossdepth' | 'mossedit';
@@ -648,9 +650,19 @@ async function buildRemoveBg(job: ImageJob): Promise<Built> {
   return { graph: g, hint: 'Remove background' };
 }
 
+/** cloud: no hidden default model — every file must be the user's own choice and be on RunningHub */
+function requireChosen(family: ImageJob['family'], saved: ImageJob['models'], lists: Awaited<ReturnType<typeof pickModels>>['lists']) {
+  const need: [string, string | undefined, string[] | undefined][] = family === 'sdxl'
+    ? [['Checkpoint', saved?.model, lists?.checkpoints]]
+    : [['Diffusion model', saved?.model, lists?.diffusion_models], ['Text encoder', saved?.textEncoder, lists?.text_encoders], ['VAE', saved?.vae, lists?.vaes]];
+  const miss = need.filter(([, v, list]) => !v || !list?.includes(v)).map(([k, v]) => (v ? `${t(k)} (${t('saved model not on RunningHub')}: ${v})` : t(k)));
+  if (miss.length) throw new Error(`${t('Choose the models first: Settings → Image models')} → ${family}: ${miss.join(', ')}`);
+}
+
 export async function buildImageGraph(job: ImageJob): Promise<Built> {
   if (job.mode === 'removebg') return buildRemoveBg(job);
   const picked = await pickModels(job.family, job.models);
+  if (isCloud()) requireChosen(job.family, job.models, picked.lists);
   if (!picked.model) throw new Error(`No ${job.family} diffusion model found. Pick one in Settings → Image models.`);
   const m = { model: picked.model, textEncoder: picked.textEncoder, vae: picked.vae };
   const withDefaults = { ...job, negative: job.negative || picked.negative };

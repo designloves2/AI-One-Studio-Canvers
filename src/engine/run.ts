@@ -1,5 +1,11 @@
 // Graph executor: walks the nodes upstream of a target and runs each one.
 // Generators/LLMs run on the backend (ComfyUI + STUDIO_ONE); edit nodes run in the browser.
+import type { H3Options } from '../backend/h3';
+import { askConfirm } from '../ui/dialog';
+import { isCloud } from '../backend/cloud';
+import { resolveH3Models } from '../backend/h3';
+import { t } from '../i18n';
+import { cardOff, engineOff, NA_TEXT } from '../backend/cloudLimits';
 import { historyKeyOf, recordPrompt } from '../backend/promptHistory';
 import type { Asset, GraphEdge, GraphNode, NodeDef, Primitive } from '../types';
 import { byId, engineFor } from '../registry';
@@ -123,6 +129,7 @@ export async function executeGraph(g: GraphLike, targetId: string, hooks: Hooks,
         if (hit && hit.key === cacheKey && node.results.length) { local.set(node.id, node.results); continue; }
       }
 
+      if (cardOff(def.id) || engineOff(node.engineId)) throw new Error(t(NA_TEXT));
       if (heavy || def.kind === 'edit') hooks.start?.(node.id);
       const assets = await RUNNERS[def.id]?.(ctx) ?? [];
       local.set(node.id, assets.length || def.kind === 'generate' ? assets : node.results);
@@ -305,6 +312,22 @@ async function runH3(c: Ctx): Promise<Asset[]> {
   finally { clearPlan(c.node.id); for (const id of temp) { try { await deleteAsset(id); } catch { /* the temporary asset stays in the library */ } } }
 }
 
+/** cloud video costs points, and no model is used that the user has not seen: show both and start only on "OK" */
+async function confirmCloudH3(saved: Record<string, string>, clips: number, seconds: number, cardSteps: number, opt: H3Options): Promise<void> {
+  const m = await resolveH3Models(saved, 'reference');
+  if (!m.unet || !m.clip || !m.vaeVideo || !m.vaeAudio) throw new Error(t('Choose the models first: Settings → Video models → MiniMax H3.'));
+  const turbo = opt.turbo !== 'none' && !!opt.turboLora && opt.turboLora !== 'none';
+  const steps = turbo ? Math.max(1, Math.round(opt.turboSteps)) : cardSteps;
+  const rows = [m.unet, m.clip, m.vaeVideo, m.vaeAudio, ...(turbo ? [`${opt.turboLora}  (turbo)`] : [])];
+  const text = [
+    t('Make this video on RunningHub? It costs points, and video costs far more than an image. Split Sigma (7+1) is not used there.'),
+    ...(turbo ? [t('Turbo steps: 4 for the 4-step LoRA, 7 for pika.')] : [t('Without a turbo LoRA it runs the full steps and costs the most.')]),
+    `${t('Clips')} ${clips} · ${(h3Frames(seconds) / 24).toFixed(1)} s · ${t('Steps')} ${steps}`,
+    `${t('Models used')}:`, ...rows,
+  ].join('\n');
+  if (!(await askConfirm(text))) throw new Error('cancelled');
+}
+
 async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
   const p = c.p;
   const resume = takeResume(c.node.id) as Record<string, any> | undefined;   // set when the page was reloaded in the middle of this run
@@ -373,6 +396,7 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
   const seconds = num(p.seconds, 8);
   const runId = resume ? String(resume.runId) : uid('ot').slice(0, 10);
   const opt = await h3Opt(cards, ref);
+  if (isCloud() && !resume) await confirmCloudH3(settings.video, prompts.length, seconds, num(p.steps, 20), opt);
   const pvCfg = await previewOf(c, 'taeh3');
   const clips: { filename: string; subfolder: string }[] = resume?.clips ?? [];
   const plan = (i: number, promptId?: string) => writePlan(c.node.id, { kind: 'h3', promptSrc, seed0, runId, startAt, i, clips, first, prevCheckpoint, promptId });

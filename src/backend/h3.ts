@@ -2,6 +2,7 @@
 // multi-reference → video with synchronized audio. Covers the studio's model chain (attention patches, caches,
 // H3 memory optimiser, Spectrum), the three turbo routes, the 7+1 hi-res finish, Audio Lock and One-Take
 // (latent continuation), plus clip chaining and stitching.
+import { isCloud } from './cloud';
 import { getJson, postJson } from './http';
 import { FPS } from './ltx';
 import { addPreview, type PreviewCfg } from './preview';
@@ -87,7 +88,8 @@ export const h3Availability = () => (availCache ??= getJson<{ available?: Record
 export const real = (a?: string[]) => (a ?? []).filter((x) => x && x !== 'none');
 export async function resolveH3Models(user: Record<string, string>, mode: string) {
   const l = await h3ModelLists();
-  const pick = (k: string, list: string[] | undefined, re: RegExp, not?: RegExp) => user[k] || real(list).find((x) => re.test(x) && !(not && not.test(x))) || '';
+  // cloud: no hidden default — only the user's own choice, and only when RunningHub has that file (the saved setting stays)
+  const pick = (k: string, list: string[] | undefined, re: RegExp, not?: RegExp) => isCloud() ? (list?.includes(user[k]) ? user[k] : '') : user[k] || real(list).find((x) => re.test(x) && !(not && not.test(x))) || '';
   return {
     unet: mode === 'reference' ? pick('h3_unet_ref', l.diffusion_models, /h3.*ref/i) : pick('h3_unet_fl', l.diffusion_models, /h3.*(fl2va|first|fl)/i),
     clip: pick('h3_clip', l.text_encoders_all ?? l.text_encoders, /h3/i, /music|ace15/i),

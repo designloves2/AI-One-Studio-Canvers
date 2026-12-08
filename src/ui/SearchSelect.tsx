@@ -1,3 +1,5 @@
+import { optionOff, NA_TEXT } from '../backend/cloudLimits';
+import { useCloud } from '../backend/cloud';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../i18n';
@@ -6,14 +8,16 @@ import { useT } from '../i18n';
  * A drop-down with a search field on top: type to filter the list (every word must match the name or its folder).
  * Used for the LoRA / model / combo lists on the cards. The list is drawn in its own layer so a card or panel never clips it.
  */
-export function SearchSelect({ value, options, labels, onChange, searchAt = 8, title, onPeek }: {
+export function SearchSelect({ value, options, labels, onChange, searchAt = 8, title, onPeek, need }: {
   value: string; options: string[]; labels?: Record<string, string>; onChange(v: string): void;
   /** called when the button is pointed at or focused (fetch the list again) */
   onPeek?(): void;
   /** show the search field when the list has at least this many entries (0 = always) */
   searchAt?: number; title?: string;
+  need?: (option: string) => string;   // why this choice cannot be picked here
 }) {
   const T = useT();
+  const cloud = useCloud((s) => s.cloud);
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -40,7 +44,8 @@ export function SearchSelect({ value, options, labels, onChange, searchAt = 8, t
     setPos({ left: Math.max(8, Math.min(r.left, innerWidth - width - 8)), top, width, maxH });
     setQ(''); setHi(Math.max(0, options.indexOf(value))); setOpen(true);
   };
-  const choose = (o: string) => { setOpen(false); if (o !== value) onChange(o); btn.current?.focus(); };
+  const why = (o: string) => (optionOff(o, cloud) ? T(NA_TEXT) : need?.(o) ?? '');
+  const choose = (o: string) => { if (why(o)) return; setOpen(false); if (o !== value) onChange(o); btn.current?.focus(); };
 
   useEffect(() => {
     if (!open) return;
@@ -70,8 +75,8 @@ export function SearchSelect({ value, options, labels, onChange, searchAt = 8, t
           {searchable && <input className="ssel-search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={`${T('Search')}…  (${list.length}/${options.length})`} />}
           <div className="ssel-list" style={{ maxHeight: pos.maxH }} tabIndex={searchable ? -1 : 0} ref={(el) => { if (el && !searchable) el.focus(); }}>
             {list.map((o, i) => (
-              <div key={o} data-hi={i === hi ? '1' : undefined} className={`ssel-item${o === value ? ' cur' : ''}${i === hi ? ' hi' : ''}`} title={o}
-                onMouseEnter={() => setHi(i)} onClick={() => choose(o)}>{label(o)}</div>
+              <div key={o} data-hi={i === hi ? '1' : undefined} className={`ssel-item${o === value ? ' cur' : ''}${i === hi ? ' hi' : ''}${why(o) ? ' off' : ''}`} title={why(o) || o} aria-disabled={!!why(o)}
+                onMouseEnter={() => setHi(i)} onClick={() => choose(o)}>{label(o)}{need?.(o) ? ` — ${need(o)}` : ''}</div>
             ))}
             {!list.length && <div className="ssel-empty">{T('No match')}</div>}
           </div>

@@ -1,10 +1,13 @@
+import { isCloud } from '../backend/cloud';
 import { getMax, setMax, trimHistory } from '../ui/prompt_history.js';
 import { MTP_CHOICES, useNativeOpts } from '../backend/nativeOpts';
-import { postJson } from '../backend/http';
+import { getJson, postJson } from '../backend/http';
 import { useEffect, useState } from 'react';
 import { followsKind, useSettings, type LlmBackend, type LlmKind } from '../store/settings';
 import { useLang } from '../i18n';
-import { BACKENDS, connectCustom, fetchCatalog, loadServerSettings, runLlm, saveOpenRouter, saveServerSettings, type LlmCatalog } from '../backend/llm';
+import { setCloudMode, useCloud } from '../backend/cloud';
+import { askConfirm, notify } from '../ui/dialog';
+import { BACKENDS, resetSentKeys, connectCustom, fetchCatalog, loadServerSettings, runLlm, saveOpenRouter, saveServerSettings, type LlmCatalog } from '../backend/llm';
 import { systemStats } from '../backend/comfy';
 import { FAMILIES, clearStudioCache, getModels, pickModels, type Family, type ModelLists } from '../backend/studio';
 import { resetOptions } from '../backend/options';
@@ -80,20 +83,84 @@ function Connection() {
     } catch (e) { setState({ ok: false, text: (e as Error).message }); }
   };
   useEffect(() => { void test(); }, []);
+  const cloud = useCloud((s) => s.cloud);
+  const switchBackend = async () => {
+    if (!cloud && !(await askConfirm(T('Switch to the cloud backend? Every image you generate there costs RunningHub points. Prompt AI and translation use OpenRouter / Connect Custom. Video and music are not connected yet.')))) return;
+    try { await setCloudMode(!cloud); resetSentKeys(); resetOptions(); } catch (e) { await notify((e as Error).message); }
+  };
   return (
     <section>
+      <h3>{T('Backend')}</h3>
+      <Row label={T('In use')} hint={T('Never switches by itself. It can only be changed on the computer running Canvers.')}>
+        <button className="btn" onClick={() => void switchBackend()}>{cloud ? '☁ ' + T('Cloud (RunningHub)') : '🖥 ' + T('Local ComfyUI')} ⇄</button>
+      </Row>
+      {cloud && <CloudFiles />}
       <h3>{T('ComfyUI connection')}</h3>
       <Row label={T('Server address')} hint={T('Leave empty to use the built-in proxy (recommended).')}>
         <input value={draft} placeholder="http://127.0.0.1:8188" onChange={(e) => setDraft(e.target.value)} />
         <button className="btn" onClick={() => void test()}>{T('Test')}</button>
       </Row>
-      {state && <p className={`status ${state.ok ? 'ok' : 'bad'}`}>{state.ok ? `● ${T('Connected')} — ${state.text}` : `○ ${T('Not connected')} ${state.text}`}</p>}
+      {!cloud && state && <p className={`status ${state.ok ? 'ok' : 'bad'}`}>{state.ok ? `● ${T('Connected')} — ${state.text}` : `○ ${T('Not connected')} ${state.text}`}</p>}
       <Row label={T('Language')}>
         <select value={useLang.getState().lang} onChange={(e) => useLang.getState().setLang(e.target.value as 'ko' | 'en')}>
           <option value="ko">한국어</option><option value="en">English</option>
         </select>
       </Row>
     </section>
+  );
+}
+
+// ------------------------------------------------------------------ cloud model files
+type FileCheck = { ok: boolean; error?: string; checked: number; found: number; typed?: { name: string; found: boolean | null }[] };
+type CloudFilesInfo = { ok: boolean; error?: string; names?: Record<string, string[]>; kinds?: string[]; modelsDir?: string; check?: FileCheck };
+
+/** RunningHub gives no model list: the user types names / points at a models folder, the server asks which ones it has (free). */
+function CloudFiles() {
+  const T = useT();
+  const [info, setInfo] = useState<CloudFilesInfo | null>(null);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [dir, setDir] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [lines, setLines] = useState<string[]>([]);
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);   // the folder is read on the server's computer
+  useEffect(() => {
+    void getJson<CloudFilesInfo>('/aos/cloud/files').then((d) => {
+      setInfo(d);
+      setDir(d.modelsDir ?? '');
+      setNames(Object.fromEntries((d.kinds ?? []).map((k) => [k, (d.names?.[k] ?? []).join('\n')])));
+    }).catch((e) => setLines([(e as Error).message]));
+  }, []);
+  const check = async () => {
+    setBusy(true);
+    setLines([T('Saving and checking… (free)')]);
+    try {
+      const d = await postJson<CloudFilesInfo>('/aos/cloud/files', {
+        names: Object.fromEntries(Object.entries(names).map(([k, v]) => [k, v.split('\n')])),
+        ...(local ? { modelsDir: dir } : {}), check: true,
+      });
+      const c = d.check;
+      if (!d.ok || !c) throw new Error(d.error || 'check failed');
+      setLines([
+        c.ok ? `${T('Files checked')}: ${c.checked} · ${T('On RunningHub')}: ${c.found}` : `${T('Check failed')}: ${c.error}`,
+        ...(c.typed ?? []).map((f) => `${f.found === true ? '✓ ' + T('Found') : f.found === false ? '✗ ' + T('Not found') : '? ' + T('This kind cannot be checked')} — ${f.name}`),
+      ]);
+      clearStudioCache(); resetOptions();
+    } catch (e) { setLines([(e as Error).message]); }
+    setBusy(false);
+  };
+  return (
+    <details className="cloud-files">
+      <summary>☁ {T('RunningHub model files')}</summary>
+      <p className="status">{T('Files found on RunningHub are added to the model lists; names it does not have cannot be chosen. Nothing is selected for you.')}</p>
+      <label>{T('ComfyUI models folder on this computer (optional, one per line)')}
+        <textarea rows={2} value={dir} disabled={!local} onChange={(e) => setDir(e.target.value)} />
+      </label>
+      {(info?.kinds ?? []).map((k) => (
+        <label key={k}>{k}<textarea rows={2} value={names[k] ?? ''} onChange={(e) => setNames((p) => ({ ...p, [k]: e.target.value }))} /></label>
+      ))}
+      <button className="btn" disabled={busy || !info} onClick={() => void check()}>{T('Save & check')}</button>
+      {lines.map((l, i) => <p className="status" key={i}>{l}</p>)}
+    </details>
   );
 }
 
@@ -121,14 +188,14 @@ function ImageModels() {
           const l = lists[f]; const cur = models[f] ?? { model: '', textEncoder: '', vae: '' };
           return [f, FAMILIES[f].label, <>
             <Row label={f === 'sdxl' ? 'Checkpoint' : 'Diffusion model'}><Select value={cur.model} onChange={(v) => setModel(f, { model: v })} options={(f === 'sdxl' ? l?.checkpoints : l?.diffusion_models) ?? []} blank={`(auto${auto[f] ? ': ' + auto[f] : ''})`} /></Row>
-            {f !== 'sdxl' && <Row label={T('Text encoder')}><Select value={cur.textEncoder} onChange={(v) => setModel(f, { textEncoder: v })} options={l?.text_encoders ?? []} blank="(auto)" /></Row>}
+            {f !== 'sdxl' && <Row label={T('Text encoder')}><Select value={cur.textEncoder} onChange={(v) => setModel(f, { textEncoder: v })} options={l?.text_encoders ?? []} blank={isCloud() ? T('(choose a model)') : '(auto)'} /></Row>}
             <Row label="Turbo LoRA" hint={T('Used by the Turbo Mode switch on the image cards: while it is on, this LoRA is added in front of the own LoRAs of the card.')}>
               <div style={{ display: 'flex', gap: 6 }}>
                 <Select value={cur.turboLora ?? ''} onChange={(v) => setModel(f, { turboLora: v })} options={l?.loras ?? []} blank="(none)" />
                 <input type="number" step={0.05} min={0} max={2} style={{ width: 64 }} value={cur.turboStrength ?? 1} onChange={(e) => setModel(f, { turboStrength: Number(e.target.value) || 1 })} />
               </div>
             </Row>
-            {f !== 'sdxl' && <Row label="VAE"><Select value={cur.vae} onChange={(v) => setModel(f, { vae: v })} options={l?.vaes ?? []} blank="(auto)" /></Row>}
+            {f !== 'sdxl' && <Row label="VAE"><Select value={cur.vae} onChange={(v) => setModel(f, { vae: v })} options={l?.vaes ?? []} blank={isCloud() ? T('(choose a model)') : '(auto)'} /></Row>}
           </>];
         }),
         ['other', T('Output & legacy'), <>
@@ -167,8 +234,9 @@ export function Llm({ target = 'main' }: { target?: 'main' | 'live' | 'vision' |
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [models, setModels] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const cloud = useCloud((s) => s.cloud);
 
-  useEffect(() => { void loadServerSettings(); void fetchCatalog().then(setCat).catch((e) => setCat({ ok: false, error: e.message, gguf: [], mmproj: [], text_encoders: [], clip_loader_types: ['Auto'] })); }, []);
+  useEffect(() => { void loadServerSettings(); void fetchCatalog().then(setCat).catch((e) => setCat({ ok: false, error: e.message, gguf: [], mmproj: [], text_encoders: [], clip_loader_types: ['Auto'] })); }, [cloud]);
 
   const wrap = async (fn: () => Promise<string>) => {
     setBusy(true); setMsg(null);
@@ -203,12 +271,12 @@ export function Llm({ target = 'main' }: { target?: 'main' | 'live' | 'vision' |
       {alt && (tr ? trSet.same : dir ? dirSet.same : live ? liveSet.same : visSet.same) ? null : <>
       <div className="backends">
         {BACKENDS.map((b) => (
-          <button key={b.id} className={`bk ${llm.backend === b.id ? 'on' : ''}`} onClick={() => setLlm({ backend: b.id as LlmBackend })} title={b.hint}>
+          <button key={b.id} className={`bk ${llm.backend === b.id ? 'on' : ''}`} disabled={cloud && (b.id === 'local' || b.id === 'comfy')} onClick={() => setLlm({ backend: b.id as LlmBackend })} title={cloud && (b.id === 'local' || b.id === 'comfy') ? T('Needs your own ComfyUI') : b.hint}>
             <b>{T(b.label)}</b>
           </button>
         ))}
       </div>
-      
+      {cloud && (llm.backend === 'local' || llm.backend === 'comfy') && <p className="status bad">{T('This backend needs your own ComfyUI. Choose OpenRouter or Connect Custom.')}</p>}
 
       {llm.backend === 'local' && <>
         {cat && cat.local_available === false && <p className="status bad">ComfyUI-TJ_NODE (llama-cpp) {cat.error ? `— ${cat.error}` : 'not available'}</p>}
@@ -323,7 +391,7 @@ function MusicModels() {
     <section>
       <h3>{T('Music models')}</h3>
       <SubAcc items={([['ace', 'Ace-Step', ['ace_unet', 'ace_clip1', 'ace_clip2', 'ace_vae']], ['yue2', 'YuE2', ['yue2_ckpt']], ['mm', 'MiniMax Music', ['dit', 'clip', 'dav']]] as [string, string, string[]][]).map(([id, label, keys]): [string, string, React.ReactNode] => [id, label, <>
-        {rows.filter(([k]) => keys.includes(k)).map(([k, l, opts]) => <Row key={k} label={l}><Select value={music[k] ?? ''} onChange={(v) => setMusic(k, v)} options={opts ?? []} blank={`(auto${auto[k] ? ': ' + auto[k] : ''})`} /></Row>)}
+        {rows.filter(([k]) => keys.includes(k)).map(([k, l, opts]) => <Row key={k} label={l}><Select value={music[k] ?? ''} onChange={(v) => setMusic(k, v)} options={opts ?? []} blank={isCloud() ? T('(choose a model)') : `(auto${auto[k] ? ': ' + auto[k] : ''})`} /></Row>)}
       </>])} />
     </section>
   );
@@ -336,6 +404,7 @@ function VideoModels() {
   const [lists, setLists] = useState<Awaited<ReturnType<typeof import('../backend/ltx').ltxModelLists>> | null>(null);
   const [auto, setAuto] = useState<Record<string, string>>({});
   useEffect(() => {
+    if (isCloud()) { void import('../backend/h3').then((h) => h.h3ModelLists()).then((l) => setLists(l as never)).catch(() => undefined); return; }
     void import('../backend/ltx').then(async (m) => { try { setLists(await m.ltxModelLists()); const a = await m.resolveLtxModels({}); const h = await (await import('../backend/h3')).resolveH3Models({}, 't2v'); const hr = await (await import('../backend/h3')).resolveH3Models({}, 'reference'); const hi = await import('../backend/h3Image'); const it = await hi.resolveH3ImageModels({}, false); const ir = await hi.resolveH3ImageModels({}, true); setAuto({ ltx_unet: a.unet, ltx_clip: a.clip, ltx_vae_video: a.vaeVideo, ltx_vae_audio: a.vaeAudio, ltx_upscaler: a.upscaler, h3_unet_fl: h.unet, h3_unet_ref: hr.unet, h3_clip: h.clip, h3_vae_video: h.vaeVideo, h3_vae_audio: h.vaeAudio, h3_img_unet_t2i: it.unet, h3_img_unet_ref2i: ir.unet, h3_img_clip: it.clip, h3_img_vae: it.vae }); } catch { /* no LTX routes */ } });
   }, []);
   const rows: [string, string, string[] | undefined][] = [
@@ -349,8 +418,8 @@ function VideoModels() {
   return (
     <section>
       <h3>{T('Video models')}</h3>
-      <SubAcc items={([['ltx', 'LTX 2.5', 'ltx_'], ['h3', 'MiniMax H3', 'h3_']] as [string, string, string][]).map(([id, label, pre]): [string, string, React.ReactNode] => [id, label, <>
-        {rows.filter(([k]) => k.startsWith(pre)).map(([k, l, opts]) => <Row key={k} label={l}><Select value={video[k] ?? ''} onChange={(v) => setVideo(k, v)} options={opts ?? []} blank={`(auto${auto[k] ? ': ' + auto[k] : ''})`} /></Row>)}
+      <SubAcc items={([['ltx', 'LTX 2.5', 'ltx_'], ['h3', 'MiniMax H3', 'h3_']] as [string, string, string][]).filter(([id]) => !isCloud() || id === 'h3').map(([id, label, pre]): [string, string, React.ReactNode] => [id, label, <>
+        {rows.filter(([k]) => k.startsWith(pre) && (!isCloud() || ['h3_unet_ref', 'h3_clip', 'h3_vae_video', 'h3_vae_audio'].includes(k) || k.startsWith('h3_img_'))).map(([k, l, opts]) => <Row key={k} label={l}><Select value={video[k] ?? ''} onChange={(v) => setVideo(k, v)} options={opts ?? []} blank={isCloud() ? T(k === 'h3_img_clip' ? '(same as the H3 video choice)' : '(choose a model)') : `(auto${auto[k] ? ': ' + auto[k] : ''})`} /></Row>)}
       </>])} />
     </section>
   );

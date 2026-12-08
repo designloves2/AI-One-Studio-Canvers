@@ -1,3 +1,4 @@
+import { NA_TEXT } from './backend/cloudLimits';
 import { useEffect, useState } from 'react';
 import { tidyCanvas } from './backend/liveCanvas';
 import { useReactFlow, useViewport } from '@xyflow/react';
@@ -27,6 +28,7 @@ import { t as tr } from './i18n';
 import { SystemMonitor } from './ui/SystemMonitor';
 import { LlmNotice } from './ui/LlmNotice';
 import { systemStats } from './backend/comfy';
+import { useCloud } from './backend/cloud';
 import { loadServerSettings } from './backend/llm';
 import { useT } from './i18n';
 import { askConfirm, notify, DialogHost } from './ui/dialog';
@@ -76,6 +78,7 @@ function TopBar() {
   const unsaved = dirty || dDirty;
   const [up, setUp] = useState<boolean | null>(null);
   const [restarting, setRestarting] = useState(false);
+  const cloud = useCloud((s) => s.cloud);
   const restart = async () => {
     if (restarting) return;
     let q = { running: 0, pending: 0 }; try { q = await queueCounts(); } catch { /* server may be stuck: still allow a restart */ }
@@ -87,9 +90,10 @@ function TopBar() {
     try { await restartComfy(); setUp(true); } catch (e) { await notify((e as Error).message); } finally { setRestarting(false); }
   };
   useEffect(() => {
+    if (cloud) return;   // no local server to watch
     const ping = () => systemStats().then(() => setUp(true), () => setUp(false));
     void ping(); const i = setInterval(ping, 10000); return () => clearInterval(i);
-  }, []);
+  }, [cloud]);
   return (
     <>
       <div className="topbar">
@@ -106,7 +110,7 @@ function TopBar() {
           ))}
           <button className="ptab-add" title={T('New project')} onClick={() => void newProjectFlow()}>＋</button>
         </div>
-        <div className="topbar-right"><SystemMonitor /><span className={`engine-dot ${up ? 'on' : ''}`} title="ComfyUI + STUDIO_ONE"><i />{restarting ? T('Restarting…') : 'ComfyUI'}</span><button className={`restart-btn${restarting ? ' spin' : ''}`} disabled={restarting} onClick={() => void restart()} title={T('Restart ComfyUI')}>↻</button></div>
+        <div className="topbar-right">{cloud ? <span className="engine-dot on" title={T('Cloud backend: images, prompt AI and translation')}><i />☁ RunningHub</span> : <><SystemMonitor /><span className={`engine-dot ${up ? 'on' : ''}`} title="ComfyUI + STUDIO_ONE"><i />{restarting ? T('Restarting…') : 'ComfyUI'}</span><button className={`restart-btn${restarting ? ' spin' : ''}`} disabled={restarting} onClick={() => void restart()} title={T('Restart ComfyUI')}>↻</button></>}</div>
       </div>
       <div className="subbar">
         <div className="left">
@@ -128,6 +132,7 @@ function TopBar() {
 
 function Rail() {
   const T = useT();
+  const cloud = useCloud((s) => s.cloud);
   const mode = useGraph((s) => s.mode);
   const panel = useGraph((s) => s.panel);
   const setPanel = useGraph((s) => s.setPanel);
@@ -137,7 +142,7 @@ function Rail() {
   return (
     <div className="rail">
       {visible.map(([id, label, d]) => (
-        <button key={id} className={panel === id ? 'active' : ''} title={T(label)} onClick={() => setPanel(panel === id ? null : id)}><Icon d={d} /><span>{T(label).split(' ').map((w, i) => <span key={i}>{i > 0 && <br />}{w}</span>)}</span></button>
+        <button key={id} className={panel === id ? 'active' : ''} disabled={cloud && id === 'library'} title={cloud && id === 'library' ? T(NA_TEXT) : T(label)} onClick={() => setPanel(panel === id ? null : id)}><Icon d={d} /><span>{T(label).split(' ').map((w, i) => <span key={i}>{i > 0 && <br />}{w}</span>)}</span></button>
       ))}
     </div>
   );
@@ -191,6 +196,7 @@ const sameSession = (() => { try { const v = sessionStorage.getItem('canvers.ses
 export function App() {
   const mode = useGraph((s) => s.mode);
   const panel = useGraph((s) => s.panel);
+  const cloudNow = useCloud((s) => s.cloud);
   const [tool, setTool] = useState<'select' | 'hand'>('select');
   const [menu, setMenu] = useState<{ x: number; y: number; flow: { x: number; y: number }; pending?: import('./canvas/NodeMenu').Pending } | null>(null);
   const { screenToFlowPosition } = useReactFlow();
@@ -275,7 +281,7 @@ export function App() {
             {panel === 'decks' && <DecksPanel />}
             {panel === 'nodes' && <NodesPanel />}
             {panel === 'assets' && <AssetsPanel />}
-            {panel === 'library' && <LibraryPanel />}
+            {panel === 'library' && (cloudNow ? <p className="panel-body muted">{T(NA_TEXT)}</p> : <LibraryPanel />)}
             {panel === 'live' && <LivePanel />}
             {panel === 'settings' && <SettingsPanel />}
             {panel === 'models' && <StatusPanel />}

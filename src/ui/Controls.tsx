@@ -1,3 +1,4 @@
+import { optionNeed, useInstall } from '../backend/installNeed';
 import { SearchSelect } from './SearchSelect';
 import { fieldFill, fieldStale } from '../backend/bilingual';
 import { koParams, protectWords, translateLlm, useTranslating, whileTranslating } from '../backend/translate';
@@ -137,8 +138,9 @@ function SelectControl({ def, value, onChange }: Props) {
   if (def.control.kind !== 'select') return null;
   const opts = useOptions(def.control.source, def.control.options);
   const list = opts.includes(String(value)) ? opts : [String(value), ...opts];
+  useInstall((s) => s.missing);
   // long lists (LoRAs, models) get a search field on top; short ones (aspect ratio ...) stay a plain list
-  return <SearchSelect value={String(value)} options={list} labels={def.control.labels} onChange={onChange} searchAt={def.control.source ? 0 : 8} onPeek={def.control.source ? () => void refreshOptions() : undefined} />;
+  return <SearchSelect value={String(value)} need={(o) => optionNeed(def.id, o)} options={list} labels={def.control.labels} onChange={onChange} searchAt={def.control.source ? 0 : 8} onPeek={def.control.source ? () => void refreshOptions() : undefined} />;
 }
 
 function TextInput({ value, onChange }: { value: string; onChange(v: string): void }) {

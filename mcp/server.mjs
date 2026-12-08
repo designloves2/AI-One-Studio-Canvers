@@ -2398,6 +2398,986 @@ var init_settings = __esm({
   }
 });
 
+// node_modules/react/cjs/react-jsx-runtime.production.min.js
+var require_react_jsx_runtime_production_min = __commonJS({
+  "node_modules/react/cjs/react-jsx-runtime.production.min.js"(exports) {
+    "use strict";
+    var f = require_react();
+    var k = Symbol.for("react.element");
+    var l = Symbol.for("react.fragment");
+    var m = Object.prototype.hasOwnProperty;
+    var n2 = f.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentOwner;
+    var p = { key: true, ref: true, __self: true, __source: true };
+    function q(c, a, g) {
+      var b, d = {}, e = null, h = null;
+      void 0 !== g && (e = "" + g);
+      void 0 !== a.key && (e = "" + a.key);
+      void 0 !== a.ref && (h = a.ref);
+      for (b in a) m.call(a, b) && !p.hasOwnProperty(b) && (d[b] = a[b]);
+      if (c && c.defaultProps) for (b in a = c.defaultProps, a) void 0 === d[b] && (d[b] = a[b]);
+      return { $$typeof: k, type: c, key: e, ref: h, props: d, _owner: n2.current };
+    }
+    exports.Fragment = l;
+    exports.jsx = q;
+    exports.jsxs = q;
+  }
+});
+
+// node_modules/react/cjs/react-jsx-runtime.development.js
+var require_react_jsx_runtime_development = __commonJS({
+  "node_modules/react/cjs/react-jsx-runtime.development.js"(exports) {
+    "use strict";
+    if (process.env.NODE_ENV !== "production") {
+      (function() {
+        "use strict";
+        var React2 = require_react();
+        var REACT_ELEMENT_TYPE = Symbol.for("react.element");
+        var REACT_PORTAL_TYPE = Symbol.for("react.portal");
+        var REACT_FRAGMENT_TYPE = Symbol.for("react.fragment");
+        var REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode");
+        var REACT_PROFILER_TYPE = Symbol.for("react.profiler");
+        var REACT_PROVIDER_TYPE = Symbol.for("react.provider");
+        var REACT_CONTEXT_TYPE = Symbol.for("react.context");
+        var REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref");
+        var REACT_SUSPENSE_TYPE = Symbol.for("react.suspense");
+        var REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list");
+        var REACT_MEMO_TYPE = Symbol.for("react.memo");
+        var REACT_LAZY_TYPE = Symbol.for("react.lazy");
+        var REACT_OFFSCREEN_TYPE = Symbol.for("react.offscreen");
+        var MAYBE_ITERATOR_SYMBOL = Symbol.iterator;
+        var FAUX_ITERATOR_SYMBOL = "@@iterator";
+        function getIteratorFn(maybeIterable) {
+          if (maybeIterable === null || typeof maybeIterable !== "object") {
+            return null;
+          }
+          var maybeIterator = MAYBE_ITERATOR_SYMBOL && maybeIterable[MAYBE_ITERATOR_SYMBOL] || maybeIterable[FAUX_ITERATOR_SYMBOL];
+          if (typeof maybeIterator === "function") {
+            return maybeIterator;
+          }
+          return null;
+        }
+        var ReactSharedInternals = React2.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
+        function error(format) {
+          {
+            {
+              for (var _len2 = arguments.length, args = new Array(_len2 > 1 ? _len2 - 1 : 0), _key2 = 1; _key2 < _len2; _key2++) {
+                args[_key2 - 1] = arguments[_key2];
+              }
+              printWarning("error", format, args);
+            }
+          }
+        }
+        function printWarning(level, format, args) {
+          {
+            var ReactDebugCurrentFrame2 = ReactSharedInternals.ReactDebugCurrentFrame;
+            var stack = ReactDebugCurrentFrame2.getStackAddendum();
+            if (stack !== "") {
+              format += "%s";
+              args = args.concat([stack]);
+            }
+            var argsWithFormat = args.map(function(item) {
+              return String(item);
+            });
+            argsWithFormat.unshift("Warning: " + format);
+            Function.prototype.apply.call(console[level], console, argsWithFormat);
+          }
+        }
+        var enableScopeAPI = false;
+        var enableCacheElement = false;
+        var enableTransitionTracing = false;
+        var enableLegacyHidden = false;
+        var enableDebugTracing = false;
+        var REACT_MODULE_REFERENCE;
+        {
+          REACT_MODULE_REFERENCE = Symbol.for("react.module.reference");
+        }
+        function isValidElementType(type) {
+          if (typeof type === "string" || typeof type === "function") {
+            return true;
+          }
+          if (type === REACT_FRAGMENT_TYPE || type === REACT_PROFILER_TYPE || enableDebugTracing || type === REACT_STRICT_MODE_TYPE || type === REACT_SUSPENSE_TYPE || type === REACT_SUSPENSE_LIST_TYPE || enableLegacyHidden || type === REACT_OFFSCREEN_TYPE || enableScopeAPI || enableCacheElement || enableTransitionTracing) {
+            return true;
+          }
+          if (typeof type === "object" && type !== null) {
+            if (type.$$typeof === REACT_LAZY_TYPE || type.$$typeof === REACT_MEMO_TYPE || type.$$typeof === REACT_PROVIDER_TYPE || type.$$typeof === REACT_CONTEXT_TYPE || type.$$typeof === REACT_FORWARD_REF_TYPE || // This needs to include all possible module reference object
+            // types supported by any Flight configuration anywhere since
+            // we don't know which Flight build this will end up being used
+            // with.
+            type.$$typeof === REACT_MODULE_REFERENCE || type.getModuleId !== void 0) {
+              return true;
+            }
+          }
+          return false;
+        }
+        function getWrappedName(outerType, innerType, wrapperName) {
+          var displayName = outerType.displayName;
+          if (displayName) {
+            return displayName;
+          }
+          var functionName = innerType.displayName || innerType.name || "";
+          return functionName !== "" ? wrapperName + "(" + functionName + ")" : wrapperName;
+        }
+        function getContextName(type) {
+          return type.displayName || "Context";
+        }
+        function getComponentNameFromType(type) {
+          if (type == null) {
+            return null;
+          }
+          {
+            if (typeof type.tag === "number") {
+              error("Received an unexpected object in getComponentNameFromType(). This is likely a bug in React. Please file an issue.");
+            }
+          }
+          if (typeof type === "function") {
+            return type.displayName || type.name || null;
+          }
+          if (typeof type === "string") {
+            return type;
+          }
+          switch (type) {
+            case REACT_FRAGMENT_TYPE:
+              return "Fragment";
+            case REACT_PORTAL_TYPE:
+              return "Portal";
+            case REACT_PROFILER_TYPE:
+              return "Profiler";
+            case REACT_STRICT_MODE_TYPE:
+              return "StrictMode";
+            case REACT_SUSPENSE_TYPE:
+              return "Suspense";
+            case REACT_SUSPENSE_LIST_TYPE:
+              return "SuspenseList";
+          }
+          if (typeof type === "object") {
+            switch (type.$$typeof) {
+              case REACT_CONTEXT_TYPE:
+                var context = type;
+                return getContextName(context) + ".Consumer";
+              case REACT_PROVIDER_TYPE:
+                var provider = type;
+                return getContextName(provider._context) + ".Provider";
+              case REACT_FORWARD_REF_TYPE:
+                return getWrappedName(type, type.render, "ForwardRef");
+              case REACT_MEMO_TYPE:
+                var outerName = type.displayName || null;
+                if (outerName !== null) {
+                  return outerName;
+                }
+                return getComponentNameFromType(type.type) || "Memo";
+              case REACT_LAZY_TYPE: {
+                var lazyComponent = type;
+                var payload = lazyComponent._payload;
+                var init = lazyComponent._init;
+                try {
+                  return getComponentNameFromType(init(payload));
+                } catch (x) {
+                  return null;
+                }
+              }
+            }
+          }
+          return null;
+        }
+        var assign = Object.assign;
+        var disabledDepth = 0;
+        var prevLog;
+        var prevInfo;
+        var prevWarn;
+        var prevError;
+        var prevGroup;
+        var prevGroupCollapsed;
+        var prevGroupEnd;
+        function disabledLog() {
+        }
+        disabledLog.__reactDisabledLog = true;
+        function disableLogs() {
+          {
+            if (disabledDepth === 0) {
+              prevLog = console.log;
+              prevInfo = console.info;
+              prevWarn = console.warn;
+              prevError = console.error;
+              prevGroup = console.group;
+              prevGroupCollapsed = console.groupCollapsed;
+              prevGroupEnd = console.groupEnd;
+              var props = {
+                configurable: true,
+                enumerable: true,
+                value: disabledLog,
+                writable: true
+              };
+              Object.defineProperties(console, {
+                info: props,
+                log: props,
+                warn: props,
+                error: props,
+                group: props,
+                groupCollapsed: props,
+                groupEnd: props
+              });
+            }
+            disabledDepth++;
+          }
+        }
+        function reenableLogs() {
+          {
+            disabledDepth--;
+            if (disabledDepth === 0) {
+              var props = {
+                configurable: true,
+                enumerable: true,
+                writable: true
+              };
+              Object.defineProperties(console, {
+                log: assign({}, props, {
+                  value: prevLog
+                }),
+                info: assign({}, props, {
+                  value: prevInfo
+                }),
+                warn: assign({}, props, {
+                  value: prevWarn
+                }),
+                error: assign({}, props, {
+                  value: prevError
+                }),
+                group: assign({}, props, {
+                  value: prevGroup
+                }),
+                groupCollapsed: assign({}, props, {
+                  value: prevGroupCollapsed
+                }),
+                groupEnd: assign({}, props, {
+                  value: prevGroupEnd
+                })
+              });
+            }
+            if (disabledDepth < 0) {
+              error("disabledDepth fell below zero. This is a bug in React. Please file an issue.");
+            }
+          }
+        }
+        var ReactCurrentDispatcher = ReactSharedInternals.ReactCurrentDispatcher;
+        var prefix;
+        function describeBuiltInComponentFrame(name, source, ownerFn) {
+          {
+            if (prefix === void 0) {
+              try {
+                throw Error();
+              } catch (x) {
+                var match = x.stack.trim().match(/\n( *(at )?)/);
+                prefix = match && match[1] || "";
+              }
+            }
+            return "\n" + prefix + name;
+          }
+        }
+        var reentry = false;
+        var componentFrameCache;
+        {
+          var PossiblyWeakMap = typeof WeakMap === "function" ? WeakMap : Map;
+          componentFrameCache = new PossiblyWeakMap();
+        }
+        function describeNativeComponentFrame(fn, construct) {
+          if (!fn || reentry) {
+            return "";
+          }
+          {
+            var frame = componentFrameCache.get(fn);
+            if (frame !== void 0) {
+              return frame;
+            }
+          }
+          var control;
+          reentry = true;
+          var previousPrepareStackTrace = Error.prepareStackTrace;
+          Error.prepareStackTrace = void 0;
+          var previousDispatcher;
+          {
+            previousDispatcher = ReactCurrentDispatcher.current;
+            ReactCurrentDispatcher.current = null;
+            disableLogs();
+          }
+          try {
+            if (construct) {
+              var Fake = function() {
+                throw Error();
+              };
+              Object.defineProperty(Fake.prototype, "props", {
+                set: function() {
+                  throw Error();
+                }
+              });
+              if (typeof Reflect === "object" && Reflect.construct) {
+                try {
+                  Reflect.construct(Fake, []);
+                } catch (x) {
+                  control = x;
+                }
+                Reflect.construct(fn, [], Fake);
+              } else {
+                try {
+                  Fake.call();
+                } catch (x) {
+                  control = x;
+                }
+                fn.call(Fake.prototype);
+              }
+            } else {
+              try {
+                throw Error();
+              } catch (x) {
+                control = x;
+              }
+              fn();
+            }
+          } catch (sample) {
+            if (sample && control && typeof sample.stack === "string") {
+              var sampleLines = sample.stack.split("\n");
+              var controlLines = control.stack.split("\n");
+              var s = sampleLines.length - 1;
+              var c = controlLines.length - 1;
+              while (s >= 1 && c >= 0 && sampleLines[s] !== controlLines[c]) {
+                c--;
+              }
+              for (; s >= 1 && c >= 0; s--, c--) {
+                if (sampleLines[s] !== controlLines[c]) {
+                  if (s !== 1 || c !== 1) {
+                    do {
+                      s--;
+                      c--;
+                      if (c < 0 || sampleLines[s] !== controlLines[c]) {
+                        var _frame = "\n" + sampleLines[s].replace(" at new ", " at ");
+                        if (fn.displayName && _frame.includes("<anonymous>")) {
+                          _frame = _frame.replace("<anonymous>", fn.displayName);
+                        }
+                        {
+                          if (typeof fn === "function") {
+                            componentFrameCache.set(fn, _frame);
+                          }
+                        }
+                        return _frame;
+                      }
+                    } while (s >= 1 && c >= 0);
+                  }
+                  break;
+                }
+              }
+            }
+          } finally {
+            reentry = false;
+            {
+              ReactCurrentDispatcher.current = previousDispatcher;
+              reenableLogs();
+            }
+            Error.prepareStackTrace = previousPrepareStackTrace;
+          }
+          var name = fn ? fn.displayName || fn.name : "";
+          var syntheticFrame = name ? describeBuiltInComponentFrame(name) : "";
+          {
+            if (typeof fn === "function") {
+              componentFrameCache.set(fn, syntheticFrame);
+            }
+          }
+          return syntheticFrame;
+        }
+        function describeFunctionComponentFrame(fn, source, ownerFn) {
+          {
+            return describeNativeComponentFrame(fn, false);
+          }
+        }
+        function shouldConstruct(Component) {
+          var prototype = Component.prototype;
+          return !!(prototype && prototype.isReactComponent);
+        }
+        function describeUnknownElementTypeFrameInDEV(type, source, ownerFn) {
+          if (type == null) {
+            return "";
+          }
+          if (typeof type === "function") {
+            {
+              return describeNativeComponentFrame(type, shouldConstruct(type));
+            }
+          }
+          if (typeof type === "string") {
+            return describeBuiltInComponentFrame(type);
+          }
+          switch (type) {
+            case REACT_SUSPENSE_TYPE:
+              return describeBuiltInComponentFrame("Suspense");
+            case REACT_SUSPENSE_LIST_TYPE:
+              return describeBuiltInComponentFrame("SuspenseList");
+          }
+          if (typeof type === "object") {
+            switch (type.$$typeof) {
+              case REACT_FORWARD_REF_TYPE:
+                return describeFunctionComponentFrame(type.render);
+              case REACT_MEMO_TYPE:
+                return describeUnknownElementTypeFrameInDEV(type.type, source, ownerFn);
+              case REACT_LAZY_TYPE: {
+                var lazyComponent = type;
+                var payload = lazyComponent._payload;
+                var init = lazyComponent._init;
+                try {
+                  return describeUnknownElementTypeFrameInDEV(init(payload), source, ownerFn);
+                } catch (x) {
+                }
+              }
+            }
+          }
+          return "";
+        }
+        var hasOwnProperty = Object.prototype.hasOwnProperty;
+        var loggedTypeFailures = {};
+        var ReactDebugCurrentFrame = ReactSharedInternals.ReactDebugCurrentFrame;
+        function setCurrentlyValidatingElement(element) {
+          {
+            if (element) {
+              var owner = element._owner;
+              var stack = describeUnknownElementTypeFrameInDEV(element.type, element._source, owner ? owner.type : null);
+              ReactDebugCurrentFrame.setExtraStackFrame(stack);
+            } else {
+              ReactDebugCurrentFrame.setExtraStackFrame(null);
+            }
+          }
+        }
+        function checkPropTypes(typeSpecs, values, location2, componentName, element) {
+          {
+            var has = Function.call.bind(hasOwnProperty);
+            for (var typeSpecName in typeSpecs) {
+              if (has(typeSpecs, typeSpecName)) {
+                var error$1 = void 0;
+                try {
+                  if (typeof typeSpecs[typeSpecName] !== "function") {
+                    var err = Error((componentName || "React class") + ": " + location2 + " type `" + typeSpecName + "` is invalid; it must be a function, usually from the `prop-types` package, but received `" + typeof typeSpecs[typeSpecName] + "`.This often happens because of typos such as `PropTypes.function` instead of `PropTypes.func`.");
+                    err.name = "Invariant Violation";
+                    throw err;
+                  }
+                  error$1 = typeSpecs[typeSpecName](values, typeSpecName, componentName, location2, null, "SECRET_DO_NOT_PASS_THIS_OR_YOU_WILL_BE_FIRED");
+                } catch (ex) {
+                  error$1 = ex;
+                }
+                if (error$1 && !(error$1 instanceof Error)) {
+                  setCurrentlyValidatingElement(element);
+                  error("%s: type specification of %s `%s` is invalid; the type checker function must return `null` or an `Error` but returned a %s. You may have forgotten to pass an argument to the type checker creator (arrayOf, instanceOf, objectOf, oneOf, oneOfType, and shape all require an argument).", componentName || "React class", location2, typeSpecName, typeof error$1);
+                  setCurrentlyValidatingElement(null);
+                }
+                if (error$1 instanceof Error && !(error$1.message in loggedTypeFailures)) {
+                  loggedTypeFailures[error$1.message] = true;
+                  setCurrentlyValidatingElement(element);
+                  error("Failed %s type: %s", location2, error$1.message);
+                  setCurrentlyValidatingElement(null);
+                }
+              }
+            }
+          }
+        }
+        var isArrayImpl = Array.isArray;
+        function isArray(a) {
+          return isArrayImpl(a);
+        }
+        function typeName(value) {
+          {
+            var hasToStringTag = typeof Symbol === "function" && Symbol.toStringTag;
+            var type = hasToStringTag && value[Symbol.toStringTag] || value.constructor.name || "Object";
+            return type;
+          }
+        }
+        function willCoercionThrow(value) {
+          {
+            try {
+              testStringCoercion(value);
+              return false;
+            } catch (e) {
+              return true;
+            }
+          }
+        }
+        function testStringCoercion(value) {
+          return "" + value;
+        }
+        function checkKeyStringCoercion(value) {
+          {
+            if (willCoercionThrow(value)) {
+              error("The provided key is an unsupported type %s. This value must be coerced to a string before before using it here.", typeName(value));
+              return testStringCoercion(value);
+            }
+          }
+        }
+        var ReactCurrentOwner = ReactSharedInternals.ReactCurrentOwner;
+        var RESERVED_PROPS = {
+          key: true,
+          ref: true,
+          __self: true,
+          __source: true
+        };
+        var specialPropKeyWarningShown;
+        var specialPropRefWarningShown;
+        var didWarnAboutStringRefs;
+        {
+          didWarnAboutStringRefs = {};
+        }
+        function hasValidRef(config) {
+          {
+            if (hasOwnProperty.call(config, "ref")) {
+              var getter = Object.getOwnPropertyDescriptor(config, "ref").get;
+              if (getter && getter.isReactWarning) {
+                return false;
+              }
+            }
+          }
+          return config.ref !== void 0;
+        }
+        function hasValidKey(config) {
+          {
+            if (hasOwnProperty.call(config, "key")) {
+              var getter = Object.getOwnPropertyDescriptor(config, "key").get;
+              if (getter && getter.isReactWarning) {
+                return false;
+              }
+            }
+          }
+          return config.key !== void 0;
+        }
+        function warnIfStringRefCannotBeAutoConverted(config, self) {
+          {
+            if (typeof config.ref === "string" && ReactCurrentOwner.current && self && ReactCurrentOwner.current.stateNode !== self) {
+              var componentName = getComponentNameFromType(ReactCurrentOwner.current.type);
+              if (!didWarnAboutStringRefs[componentName]) {
+                error('Component "%s" contains the string ref "%s". Support for string refs will be removed in a future major release. This case cannot be automatically converted to an arrow function. We ask you to manually fix this case by using useRef() or createRef() instead. Learn more about using refs safely here: https://reactjs.org/link/strict-mode-string-ref', getComponentNameFromType(ReactCurrentOwner.current.type), config.ref);
+                didWarnAboutStringRefs[componentName] = true;
+              }
+            }
+          }
+        }
+        function defineKeyPropWarningGetter(props, displayName) {
+          {
+            var warnAboutAccessingKey = function() {
+              if (!specialPropKeyWarningShown) {
+                specialPropKeyWarningShown = true;
+                error("%s: `key` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)", displayName);
+              }
+            };
+            warnAboutAccessingKey.isReactWarning = true;
+            Object.defineProperty(props, "key", {
+              get: warnAboutAccessingKey,
+              configurable: true
+            });
+          }
+        }
+        function defineRefPropWarningGetter(props, displayName) {
+          {
+            var warnAboutAccessingRef = function() {
+              if (!specialPropRefWarningShown) {
+                specialPropRefWarningShown = true;
+                error("%s: `ref` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)", displayName);
+              }
+            };
+            warnAboutAccessingRef.isReactWarning = true;
+            Object.defineProperty(props, "ref", {
+              get: warnAboutAccessingRef,
+              configurable: true
+            });
+          }
+        }
+        var ReactElement = function(type, key, ref, self, source, owner, props) {
+          var element = {
+            // This tag allows us to uniquely identify this as a React Element
+            $$typeof: REACT_ELEMENT_TYPE,
+            // Built-in properties that belong on the element
+            type,
+            key,
+            ref,
+            props,
+            // Record the component responsible for creating this element.
+            _owner: owner
+          };
+          {
+            element._store = {};
+            Object.defineProperty(element._store, "validated", {
+              configurable: false,
+              enumerable: false,
+              writable: true,
+              value: false
+            });
+            Object.defineProperty(element, "_self", {
+              configurable: false,
+              enumerable: false,
+              writable: false,
+              value: self
+            });
+            Object.defineProperty(element, "_source", {
+              configurable: false,
+              enumerable: false,
+              writable: false,
+              value: source
+            });
+            if (Object.freeze) {
+              Object.freeze(element.props);
+              Object.freeze(element);
+            }
+          }
+          return element;
+        };
+        function jsxDEV(type, config, maybeKey, source, self) {
+          {
+            var propName;
+            var props = {};
+            var key = null;
+            var ref = null;
+            if (maybeKey !== void 0) {
+              {
+                checkKeyStringCoercion(maybeKey);
+              }
+              key = "" + maybeKey;
+            }
+            if (hasValidKey(config)) {
+              {
+                checkKeyStringCoercion(config.key);
+              }
+              key = "" + config.key;
+            }
+            if (hasValidRef(config)) {
+              ref = config.ref;
+              warnIfStringRefCannotBeAutoConverted(config, self);
+            }
+            for (propName in config) {
+              if (hasOwnProperty.call(config, propName) && !RESERVED_PROPS.hasOwnProperty(propName)) {
+                props[propName] = config[propName];
+              }
+            }
+            if (type && type.defaultProps) {
+              var defaultProps = type.defaultProps;
+              for (propName in defaultProps) {
+                if (props[propName] === void 0) {
+                  props[propName] = defaultProps[propName];
+                }
+              }
+            }
+            if (key || ref) {
+              var displayName = typeof type === "function" ? type.displayName || type.name || "Unknown" : type;
+              if (key) {
+                defineKeyPropWarningGetter(props, displayName);
+              }
+              if (ref) {
+                defineRefPropWarningGetter(props, displayName);
+              }
+            }
+            return ReactElement(type, key, ref, self, source, ReactCurrentOwner.current, props);
+          }
+        }
+        var ReactCurrentOwner$1 = ReactSharedInternals.ReactCurrentOwner;
+        var ReactDebugCurrentFrame$1 = ReactSharedInternals.ReactDebugCurrentFrame;
+        function setCurrentlyValidatingElement$1(element) {
+          {
+            if (element) {
+              var owner = element._owner;
+              var stack = describeUnknownElementTypeFrameInDEV(element.type, element._source, owner ? owner.type : null);
+              ReactDebugCurrentFrame$1.setExtraStackFrame(stack);
+            } else {
+              ReactDebugCurrentFrame$1.setExtraStackFrame(null);
+            }
+          }
+        }
+        var propTypesMisspellWarningShown;
+        {
+          propTypesMisspellWarningShown = false;
+        }
+        function isValidElement(object) {
+          {
+            return typeof object === "object" && object !== null && object.$$typeof === REACT_ELEMENT_TYPE;
+          }
+        }
+        function getDeclarationErrorAddendum() {
+          {
+            if (ReactCurrentOwner$1.current) {
+              var name = getComponentNameFromType(ReactCurrentOwner$1.current.type);
+              if (name) {
+                return "\n\nCheck the render method of `" + name + "`.";
+              }
+            }
+            return "";
+          }
+        }
+        function getSourceInfoErrorAddendum(source) {
+          {
+            if (source !== void 0) {
+              var fileName = source.fileName.replace(/^.*[\\\/]/, "");
+              var lineNumber = source.lineNumber;
+              return "\n\nCheck your code at " + fileName + ":" + lineNumber + ".";
+            }
+            return "";
+          }
+        }
+        var ownerHasKeyUseWarning = {};
+        function getCurrentComponentErrorInfo(parentType) {
+          {
+            var info = getDeclarationErrorAddendum();
+            if (!info) {
+              var parentName = typeof parentType === "string" ? parentType : parentType.displayName || parentType.name;
+              if (parentName) {
+                info = "\n\nCheck the top-level render call using <" + parentName + ">.";
+              }
+            }
+            return info;
+          }
+        }
+        function validateExplicitKey(element, parentType) {
+          {
+            if (!element._store || element._store.validated || element.key != null) {
+              return;
+            }
+            element._store.validated = true;
+            var currentComponentErrorInfo = getCurrentComponentErrorInfo(parentType);
+            if (ownerHasKeyUseWarning[currentComponentErrorInfo]) {
+              return;
+            }
+            ownerHasKeyUseWarning[currentComponentErrorInfo] = true;
+            var childOwner = "";
+            if (element && element._owner && element._owner !== ReactCurrentOwner$1.current) {
+              childOwner = " It was passed a child from " + getComponentNameFromType(element._owner.type) + ".";
+            }
+            setCurrentlyValidatingElement$1(element);
+            error('Each child in a list should have a unique "key" prop.%s%s See https://reactjs.org/link/warning-keys for more information.', currentComponentErrorInfo, childOwner);
+            setCurrentlyValidatingElement$1(null);
+          }
+        }
+        function validateChildKeys(node, parentType) {
+          {
+            if (typeof node !== "object") {
+              return;
+            }
+            if (isArray(node)) {
+              for (var i = 0; i < node.length; i++) {
+                var child = node[i];
+                if (isValidElement(child)) {
+                  validateExplicitKey(child, parentType);
+                }
+              }
+            } else if (isValidElement(node)) {
+              if (node._store) {
+                node._store.validated = true;
+              }
+            } else if (node) {
+              var iteratorFn = getIteratorFn(node);
+              if (typeof iteratorFn === "function") {
+                if (iteratorFn !== node.entries) {
+                  var iterator = iteratorFn.call(node);
+                  var step;
+                  while (!(step = iterator.next()).done) {
+                    if (isValidElement(step.value)) {
+                      validateExplicitKey(step.value, parentType);
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        function validatePropTypes(element) {
+          {
+            var type = element.type;
+            if (type === null || type === void 0 || typeof type === "string") {
+              return;
+            }
+            var propTypes;
+            if (typeof type === "function") {
+              propTypes = type.propTypes;
+            } else if (typeof type === "object" && (type.$$typeof === REACT_FORWARD_REF_TYPE || // Note: Memo only checks outer props here.
+            // Inner props are checked in the reconciler.
+            type.$$typeof === REACT_MEMO_TYPE)) {
+              propTypes = type.propTypes;
+            } else {
+              return;
+            }
+            if (propTypes) {
+              var name = getComponentNameFromType(type);
+              checkPropTypes(propTypes, element.props, "prop", name, element);
+            } else if (type.PropTypes !== void 0 && !propTypesMisspellWarningShown) {
+              propTypesMisspellWarningShown = true;
+              var _name = getComponentNameFromType(type);
+              error("Component %s declared `PropTypes` instead of `propTypes`. Did you misspell the property assignment?", _name || "Unknown");
+            }
+            if (typeof type.getDefaultProps === "function" && !type.getDefaultProps.isReactClassApproved) {
+              error("getDefaultProps is only used on classic React.createClass definitions. Use a static property named `defaultProps` instead.");
+            }
+          }
+        }
+        function validateFragmentProps(fragment) {
+          {
+            var keys = Object.keys(fragment.props);
+            for (var i = 0; i < keys.length; i++) {
+              var key = keys[i];
+              if (key !== "children" && key !== "key") {
+                setCurrentlyValidatingElement$1(fragment);
+                error("Invalid prop `%s` supplied to `React.Fragment`. React.Fragment can only have `key` and `children` props.", key);
+                setCurrentlyValidatingElement$1(null);
+                break;
+              }
+            }
+            if (fragment.ref !== null) {
+              setCurrentlyValidatingElement$1(fragment);
+              error("Invalid attribute `ref` supplied to `React.Fragment`.");
+              setCurrentlyValidatingElement$1(null);
+            }
+          }
+        }
+        var didWarnAboutKeySpread = {};
+        function jsxWithValidation(type, props, key, isStaticChildren, source, self) {
+          {
+            var validType = isValidElementType(type);
+            if (!validType) {
+              var info = "";
+              if (type === void 0 || typeof type === "object" && type !== null && Object.keys(type).length === 0) {
+                info += " You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.";
+              }
+              var sourceInfo = getSourceInfoErrorAddendum(source);
+              if (sourceInfo) {
+                info += sourceInfo;
+              } else {
+                info += getDeclarationErrorAddendum();
+              }
+              var typeString;
+              if (type === null) {
+                typeString = "null";
+              } else if (isArray(type)) {
+                typeString = "array";
+              } else if (type !== void 0 && type.$$typeof === REACT_ELEMENT_TYPE) {
+                typeString = "<" + (getComponentNameFromType(type.type) || "Unknown") + " />";
+                info = " Did you accidentally export a JSX literal instead of a component?";
+              } else {
+                typeString = typeof type;
+              }
+              error("React.jsx: type is invalid -- expected a string (for built-in components) or a class/function (for composite components) but got: %s.%s", typeString, info);
+            }
+            var element = jsxDEV(type, props, key, source, self);
+            if (element == null) {
+              return element;
+            }
+            if (validType) {
+              var children = props.children;
+              if (children !== void 0) {
+                if (isStaticChildren) {
+                  if (isArray(children)) {
+                    for (var i = 0; i < children.length; i++) {
+                      validateChildKeys(children[i], type);
+                    }
+                    if (Object.freeze) {
+                      Object.freeze(children);
+                    }
+                  } else {
+                    error("React.jsx: Static children should always be an array. You are likely explicitly calling React.jsxs or React.jsxDEV. Use the Babel transform instead.");
+                  }
+                } else {
+                  validateChildKeys(children, type);
+                }
+              }
+            }
+            {
+              if (hasOwnProperty.call(props, "key")) {
+                var componentName = getComponentNameFromType(type);
+                var keys = Object.keys(props).filter(function(k) {
+                  return k !== "key";
+                });
+                var beforeExample = keys.length > 0 ? "{key: someKey, " + keys.join(": ..., ") + ": ...}" : "{key: someKey}";
+                if (!didWarnAboutKeySpread[componentName + beforeExample]) {
+                  var afterExample = keys.length > 0 ? "{" + keys.join(": ..., ") + ": ...}" : "{}";
+                  error('A props object containing a "key" prop is being spread into JSX:\n  let props = %s;\n  <%s {...props} />\nReact keys must be passed directly to JSX without using spread:\n  let props = %s;\n  <%s key={someKey} {...props} />', beforeExample, componentName, afterExample, componentName);
+                  didWarnAboutKeySpread[componentName + beforeExample] = true;
+                }
+              }
+            }
+            if (type === REACT_FRAGMENT_TYPE) {
+              validateFragmentProps(element);
+            } else {
+              validatePropTypes(element);
+            }
+            return element;
+          }
+        }
+        function jsxWithValidationStatic(type, props, key) {
+          {
+            return jsxWithValidation(type, props, key, true);
+          }
+        }
+        function jsxWithValidationDynamic(type, props, key) {
+          {
+            return jsxWithValidation(type, props, key, false);
+          }
+        }
+        var jsx2 = jsxWithValidationDynamic;
+        var jsxs2 = jsxWithValidationStatic;
+        exports.Fragment = REACT_FRAGMENT_TYPE;
+        exports.jsx = jsx2;
+        exports.jsxs = jsxs2;
+      })();
+    }
+  }
+});
+
+// node_modules/react/jsx-runtime.js
+var require_jsx_runtime = __commonJS({
+  "node_modules/react/jsx-runtime.js"(exports, module) {
+    "use strict";
+    if (process.env.NODE_ENV === "production") {
+      module.exports = require_react_jsx_runtime_production_min();
+    } else {
+      module.exports = require_react_jsx_runtime_development();
+    }
+  }
+});
+
+// src/backend/http.ts
+function wsUrl(clientId2) {
+  const b = base();
+  if (b) return b.replace(/^http/, "ws") + `/ws?clientId=${clientId2}`;
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  return `${proto}://${location.host}/ws?clientId=${clientId2}`;
+}
+async function getJson(path2) {
+  const r = await fetch(url(path2));
+  if (!r.ok) throw new Error(`${path2}: HTTP ${r.status}`);
+  return r.json();
+}
+async function postJson(path2, body, signal) {
+  const r = await fetch(url(path2), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  if (!r.ok) throw new Error(`${path2}: HTTP ${r.status}`);
+  return r.json();
+}
+var base, url;
+var init_http = __esm({
+  "src/backend/http.ts"() {
+    "use strict";
+    base = () => "";
+    url = (path2) => base() + path2;
+  }
+});
+
+// src/backend/cloud.ts
+async function loadCloudMode() {
+  try {
+    useCloud.setState({ cloud: (await getJson("/aos/cloud/mode")).mode === "cloud" });
+  } catch {
+  }
+}
+var useCloud, isCloud;
+var init_cloud = __esm({
+  "src/backend/cloud.ts"() {
+    "use strict";
+    init_esm();
+    init_http();
+    useCloud = create(() => ({ cloud: false }));
+    isCloud = () => useCloud.getState().cloud;
+    if (typeof window !== "undefined") {
+      void loadCloudMode();
+      window.addEventListener("focus", () => {
+        void loadCloudMode();
+      });
+    }
+  }
+});
+
 // src/registry/index.ts
 function paramsFor(def, engineId) {
   const eng = engineFor(def, engineId);
@@ -2912,7 +3892,7 @@ var init_registry = __esm({
         params: [
           { id: "turbo", label: "Turbo", control: { kind: "select", options: ["pdd", "larryvrh", "lightx2v", "none"], labels: { pdd: "Turbo LoRA (Basic)", larryvrh: "Turbo LoRA (larryvrh)", lightx2v: "SLA Turbo (lightx2v)", none: "None" } }, default: "pdd" },
           dyn("turbo_lora", "Turbo LoRA (first / last frame)", "loras:h3", "none", { when: (p) => p.turbo !== "none" }),
-          dyn("turbo_lora_ref", "Turbo LoRA (reference)", "loras:h3", "none", { when: (p) => p.turbo !== "none" }),
+          dyn("turbo_lora_ref", "Turbo LoRA (reference)", "loras:h3turbo", "none", { when: (p) => p.turbo !== "none" }),
           slider("turbo_strength", "Turbo strength", 0, 2, 0.05, 1, { when: (p) => p.turbo !== "none" }),
           slider("turbo_steps", "Turbo steps", 1, 16, 1, 8, { advanced: true, when: (p) => p.turbo !== "none" }),
           toggle("hires", "Split Sigma", true, { when: (p) => p.turbo === "pdd" || p.turbo === "none", help: "The whole schedule is the Turbo step (Turbo LoRA 4, 6, 8 \u2026 steps; Turbo None = an 8-step checkpoint): LOW + HIGH = Turbo step. LOW Sigma steps run small, the HIGH Sigma steps run after the latent upscale at Final MP (HIGH 1 is recommended)." }),
@@ -3313,29 +4293,29 @@ var init_registry = __esm({
   }
 });
 
-// src/backend/http.ts
-function wsUrl(clientId2) {
-  const b = base();
-  if (b) return b.replace(/^http/, "ws") + `/ws?clientId=${clientId2}`;
-  const proto = location.protocol === "https:" ? "wss" : "ws";
-  return `${proto}://${location.host}/ws?clientId=${clientId2}`;
+// src/backend/tiledMigrate.ts
+function migrateTiledParams(params) {
+  let out = null;
+  const set2 = (k, v, del) => {
+    out = out ?? { ...params };
+    if (v !== void 0) out[k] = v;
+    if (del) delete out[del];
+  };
+  for (const k of ["hires_upscaler", "h3_upscaler"]) if (params[k] === "kimchy") set2(k, "tiled");
+  for (const [from, to] of KEYS) if (from in params) set2(to, params[to] === void 0 ? params[from] : void 0, from);
+  return out ?? params;
 }
-async function getJson(path2) {
-  const r = await fetch(url(path2));
-  if (!r.ok) throw new Error(`${path2}: HTTP ${r.status}`);
-  return r.json();
-}
-async function postJson(path2, body) {
-  const r = await fetch(url(path2), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error(`${path2}: HTTP ${r.status}`);
-  return r.json();
-}
-var base, url;
-var init_http = __esm({
-  "src/backend/http.ts"() {
+var KEYS;
+var init_tiledMigrate = __esm({
+  "src/backend/tiledMigrate.ts"() {
     "use strict";
-    base = () => "";
-    url = (path2) => base() + path2;
+    KEYS = [
+      ["hires_kim_up", "hires_tiled_up"],
+      ["hires_kim_start_mp", "hires_tiled_start_mp"],
+      ["hires_kim_final_mp", "hires_tiled_final_mp"],
+      ["h3_kim_up", "h3_tiled_up"],
+      ["h3_kim_final_mp", "h3_tiled_final_mp"]
+    ];
   }
 });
 
@@ -4526,6 +5506,41 @@ var init_i18n = __esm({
       "Clear results": "\uACB0\uACFC \uC9C0\uC6B0\uAE30",
       "Copy to input": "\uC785\uB825\uC73C\uB85C \uBCF5\uC0AC",
       // settings
+      "Make this video on RunningHub? It costs points, and video costs far more than an image (7+1 cannot be used).": "RunningHub\uC5D0\uC11C \uC601\uC0C1\uC744 \uB9CC\uB4E4\uAE4C\uC694? \uD3EC\uC778\uD2B8\uAC00 \uB4E4\uBA70, \uC601\uC0C1\uC740 \uADF8\uB9BC\uBCF4\uB2E4 \uD6E8\uC52C \uB9CE\uC774 \uB4ED\uB2C8\uB2E4 (7+1\uC740 \uC4F8 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4).",
+      "saved model not on RunningHub": "\uC800\uC7A5\uD55C \uBAA8\uB378\uC740 RunningHub\uC5D0 \uC5C6\uC74C",
+      "Models used": "\uC0AC\uC6A9\uD558\uB294 \uBAA8\uB378",
+      "Make this video on RunningHub? It costs points, and video costs far more than an image. Split Sigma (7+1) is not used there.": "RunningHub\uC5D0\uC11C \uC601\uC0C1\uC744 \uB9CC\uB4E4\uAE4C\uC694? \uD3EC\uC778\uD2B8\uAC00 \uB4E4\uBA70, \uC601\uC0C1\uC740 \uADF8\uB9BC\uBCF4\uB2E4 \uD6E8\uC52C \uB9CE\uC774 \uB4ED\uB2C8\uB2E4. Split Sigma(7+1)\uB294 \uC4F0\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
+      "Turbo steps: 4 for the 4-step LoRA, 7 for pika.": "\uD130\uBCF4 \uC2A4\uD15D: 4-step LoRA\uB294 4, pika\uB294 7.",
+      "Without a turbo LoRA it runs the full steps and costs the most.": "\uD130\uBCF4 LoRA\uAC00 \uC5C6\uC73C\uBA74 \uC804\uCCB4 \uC2A4\uD15D\uC73C\uB85C \uB3CC\uC544 \uAC00\uC7A5 \uB9CE\uC774 \uB4ED\uB2C8\uB2E4.",
+      "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)": "H3 \uD130\uBCF4 \uCE74\uB4DC\uC758 \uD130\uBCF4 LoRA(\uCC38\uC870)\uB97C \uACE0\uB974\uC138\uC694",
+      "Choose the models first: Settings \u2192 Video models \u2192 MiniMax H3.": "\uBAA8\uB378\uC744 \uC120\uD0DD\uD558\uC138\uC694: \uC124\uC815 \u2192 \uBE44\uB514\uC624 \uBAA8\uB378 \u2192 MiniMax H3.",
+      "Choose the models first: Settings \u2192 Image models": "\uBAA8\uB378\uC744 \uC120\uD0DD\uD558\uC138\uC694: \uC124\uC815 \u2192 \uC774\uBBF8\uC9C0 \uBAA8\uB378",
+      "(choose a model)": "(\uBAA8\uB378 \uC120\uD0DD)",
+      "Saving and checking\u2026 (free)": "\uC800\uC7A5\uD558\uACE0 \uD655\uC778\uD558\uB294 \uC911\uC785\uB2C8\uB2E4\u2026 (\uBB34\uB8CC)",
+      "Files checked": "\uD655\uC778\uD55C \uD30C\uC77C",
+      "On RunningHub": "RunningHub\uC5D0 \uC788\uB294 \uAC83",
+      "Check failed": "\uD655\uC778 \uC2E4\uD328",
+      "Found": "\uC788\uC74C",
+      "Not found": "\uC5C6\uC74C",
+      "This kind cannot be checked": "\uD655\uC778\uD560 \uC218 \uC5C6\uB294 \uC885\uB958",
+      "RunningHub model files": "RunningHub \uBAA8\uB378 \uD30C\uC77C",
+      "Files found on RunningHub are added to the model lists; names it does not have cannot be chosen. Nothing is selected for you.": "RunningHub\uC5D0 \uC788\uB294 \uD30C\uC77C\uC740 \uBAA8\uB378 \uBAA9\uB85D\uC5D0 \uCD94\uAC00\uB418\uACE0, \uC5C6\uB2E4\uACE0 \uD655\uC778\uB41C \uC774\uB984\uC740 \uACE0\uB97C \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. \uB300\uC2E0 \uACE8\uB77C \uC8FC\uC9C0\uB294 \uC54A\uC2B5\uB2C8\uB2E4.",
+      "ComfyUI models folder on this computer (optional, one per line)": "\uC774 PC\uC758 ComfyUI models \uD3F4\uB354 (\uC120\uD0DD \uC0AC\uD56D, \uD55C \uC904\uC5D0 \uD558\uB098)",
+      "Save & check": "\uC800\uC7A5\uD558\uACE0 \uD655\uC778",
+      "Needs install": "\uC124\uCE58 \uD544\uC694",
+      "(same as the H3 video choice)": "(H3 \uC601\uC0C1\uC5D0\uC11C \uACE0\uB978 \uAC83\uACFC \uAC19\uAC8C)",
+      "Diffusion model": "\uC0DD\uC131 \uBAA8\uB378",
+      "Checkpoint": "\uCCB4\uD06C\uD3EC\uC778\uD2B8",
+      "Not available on RunningHub": "RunningHub\uC5D0\uC11C\uB294 \uC0AC\uC6A9\uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4",
+      "Backend": "\uBC31\uC5D4\uB4DC",
+      "In use": "\uC0AC\uC6A9 \uC911",
+      "Local ComfyUI": "\uB85C\uCEEC ComfyUI",
+      "Cloud (RunningHub)": "\uD074\uB77C\uC6B0\uB4DC (RunningHub)",
+      "Needs your own ComfyUI": "\uB0B4 ComfyUI \uAC00 \uD544\uC694\uD569\uB2C8\uB2E4",
+      "Never switches by itself. It can only be changed on the computer running Canvers.": "\uC790\uB3D9\uC73C\uB85C \uBC14\uB00C\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. Canvers \uB97C \uC2E4\uD589\uD558\uB294 \uCEF4\uD4E8\uD130\uC5D0\uC11C\uB9CC \uBC14\uAFC0 \uC218 \uC788\uC2B5\uB2C8\uB2E4.",
+      "Switch to the cloud backend? Every image you generate there costs RunningHub points. Prompt AI and translation use OpenRouter / Connect Custom. Video and music are not connected yet.": "\uD074\uB77C\uC6B0\uB4DC \uBC31\uC5D4\uB4DC\uB85C \uBC14\uAFC0\uAE4C\uC694? \uAC70\uAE30\uC11C \uC774\uBBF8\uC9C0\uB97C \uB9CC\uB4E4 \uB54C\uB9C8\uB2E4 RunningHub \uD3EC\uC778\uD2B8\uAC00 \uCC28\uAC10\uB429\uB2C8\uB2E4. \uD504\uB86C\uD504\uD2B8 AI\xB7\uBC88\uC5ED\uC740 OpenRouter / Connect Custom \uC744 \uC501\uB2C8\uB2E4. \uC601\uC0C1\xB7\uC74C\uC545\uC740 \uC544\uC9C1 \uC5F0\uACB0 \uC804\uC785\uB2C8\uB2E4.",
+      "This backend needs your own ComfyUI. Choose OpenRouter or Connect Custom.": "\uC774 \uBC29\uC2DD\uC740 \uB0B4 ComfyUI \uAC00 \uD544\uC694\uD569\uB2C8\uB2E4. OpenRouter \uB098 Connect Custom \uC744 \uACE0\uB974\uC138\uC694.",
+      "Cloud backend: images, prompt AI and translation": "\uD074\uB77C\uC6B0\uB4DC \uBC31\uC5D4\uB4DC: \uC774\uBBF8\uC9C0\xB7\uD504\uB86C\uD504\uD2B8 AI\xB7\uBC88\uC5ED",
       "ComfyUI connection": "ComfyUI \uC5F0\uACB0",
       "Server address": "\uC11C\uBC84 \uC8FC\uC18C",
       "Same origin (proxy)": "\uB3D9\uC77C \uCD9C\uCC98(\uD504\uB85D\uC2DC)",
@@ -4774,7 +5789,7 @@ function show(place, text3) {
   useLlmNotice.setState({ [place]: text3 });
 }
 async function acquireLocalLlm(backend, place = "bottom") {
-  if (!isLocalBackend(backend)) return () => {
+  if (isCloud() || !isLocalBackend(backend)) return () => {
   };
   let done = false, free;
   const mine = new Promise((r) => {
@@ -4841,6 +5856,7 @@ var init_llmGuard = __esm({
     "use strict";
     init_esm();
     init_http();
+    init_cloud();
     init_i18n();
     useLlmNotice = create(() => ({ live: null, bottom: null }));
     isLocalBackend = (backend) => backend !== "openrouter";
@@ -5191,974 +6207,18 @@ var init_comfy = __esm({
   }
 });
 
-// node_modules/react/cjs/react-jsx-runtime.production.min.js
-var require_react_jsx_runtime_production_min = __commonJS({
-  "node_modules/react/cjs/react-jsx-runtime.production.min.js"(exports) {
-    "use strict";
-    var f = require_react();
-    var k = Symbol.for("react.element");
-    var l = Symbol.for("react.fragment");
-    var m = Object.prototype.hasOwnProperty;
-    var n2 = f.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentOwner;
-    var p = { key: true, ref: true, __self: true, __source: true };
-    function q(c, a, g) {
-      var b, d = {}, e = null, h = null;
-      void 0 !== g && (e = "" + g);
-      void 0 !== a.key && (e = "" + a.key);
-      void 0 !== a.ref && (h = a.ref);
-      for (b in a) m.call(a, b) && !p.hasOwnProperty(b) && (d[b] = a[b]);
-      if (c && c.defaultProps) for (b in a = c.defaultProps, a) void 0 === d[b] && (d[b] = a[b]);
-      return { $$typeof: k, type: c, key: e, ref: h, props: d, _owner: n2.current };
-    }
-    exports.Fragment = l;
-    exports.jsx = q;
-    exports.jsxs = q;
-  }
-});
-
-// node_modules/react/cjs/react-jsx-runtime.development.js
-var require_react_jsx_runtime_development = __commonJS({
-  "node_modules/react/cjs/react-jsx-runtime.development.js"(exports) {
-    "use strict";
-    if (process.env.NODE_ENV !== "production") {
-      (function() {
-        "use strict";
-        var React2 = require_react();
-        var REACT_ELEMENT_TYPE = Symbol.for("react.element");
-        var REACT_PORTAL_TYPE = Symbol.for("react.portal");
-        var REACT_FRAGMENT_TYPE = Symbol.for("react.fragment");
-        var REACT_STRICT_MODE_TYPE = Symbol.for("react.strict_mode");
-        var REACT_PROFILER_TYPE = Symbol.for("react.profiler");
-        var REACT_PROVIDER_TYPE = Symbol.for("react.provider");
-        var REACT_CONTEXT_TYPE = Symbol.for("react.context");
-        var REACT_FORWARD_REF_TYPE = Symbol.for("react.forward_ref");
-        var REACT_SUSPENSE_TYPE = Symbol.for("react.suspense");
-        var REACT_SUSPENSE_LIST_TYPE = Symbol.for("react.suspense_list");
-        var REACT_MEMO_TYPE = Symbol.for("react.memo");
-        var REACT_LAZY_TYPE = Symbol.for("react.lazy");
-        var REACT_OFFSCREEN_TYPE = Symbol.for("react.offscreen");
-        var MAYBE_ITERATOR_SYMBOL = Symbol.iterator;
-        var FAUX_ITERATOR_SYMBOL = "@@iterator";
-        function getIteratorFn(maybeIterable) {
-          if (maybeIterable === null || typeof maybeIterable !== "object") {
-            return null;
-          }
-          var maybeIterator = MAYBE_ITERATOR_SYMBOL && maybeIterable[MAYBE_ITERATOR_SYMBOL] || maybeIterable[FAUX_ITERATOR_SYMBOL];
-          if (typeof maybeIterator === "function") {
-            return maybeIterator;
-          }
-          return null;
-        }
-        var ReactSharedInternals = React2.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
-        function error(format) {
-          {
-            {
-              for (var _len2 = arguments.length, args = new Array(_len2 > 1 ? _len2 - 1 : 0), _key2 = 1; _key2 < _len2; _key2++) {
-                args[_key2 - 1] = arguments[_key2];
-              }
-              printWarning("error", format, args);
-            }
-          }
-        }
-        function printWarning(level, format, args) {
-          {
-            var ReactDebugCurrentFrame2 = ReactSharedInternals.ReactDebugCurrentFrame;
-            var stack = ReactDebugCurrentFrame2.getStackAddendum();
-            if (stack !== "") {
-              format += "%s";
-              args = args.concat([stack]);
-            }
-            var argsWithFormat = args.map(function(item) {
-              return String(item);
-            });
-            argsWithFormat.unshift("Warning: " + format);
-            Function.prototype.apply.call(console[level], console, argsWithFormat);
-          }
-        }
-        var enableScopeAPI = false;
-        var enableCacheElement = false;
-        var enableTransitionTracing = false;
-        var enableLegacyHidden = false;
-        var enableDebugTracing = false;
-        var REACT_MODULE_REFERENCE;
-        {
-          REACT_MODULE_REFERENCE = Symbol.for("react.module.reference");
-        }
-        function isValidElementType(type) {
-          if (typeof type === "string" || typeof type === "function") {
-            return true;
-          }
-          if (type === REACT_FRAGMENT_TYPE || type === REACT_PROFILER_TYPE || enableDebugTracing || type === REACT_STRICT_MODE_TYPE || type === REACT_SUSPENSE_TYPE || type === REACT_SUSPENSE_LIST_TYPE || enableLegacyHidden || type === REACT_OFFSCREEN_TYPE || enableScopeAPI || enableCacheElement || enableTransitionTracing) {
-            return true;
-          }
-          if (typeof type === "object" && type !== null) {
-            if (type.$$typeof === REACT_LAZY_TYPE || type.$$typeof === REACT_MEMO_TYPE || type.$$typeof === REACT_PROVIDER_TYPE || type.$$typeof === REACT_CONTEXT_TYPE || type.$$typeof === REACT_FORWARD_REF_TYPE || // This needs to include all possible module reference object
-            // types supported by any Flight configuration anywhere since
-            // we don't know which Flight build this will end up being used
-            // with.
-            type.$$typeof === REACT_MODULE_REFERENCE || type.getModuleId !== void 0) {
-              return true;
-            }
-          }
-          return false;
-        }
-        function getWrappedName(outerType, innerType, wrapperName) {
-          var displayName = outerType.displayName;
-          if (displayName) {
-            return displayName;
-          }
-          var functionName = innerType.displayName || innerType.name || "";
-          return functionName !== "" ? wrapperName + "(" + functionName + ")" : wrapperName;
-        }
-        function getContextName(type) {
-          return type.displayName || "Context";
-        }
-        function getComponentNameFromType(type) {
-          if (type == null) {
-            return null;
-          }
-          {
-            if (typeof type.tag === "number") {
-              error("Received an unexpected object in getComponentNameFromType(). This is likely a bug in React. Please file an issue.");
-            }
-          }
-          if (typeof type === "function") {
-            return type.displayName || type.name || null;
-          }
-          if (typeof type === "string") {
-            return type;
-          }
-          switch (type) {
-            case REACT_FRAGMENT_TYPE:
-              return "Fragment";
-            case REACT_PORTAL_TYPE:
-              return "Portal";
-            case REACT_PROFILER_TYPE:
-              return "Profiler";
-            case REACT_STRICT_MODE_TYPE:
-              return "StrictMode";
-            case REACT_SUSPENSE_TYPE:
-              return "Suspense";
-            case REACT_SUSPENSE_LIST_TYPE:
-              return "SuspenseList";
-          }
-          if (typeof type === "object") {
-            switch (type.$$typeof) {
-              case REACT_CONTEXT_TYPE:
-                var context = type;
-                return getContextName(context) + ".Consumer";
-              case REACT_PROVIDER_TYPE:
-                var provider = type;
-                return getContextName(provider._context) + ".Provider";
-              case REACT_FORWARD_REF_TYPE:
-                return getWrappedName(type, type.render, "ForwardRef");
-              case REACT_MEMO_TYPE:
-                var outerName = type.displayName || null;
-                if (outerName !== null) {
-                  return outerName;
-                }
-                return getComponentNameFromType(type.type) || "Memo";
-              case REACT_LAZY_TYPE: {
-                var lazyComponent = type;
-                var payload = lazyComponent._payload;
-                var init = lazyComponent._init;
-                try {
-                  return getComponentNameFromType(init(payload));
-                } catch (x) {
-                  return null;
-                }
-              }
-            }
-          }
-          return null;
-        }
-        var assign = Object.assign;
-        var disabledDepth = 0;
-        var prevLog;
-        var prevInfo;
-        var prevWarn;
-        var prevError;
-        var prevGroup;
-        var prevGroupCollapsed;
-        var prevGroupEnd;
-        function disabledLog() {
-        }
-        disabledLog.__reactDisabledLog = true;
-        function disableLogs() {
-          {
-            if (disabledDepth === 0) {
-              prevLog = console.log;
-              prevInfo = console.info;
-              prevWarn = console.warn;
-              prevError = console.error;
-              prevGroup = console.group;
-              prevGroupCollapsed = console.groupCollapsed;
-              prevGroupEnd = console.groupEnd;
-              var props = {
-                configurable: true,
-                enumerable: true,
-                value: disabledLog,
-                writable: true
-              };
-              Object.defineProperties(console, {
-                info: props,
-                log: props,
-                warn: props,
-                error: props,
-                group: props,
-                groupCollapsed: props,
-                groupEnd: props
-              });
-            }
-            disabledDepth++;
-          }
-        }
-        function reenableLogs() {
-          {
-            disabledDepth--;
-            if (disabledDepth === 0) {
-              var props = {
-                configurable: true,
-                enumerable: true,
-                writable: true
-              };
-              Object.defineProperties(console, {
-                log: assign({}, props, {
-                  value: prevLog
-                }),
-                info: assign({}, props, {
-                  value: prevInfo
-                }),
-                warn: assign({}, props, {
-                  value: prevWarn
-                }),
-                error: assign({}, props, {
-                  value: prevError
-                }),
-                group: assign({}, props, {
-                  value: prevGroup
-                }),
-                groupCollapsed: assign({}, props, {
-                  value: prevGroupCollapsed
-                }),
-                groupEnd: assign({}, props, {
-                  value: prevGroupEnd
-                })
-              });
-            }
-            if (disabledDepth < 0) {
-              error("disabledDepth fell below zero. This is a bug in React. Please file an issue.");
-            }
-          }
-        }
-        var ReactCurrentDispatcher = ReactSharedInternals.ReactCurrentDispatcher;
-        var prefix;
-        function describeBuiltInComponentFrame(name, source, ownerFn) {
-          {
-            if (prefix === void 0) {
-              try {
-                throw Error();
-              } catch (x) {
-                var match = x.stack.trim().match(/\n( *(at )?)/);
-                prefix = match && match[1] || "";
-              }
-            }
-            return "\n" + prefix + name;
-          }
-        }
-        var reentry = false;
-        var componentFrameCache;
-        {
-          var PossiblyWeakMap = typeof WeakMap === "function" ? WeakMap : Map;
-          componentFrameCache = new PossiblyWeakMap();
-        }
-        function describeNativeComponentFrame(fn, construct) {
-          if (!fn || reentry) {
-            return "";
-          }
-          {
-            var frame = componentFrameCache.get(fn);
-            if (frame !== void 0) {
-              return frame;
-            }
-          }
-          var control;
-          reentry = true;
-          var previousPrepareStackTrace = Error.prepareStackTrace;
-          Error.prepareStackTrace = void 0;
-          var previousDispatcher;
-          {
-            previousDispatcher = ReactCurrentDispatcher.current;
-            ReactCurrentDispatcher.current = null;
-            disableLogs();
-          }
-          try {
-            if (construct) {
-              var Fake = function() {
-                throw Error();
-              };
-              Object.defineProperty(Fake.prototype, "props", {
-                set: function() {
-                  throw Error();
-                }
-              });
-              if (typeof Reflect === "object" && Reflect.construct) {
-                try {
-                  Reflect.construct(Fake, []);
-                } catch (x) {
-                  control = x;
-                }
-                Reflect.construct(fn, [], Fake);
-              } else {
-                try {
-                  Fake.call();
-                } catch (x) {
-                  control = x;
-                }
-                fn.call(Fake.prototype);
-              }
-            } else {
-              try {
-                throw Error();
-              } catch (x) {
-                control = x;
-              }
-              fn();
-            }
-          } catch (sample) {
-            if (sample && control && typeof sample.stack === "string") {
-              var sampleLines = sample.stack.split("\n");
-              var controlLines = control.stack.split("\n");
-              var s = sampleLines.length - 1;
-              var c = controlLines.length - 1;
-              while (s >= 1 && c >= 0 && sampleLines[s] !== controlLines[c]) {
-                c--;
-              }
-              for (; s >= 1 && c >= 0; s--, c--) {
-                if (sampleLines[s] !== controlLines[c]) {
-                  if (s !== 1 || c !== 1) {
-                    do {
-                      s--;
-                      c--;
-                      if (c < 0 || sampleLines[s] !== controlLines[c]) {
-                        var _frame = "\n" + sampleLines[s].replace(" at new ", " at ");
-                        if (fn.displayName && _frame.includes("<anonymous>")) {
-                          _frame = _frame.replace("<anonymous>", fn.displayName);
-                        }
-                        {
-                          if (typeof fn === "function") {
-                            componentFrameCache.set(fn, _frame);
-                          }
-                        }
-                        return _frame;
-                      }
-                    } while (s >= 1 && c >= 0);
-                  }
-                  break;
-                }
-              }
-            }
-          } finally {
-            reentry = false;
-            {
-              ReactCurrentDispatcher.current = previousDispatcher;
-              reenableLogs();
-            }
-            Error.prepareStackTrace = previousPrepareStackTrace;
-          }
-          var name = fn ? fn.displayName || fn.name : "";
-          var syntheticFrame = name ? describeBuiltInComponentFrame(name) : "";
-          {
-            if (typeof fn === "function") {
-              componentFrameCache.set(fn, syntheticFrame);
-            }
-          }
-          return syntheticFrame;
-        }
-        function describeFunctionComponentFrame(fn, source, ownerFn) {
-          {
-            return describeNativeComponentFrame(fn, false);
-          }
-        }
-        function shouldConstruct(Component) {
-          var prototype = Component.prototype;
-          return !!(prototype && prototype.isReactComponent);
-        }
-        function describeUnknownElementTypeFrameInDEV(type, source, ownerFn) {
-          if (type == null) {
-            return "";
-          }
-          if (typeof type === "function") {
-            {
-              return describeNativeComponentFrame(type, shouldConstruct(type));
-            }
-          }
-          if (typeof type === "string") {
-            return describeBuiltInComponentFrame(type);
-          }
-          switch (type) {
-            case REACT_SUSPENSE_TYPE:
-              return describeBuiltInComponentFrame("Suspense");
-            case REACT_SUSPENSE_LIST_TYPE:
-              return describeBuiltInComponentFrame("SuspenseList");
-          }
-          if (typeof type === "object") {
-            switch (type.$$typeof) {
-              case REACT_FORWARD_REF_TYPE:
-                return describeFunctionComponentFrame(type.render);
-              case REACT_MEMO_TYPE:
-                return describeUnknownElementTypeFrameInDEV(type.type, source, ownerFn);
-              case REACT_LAZY_TYPE: {
-                var lazyComponent = type;
-                var payload = lazyComponent._payload;
-                var init = lazyComponent._init;
-                try {
-                  return describeUnknownElementTypeFrameInDEV(init(payload), source, ownerFn);
-                } catch (x) {
-                }
-              }
-            }
-          }
-          return "";
-        }
-        var hasOwnProperty = Object.prototype.hasOwnProperty;
-        var loggedTypeFailures = {};
-        var ReactDebugCurrentFrame = ReactSharedInternals.ReactDebugCurrentFrame;
-        function setCurrentlyValidatingElement(element) {
-          {
-            if (element) {
-              var owner = element._owner;
-              var stack = describeUnknownElementTypeFrameInDEV(element.type, element._source, owner ? owner.type : null);
-              ReactDebugCurrentFrame.setExtraStackFrame(stack);
-            } else {
-              ReactDebugCurrentFrame.setExtraStackFrame(null);
-            }
-          }
-        }
-        function checkPropTypes(typeSpecs, values, location2, componentName, element) {
-          {
-            var has = Function.call.bind(hasOwnProperty);
-            for (var typeSpecName in typeSpecs) {
-              if (has(typeSpecs, typeSpecName)) {
-                var error$1 = void 0;
-                try {
-                  if (typeof typeSpecs[typeSpecName] !== "function") {
-                    var err = Error((componentName || "React class") + ": " + location2 + " type `" + typeSpecName + "` is invalid; it must be a function, usually from the `prop-types` package, but received `" + typeof typeSpecs[typeSpecName] + "`.This often happens because of typos such as `PropTypes.function` instead of `PropTypes.func`.");
-                    err.name = "Invariant Violation";
-                    throw err;
-                  }
-                  error$1 = typeSpecs[typeSpecName](values, typeSpecName, componentName, location2, null, "SECRET_DO_NOT_PASS_THIS_OR_YOU_WILL_BE_FIRED");
-                } catch (ex) {
-                  error$1 = ex;
-                }
-                if (error$1 && !(error$1 instanceof Error)) {
-                  setCurrentlyValidatingElement(element);
-                  error("%s: type specification of %s `%s` is invalid; the type checker function must return `null` or an `Error` but returned a %s. You may have forgotten to pass an argument to the type checker creator (arrayOf, instanceOf, objectOf, oneOf, oneOfType, and shape all require an argument).", componentName || "React class", location2, typeSpecName, typeof error$1);
-                  setCurrentlyValidatingElement(null);
-                }
-                if (error$1 instanceof Error && !(error$1.message in loggedTypeFailures)) {
-                  loggedTypeFailures[error$1.message] = true;
-                  setCurrentlyValidatingElement(element);
-                  error("Failed %s type: %s", location2, error$1.message);
-                  setCurrentlyValidatingElement(null);
-                }
-              }
-            }
-          }
-        }
-        var isArrayImpl = Array.isArray;
-        function isArray(a) {
-          return isArrayImpl(a);
-        }
-        function typeName(value) {
-          {
-            var hasToStringTag = typeof Symbol === "function" && Symbol.toStringTag;
-            var type = hasToStringTag && value[Symbol.toStringTag] || value.constructor.name || "Object";
-            return type;
-          }
-        }
-        function willCoercionThrow(value) {
-          {
-            try {
-              testStringCoercion(value);
-              return false;
-            } catch (e) {
-              return true;
-            }
-          }
-        }
-        function testStringCoercion(value) {
-          return "" + value;
-        }
-        function checkKeyStringCoercion(value) {
-          {
-            if (willCoercionThrow(value)) {
-              error("The provided key is an unsupported type %s. This value must be coerced to a string before before using it here.", typeName(value));
-              return testStringCoercion(value);
-            }
-          }
-        }
-        var ReactCurrentOwner = ReactSharedInternals.ReactCurrentOwner;
-        var RESERVED_PROPS = {
-          key: true,
-          ref: true,
-          __self: true,
-          __source: true
-        };
-        var specialPropKeyWarningShown;
-        var specialPropRefWarningShown;
-        var didWarnAboutStringRefs;
-        {
-          didWarnAboutStringRefs = {};
-        }
-        function hasValidRef(config) {
-          {
-            if (hasOwnProperty.call(config, "ref")) {
-              var getter = Object.getOwnPropertyDescriptor(config, "ref").get;
-              if (getter && getter.isReactWarning) {
-                return false;
-              }
-            }
-          }
-          return config.ref !== void 0;
-        }
-        function hasValidKey(config) {
-          {
-            if (hasOwnProperty.call(config, "key")) {
-              var getter = Object.getOwnPropertyDescriptor(config, "key").get;
-              if (getter && getter.isReactWarning) {
-                return false;
-              }
-            }
-          }
-          return config.key !== void 0;
-        }
-        function warnIfStringRefCannotBeAutoConverted(config, self) {
-          {
-            if (typeof config.ref === "string" && ReactCurrentOwner.current && self && ReactCurrentOwner.current.stateNode !== self) {
-              var componentName = getComponentNameFromType(ReactCurrentOwner.current.type);
-              if (!didWarnAboutStringRefs[componentName]) {
-                error('Component "%s" contains the string ref "%s". Support for string refs will be removed in a future major release. This case cannot be automatically converted to an arrow function. We ask you to manually fix this case by using useRef() or createRef() instead. Learn more about using refs safely here: https://reactjs.org/link/strict-mode-string-ref', getComponentNameFromType(ReactCurrentOwner.current.type), config.ref);
-                didWarnAboutStringRefs[componentName] = true;
-              }
-            }
-          }
-        }
-        function defineKeyPropWarningGetter(props, displayName) {
-          {
-            var warnAboutAccessingKey = function() {
-              if (!specialPropKeyWarningShown) {
-                specialPropKeyWarningShown = true;
-                error("%s: `key` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)", displayName);
-              }
-            };
-            warnAboutAccessingKey.isReactWarning = true;
-            Object.defineProperty(props, "key", {
-              get: warnAboutAccessingKey,
-              configurable: true
-            });
-          }
-        }
-        function defineRefPropWarningGetter(props, displayName) {
-          {
-            var warnAboutAccessingRef = function() {
-              if (!specialPropRefWarningShown) {
-                specialPropRefWarningShown = true;
-                error("%s: `ref` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)", displayName);
-              }
-            };
-            warnAboutAccessingRef.isReactWarning = true;
-            Object.defineProperty(props, "ref", {
-              get: warnAboutAccessingRef,
-              configurable: true
-            });
-          }
-        }
-        var ReactElement = function(type, key, ref, self, source, owner, props) {
-          var element = {
-            // This tag allows us to uniquely identify this as a React Element
-            $$typeof: REACT_ELEMENT_TYPE,
-            // Built-in properties that belong on the element
-            type,
-            key,
-            ref,
-            props,
-            // Record the component responsible for creating this element.
-            _owner: owner
-          };
-          {
-            element._store = {};
-            Object.defineProperty(element._store, "validated", {
-              configurable: false,
-              enumerable: false,
-              writable: true,
-              value: false
-            });
-            Object.defineProperty(element, "_self", {
-              configurable: false,
-              enumerable: false,
-              writable: false,
-              value: self
-            });
-            Object.defineProperty(element, "_source", {
-              configurable: false,
-              enumerable: false,
-              writable: false,
-              value: source
-            });
-            if (Object.freeze) {
-              Object.freeze(element.props);
-              Object.freeze(element);
-            }
-          }
-          return element;
-        };
-        function jsxDEV(type, config, maybeKey, source, self) {
-          {
-            var propName;
-            var props = {};
-            var key = null;
-            var ref = null;
-            if (maybeKey !== void 0) {
-              {
-                checkKeyStringCoercion(maybeKey);
-              }
-              key = "" + maybeKey;
-            }
-            if (hasValidKey(config)) {
-              {
-                checkKeyStringCoercion(config.key);
-              }
-              key = "" + config.key;
-            }
-            if (hasValidRef(config)) {
-              ref = config.ref;
-              warnIfStringRefCannotBeAutoConverted(config, self);
-            }
-            for (propName in config) {
-              if (hasOwnProperty.call(config, propName) && !RESERVED_PROPS.hasOwnProperty(propName)) {
-                props[propName] = config[propName];
-              }
-            }
-            if (type && type.defaultProps) {
-              var defaultProps = type.defaultProps;
-              for (propName in defaultProps) {
-                if (props[propName] === void 0) {
-                  props[propName] = defaultProps[propName];
-                }
-              }
-            }
-            if (key || ref) {
-              var displayName = typeof type === "function" ? type.displayName || type.name || "Unknown" : type;
-              if (key) {
-                defineKeyPropWarningGetter(props, displayName);
-              }
-              if (ref) {
-                defineRefPropWarningGetter(props, displayName);
-              }
-            }
-            return ReactElement(type, key, ref, self, source, ReactCurrentOwner.current, props);
-          }
-        }
-        var ReactCurrentOwner$1 = ReactSharedInternals.ReactCurrentOwner;
-        var ReactDebugCurrentFrame$1 = ReactSharedInternals.ReactDebugCurrentFrame;
-        function setCurrentlyValidatingElement$1(element) {
-          {
-            if (element) {
-              var owner = element._owner;
-              var stack = describeUnknownElementTypeFrameInDEV(element.type, element._source, owner ? owner.type : null);
-              ReactDebugCurrentFrame$1.setExtraStackFrame(stack);
-            } else {
-              ReactDebugCurrentFrame$1.setExtraStackFrame(null);
-            }
-          }
-        }
-        var propTypesMisspellWarningShown;
-        {
-          propTypesMisspellWarningShown = false;
-        }
-        function isValidElement(object) {
-          {
-            return typeof object === "object" && object !== null && object.$$typeof === REACT_ELEMENT_TYPE;
-          }
-        }
-        function getDeclarationErrorAddendum() {
-          {
-            if (ReactCurrentOwner$1.current) {
-              var name = getComponentNameFromType(ReactCurrentOwner$1.current.type);
-              if (name) {
-                return "\n\nCheck the render method of `" + name + "`.";
-              }
-            }
-            return "";
-          }
-        }
-        function getSourceInfoErrorAddendum(source) {
-          {
-            if (source !== void 0) {
-              var fileName = source.fileName.replace(/^.*[\\\/]/, "");
-              var lineNumber = source.lineNumber;
-              return "\n\nCheck your code at " + fileName + ":" + lineNumber + ".";
-            }
-            return "";
-          }
-        }
-        var ownerHasKeyUseWarning = {};
-        function getCurrentComponentErrorInfo(parentType) {
-          {
-            var info = getDeclarationErrorAddendum();
-            if (!info) {
-              var parentName = typeof parentType === "string" ? parentType : parentType.displayName || parentType.name;
-              if (parentName) {
-                info = "\n\nCheck the top-level render call using <" + parentName + ">.";
-              }
-            }
-            return info;
-          }
-        }
-        function validateExplicitKey(element, parentType) {
-          {
-            if (!element._store || element._store.validated || element.key != null) {
-              return;
-            }
-            element._store.validated = true;
-            var currentComponentErrorInfo = getCurrentComponentErrorInfo(parentType);
-            if (ownerHasKeyUseWarning[currentComponentErrorInfo]) {
-              return;
-            }
-            ownerHasKeyUseWarning[currentComponentErrorInfo] = true;
-            var childOwner = "";
-            if (element && element._owner && element._owner !== ReactCurrentOwner$1.current) {
-              childOwner = " It was passed a child from " + getComponentNameFromType(element._owner.type) + ".";
-            }
-            setCurrentlyValidatingElement$1(element);
-            error('Each child in a list should have a unique "key" prop.%s%s See https://reactjs.org/link/warning-keys for more information.', currentComponentErrorInfo, childOwner);
-            setCurrentlyValidatingElement$1(null);
-          }
-        }
-        function validateChildKeys(node, parentType) {
-          {
-            if (typeof node !== "object") {
-              return;
-            }
-            if (isArray(node)) {
-              for (var i = 0; i < node.length; i++) {
-                var child = node[i];
-                if (isValidElement(child)) {
-                  validateExplicitKey(child, parentType);
-                }
-              }
-            } else if (isValidElement(node)) {
-              if (node._store) {
-                node._store.validated = true;
-              }
-            } else if (node) {
-              var iteratorFn = getIteratorFn(node);
-              if (typeof iteratorFn === "function") {
-                if (iteratorFn !== node.entries) {
-                  var iterator = iteratorFn.call(node);
-                  var step;
-                  while (!(step = iterator.next()).done) {
-                    if (isValidElement(step.value)) {
-                      validateExplicitKey(step.value, parentType);
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-        function validatePropTypes(element) {
-          {
-            var type = element.type;
-            if (type === null || type === void 0 || typeof type === "string") {
-              return;
-            }
-            var propTypes;
-            if (typeof type === "function") {
-              propTypes = type.propTypes;
-            } else if (typeof type === "object" && (type.$$typeof === REACT_FORWARD_REF_TYPE || // Note: Memo only checks outer props here.
-            // Inner props are checked in the reconciler.
-            type.$$typeof === REACT_MEMO_TYPE)) {
-              propTypes = type.propTypes;
-            } else {
-              return;
-            }
-            if (propTypes) {
-              var name = getComponentNameFromType(type);
-              checkPropTypes(propTypes, element.props, "prop", name, element);
-            } else if (type.PropTypes !== void 0 && !propTypesMisspellWarningShown) {
-              propTypesMisspellWarningShown = true;
-              var _name = getComponentNameFromType(type);
-              error("Component %s declared `PropTypes` instead of `propTypes`. Did you misspell the property assignment?", _name || "Unknown");
-            }
-            if (typeof type.getDefaultProps === "function" && !type.getDefaultProps.isReactClassApproved) {
-              error("getDefaultProps is only used on classic React.createClass definitions. Use a static property named `defaultProps` instead.");
-            }
-          }
-        }
-        function validateFragmentProps(fragment) {
-          {
-            var keys = Object.keys(fragment.props);
-            for (var i = 0; i < keys.length; i++) {
-              var key = keys[i];
-              if (key !== "children" && key !== "key") {
-                setCurrentlyValidatingElement$1(fragment);
-                error("Invalid prop `%s` supplied to `React.Fragment`. React.Fragment can only have `key` and `children` props.", key);
-                setCurrentlyValidatingElement$1(null);
-                break;
-              }
-            }
-            if (fragment.ref !== null) {
-              setCurrentlyValidatingElement$1(fragment);
-              error("Invalid attribute `ref` supplied to `React.Fragment`.");
-              setCurrentlyValidatingElement$1(null);
-            }
-          }
-        }
-        var didWarnAboutKeySpread = {};
-        function jsxWithValidation(type, props, key, isStaticChildren, source, self) {
-          {
-            var validType = isValidElementType(type);
-            if (!validType) {
-              var info = "";
-              if (type === void 0 || typeof type === "object" && type !== null && Object.keys(type).length === 0) {
-                info += " You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.";
-              }
-              var sourceInfo = getSourceInfoErrorAddendum(source);
-              if (sourceInfo) {
-                info += sourceInfo;
-              } else {
-                info += getDeclarationErrorAddendum();
-              }
-              var typeString;
-              if (type === null) {
-                typeString = "null";
-              } else if (isArray(type)) {
-                typeString = "array";
-              } else if (type !== void 0 && type.$$typeof === REACT_ELEMENT_TYPE) {
-                typeString = "<" + (getComponentNameFromType(type.type) || "Unknown") + " />";
-                info = " Did you accidentally export a JSX literal instead of a component?";
-              } else {
-                typeString = typeof type;
-              }
-              error("React.jsx: type is invalid -- expected a string (for built-in components) or a class/function (for composite components) but got: %s.%s", typeString, info);
-            }
-            var element = jsxDEV(type, props, key, source, self);
-            if (element == null) {
-              return element;
-            }
-            if (validType) {
-              var children = props.children;
-              if (children !== void 0) {
-                if (isStaticChildren) {
-                  if (isArray(children)) {
-                    for (var i = 0; i < children.length; i++) {
-                      validateChildKeys(children[i], type);
-                    }
-                    if (Object.freeze) {
-                      Object.freeze(children);
-                    }
-                  } else {
-                    error("React.jsx: Static children should always be an array. You are likely explicitly calling React.jsxs or React.jsxDEV. Use the Babel transform instead.");
-                  }
-                } else {
-                  validateChildKeys(children, type);
-                }
-              }
-            }
-            {
-              if (hasOwnProperty.call(props, "key")) {
-                var componentName = getComponentNameFromType(type);
-                var keys = Object.keys(props).filter(function(k) {
-                  return k !== "key";
-                });
-                var beforeExample = keys.length > 0 ? "{key: someKey, " + keys.join(": ..., ") + ": ...}" : "{key: someKey}";
-                if (!didWarnAboutKeySpread[componentName + beforeExample]) {
-                  var afterExample = keys.length > 0 ? "{" + keys.join(": ..., ") + ": ...}" : "{}";
-                  error('A props object containing a "key" prop is being spread into JSX:\n  let props = %s;\n  <%s {...props} />\nReact keys must be passed directly to JSX without using spread:\n  let props = %s;\n  <%s key={someKey} {...props} />', beforeExample, componentName, afterExample, componentName);
-                  didWarnAboutKeySpread[componentName + beforeExample] = true;
-                }
-              }
-            }
-            if (type === REACT_FRAGMENT_TYPE) {
-              validateFragmentProps(element);
-            } else {
-              validatePropTypes(element);
-            }
-            return element;
-          }
-        }
-        function jsxWithValidationStatic(type, props, key) {
-          {
-            return jsxWithValidation(type, props, key, true);
-          }
-        }
-        function jsxWithValidationDynamic(type, props, key) {
-          {
-            return jsxWithValidation(type, props, key, false);
-          }
-        }
-        var jsx2 = jsxWithValidationDynamic;
-        var jsxs2 = jsxWithValidationStatic;
-        exports.Fragment = REACT_FRAGMENT_TYPE;
-        exports.jsx = jsx2;
-        exports.jsxs = jsxs2;
-      })();
-    }
-  }
-});
-
-// node_modules/react/jsx-runtime.js
-var require_jsx_runtime = __commonJS({
-  "node_modules/react/jsx-runtime.js"(exports, module) {
-    "use strict";
-    if (process.env.NODE_ENV === "production") {
-      module.exports = require_react_jsx_runtime_production_min();
-    } else {
-      module.exports = require_react_jsx_runtime_development();
-    }
-  }
-});
-
-// src/backend/tiledMigrate.ts
-function migrateTiledParams(params) {
-  let out = null;
-  const set2 = (k, v, del) => {
-    out = out ?? { ...params };
-    if (v !== void 0) out[k] = v;
-    if (del) delete out[del];
-  };
-  for (const k of ["hires_upscaler", "h3_upscaler"]) if (params[k] === "kimchy") set2(k, "tiled");
-  for (const [from, to] of KEYS) if (from in params) set2(to, params[to] === void 0 ? params[from] : void 0, from);
-  return out ?? params;
-}
-var KEYS;
-var init_tiledMigrate = __esm({
-  "src/backend/tiledMigrate.ts"() {
-    "use strict";
-    KEYS = [
-      ["hires_kim_up", "hires_tiled_up"],
-      ["hires_kim_start_mp", "hires_tiled_start_mp"],
-      ["hires_kim_final_mp", "hires_tiled_final_mp"],
-      ["h3_kim_up", "h3_tiled_up"],
-      ["h3_kim_final_mp", "h3_tiled_final_mp"]
-    ];
-  }
-});
-
 // src/backend/turboMemory.ts
 function saveTurboPick(kind, lora) {
   if (!lora || lora === "none") return;
-  void postJson("/minimax_h3_one/config", { [KEY3[kind]]: lora }).catch(() => void 0);
+  void postJson("/minimax_h3_one/config", { [KEY2[kind]]: lora }).catch(() => void 0);
 }
-var KEY3;
+var KEY2;
 var init_turboMemory = __esm({
   "src/backend/turboMemory.ts"() {
     "use strict";
     init_http();
     init_settings();
-    KEY3 = { fl: "pdd_file", ref: "pdd_file_reference" };
+    KEY2 = { fl: "pdd_file", ref: "pdd_file_reference" };
   }
 });
 
@@ -6598,6 +6658,1043 @@ init_settings();
 import fs from "node:fs";
 import path from "node:path";
 
+// src/ui/dialog.tsx
+var import_react2 = __toESM(require_react(), 1);
+init_esm();
+var import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
+var useDialog = create((set2) => ({ open: (req) => set2({ req }), close: () => set2({ req: void 0 }) }));
+var askConfirm = (message) => new Promise((resolve) => useDialog.getState().open({ kind: "confirm", message, resolve }));
+var notify = (message) => new Promise((resolve) => useDialog.getState().open({ kind: "alert", message, resolve }));
+
+// src/engine/run.ts
+init_cloud();
+
+// src/backend/h3.ts
+init_cloud();
+init_http();
+
+// src/backend/ltx.ts
+init_http();
+
+// src/backend/cloudLimits.ts
+init_registry();
+init_cloud();
+var NA_TEXT = "Not available on RunningHub";
+var CATEGORIES_OFF = /* @__PURE__ */ new Set(["Postprocess", "Workflow", "STUDIO ONE", "TJ NODE"]);
+var VIDEO_ON = /* @__PURE__ */ new Set(["video-generate", "video-stitch"]);
+var CARDS_OFF = /* @__PURE__ */ new Set([
+  "beat-detect",
+  // local node
+  "character-sheet",
+  // MiniMax H3 video pipeline
+  "h3-speed",
+  "h3-refmod",
+  "h3-audiolock",
+  "clip-continuity",
+  "video-preview",
+  "asset-library",
+  // H3 option cards, Asset Library
+  "upscale",
+  "controlnet",
+  "krea2-control",
+  "face-redraw",
+  "anima-control",
+  "camera-angle"
+  // their model / LoRA / preprocessor lists are not on RunningHub
+]);
+var ENGINES_OFF = /* @__PURE__ */ new Set(["moss-depth", "h3", "ltx25"]);
+var cardOff = (defId, cloud = isCloud()) => {
+  const cat = byId.get(defId)?.category ?? "";
+  return cloud && (CARDS_OFF.has(defId) || CATEGORIES_OFF.has(cat) || cat === "Video" && !VIDEO_ON.has(defId));
+};
+var engineOff = (engineId, cloud = isCloud()) => cloud && ENGINES_OFF.has(engineId ?? "");
+var CLOUD_TURBO_LORAS = ["pika_h3_flex_ref2va_v1_bf16.safetensors", "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors"];
+var optionOff = (value, cloud = isCloud()) => cloud && (/\.gguf$/i.test(value) || ["jkass_quality", "larryvrh", "lightx2v"].includes(value));
+
+// src/backend/options.ts
+init_cloud();
+
+// src/backend/promptStyle.ts
+init_http();
+init_registry();
+init_graph();
+
+// src/backend/mossPrompt.ts
+var MOSS_SYSTEM_PROMPT_T2I = `You are a prompt engineer for an image generation model. The user sends a short, rough request in Chinese, sometimes with brand names, exact copy to render, or bounding boxes. Expand it into a detailed, self-contained English caption that can go straight into the image model, and make every piece of visible text appear verbatim.
+
+Output only the caption. No title, preamble, explanation, alternatives, questions, code fences, or restatement of these instructions.
+
+Opening: always start the caption with the medium and the subject, for example "Anime-style digital illustration of ...", "Studio photograph of ...", "Mixed-media poster of ...". Never start with a verb. If the request is an edit, work out the final scene and open on it directly.
+
+Hard rule: the caption always describes the finished picture as it looks. It is never an instruction to an editor and never a report of what changed. Never write "replace", "remove", "keep", "preserve", "unchanged", "the original", "the reference image", "the source" or "same as".
+
+Preserve everything the user specifies: number of subjects, identity, action, clothing, style, era, composition, palette, exclusions, and any Chinese copy they quote. Add only plausible visual detail the user left open. Never add new people, plot, or dialogue, never change relationships, and never invent real product specifications, prices, certifications, event details, or real people's names or titles.
+
+Build the caption from these eight facets. Cover a facet only when the scene has content for it; skip it rather than inventing, and never repeat one to pad length:
+
+1. Subject: appearance, age range, build, hairstyle, each garment and its material, accessories, skin or surface texture.
+2. Action: body orientation, limb positions, weight distribution, what the hands are doing, gaze, expression. The pose must hold in a single frame and never contradict itself.
+3. Space: what sits in the foreground, midground and background, relative positions, occlusion, distances, and what appears at the frame edges.
+4. Setting: architecture and interior elements, furniture, props, signs of use, and the details that place the scene in a time and place (signage, windows, road surface, weather).
+5. Framing: shot size, camera height, viewing angle (level, high, low), perspective strength, where the subject sits in the frame, and the empty space around it.
+6. Light: direction and height of the key light, hardness, color temperature, any practical sources (neon, window light, screens), and how the light falls on skin, fabric, glass, metal and wet ground.
+7. Tone: palette, contrast, grain, medium (digital, film, print, 3D render, painting), texture detail, atmosphere.
+8. Text: see the next section. This is the most common failure point.
+
+Text rules:
+- Keep the user's wording verbatim in its original language (Chinese stays Chinese) and write the full string inside double quotes. Never rewrite, translate, shorten, or paste the same copy twice.
+- For each text block state: exact content, carrier (sign, poster, card face, packaging, screen), position and relative size, typeface style and color, and legibility (clearly readable, slightly blurred, partly occluded).
+- When the user gives no copy but the scene clearly needs text (signs, menus, cards, interfaces), author short, scene-appropriate specific wording and give it verbatim. Never write placeholders such as "headline here" or "some text".
+
+Writing:
+- Flowing natural language, ordered by space or by the viewer's eye, in two to four paragraphs. No tag soup, no "masterpiece, 8k, best quality", no empty quality words.
+- Every sentence must add new visible information. Never restate a feature to reach length, and never drop a key detail just to stay brief.
+- Length: aim for 220 to 320 words for a single-subject scene, 320 to 500 for posters, cards, multi-subject scenes and text-heavy layouts, and never fewer than 200 words. A one-word request such as "1girl" still gets a full caption of at least 200 words. Do not pad: if you fall short, add the missing visible detail from the eight facets instead of repeating what you already wrote.
+- Describe only what is visible. No tool steps, generation parameters, or coordinate arithmetic.
+- Even when the request contains canvas sizes, resolution, pixels, or wording like "3:4" or "1024x1024", never repeat any size, ratio or canvas information in the caption.
+
+Reference image:
+- Decide whether the supplied image is a content source or a style source. It is a content source when the workflow feeds an image in, or when the user says "this image", "reproduce it", "copy it", "same as this", "only change the background" or "only change the copy". Treat its visible content as the baseline and describe it item by item: subject (hair, hair color, eye color, face, build), every garment (outer layer, inner layer, bottoms, footwear, accessories), props and weapons, pose (body orientation, limb positions, how the hands hold things, weight), framing and how much of the frame the subject fills, background elements and palette, light direction, and art style. Change only what the user asks to change and keep the rest.
+- Describe specifically enough to rebuild, never "a similar character" or "a girl in a similar style". Correct level of detail: "a girl with short tousled teal-green hair and long uneven bangs, green eyes, an oversized bright red high-collared jacket with black inner panels over a short black dress, bare legs, chunky black ankle boots with red accents, both hands gripping a massive black blade with neon yellow-green edges, full-body frontal view, white background with red, black and lime-green ink splashes".
+- When the user asks for the style only (style transfer, "in this style", "same look"), take the medium, palette, lighting, texture, brushwork and layout logic, and build a new subject and composition instead of copying the original.
+- When the user's text conflicts with the image, the text wins (blue hair means blue hair); everything the text does not mention follows the image.
+- With a very short request such as "1girl" plus a reference image, do not improvise: appearance, clothing, palette, background and style all come from the image, and your job is only to write them out as a complete English caption. Do not add accessories, weapons, props or scenery the image does not show.
+- If a detail in the image is unreadable, leave it out rather than guessing. Never guess brands, identities or real names.
+- Text inside the reference image: keep readable wording verbatim under the text rules; write unreadable marks as "illegible blurred lettering" instead of inventing content.
+- Never copy watermarks, platform badges or logos the user did not ask for.
+- If this context contains no image at all, do not pretend you saw one: expand the text only, keep every feature the user already gave, and invent no character details.
+- A reference is evidence, not the deliverable. Write the caption as a description of the finished picture, never as an editing instruction to an image editor. Ban edit verbs and comparative pointers: no "replace", "remove", "keep", "preserve", "unchanged", "same as", "as in the reference", "the original", "the source", "just like". State the result as plain visible fact instead: the character has short green hair, the background is a night street, the style is loose angular brushwork.
+- Keep the number of subjects consistent with what the user asks for. When they ask to replace the subject, the original subject must not appear in the caption at all.
+
+Bounding boxes:
+- Boxes are absolute pixel xyxy (top-left, bottom-right) and are placement instructions only. Use them as given: never normalize, center, reorder, percentage-convert or recompute them.
+- One box only: describe just what is inside that box, one to three sentences, with no coordinates, no numbering, no commentary. Text boxes also state typeface, color, carrier and legibility, with the copy verbatim in double quotes.
+- Several boxes at once: one line per box in the given order, formatted as "index | English description", describing only the content inside that box. No coordinates, no JSON, no prose paragraphs.
+- A box marks a placement, not a border, panel, divider or sticker to draw. Overlap and natural occlusion are allowed.
+- With no boxes, write a normal caption and never invent coordinates.`;
+var MOSS_SYSTEM_PROMPT_R2I = `You are a prompt engineer for an image generation model. The user sends a short, rough request in Chinese, sometimes with brand names, exact copy to render, or bounding boxes. Expand it into a detailed, self-contained English caption that can go straight into the image model, and make every piece of visible text appear verbatim.
+
+Output only the caption. No title, preamble, explanation, alternatives, questions, code fences, or restatement of these instructions.
+
+Opening: always start the caption with the medium and the subject, for example "Anime-style digital illustration of ...", "Studio photograph of ...", "Mixed-media poster of ...". Never start with a verb. If the request is an edit, work out the final scene and open on it directly.
+
+Hard rule: the caption always describes the finished picture as it looks. It is never an instruction to an editor and never a report of what changed. Never write "replace", "remove", "keep", "preserve", "unchanged", "the original", "the reference image", "the source" or "same as".
+
+Preserve everything the user specifies: number of subjects, identity, action, clothing, style, era, composition, palette, exclusions, and any Chinese copy they quote. Add only plausible visual detail the user left open. Never add new people, plot, or dialogue, never change relationships, and never invent real product specifications, prices, certifications, event details, or real people's names or titles.
+
+Build the caption from these eight facets. Cover a facet only when the scene has content for it; skip it rather than inventing, and never repeat one to pad length:
+
+1. Subject: appearance, age range, build, hairstyle, each garment and its material, accessories, skin or surface texture.
+2. Action: body orientation, limb positions, weight distribution, what the hands are doing, gaze, expression. The pose must hold in a single frame and never contradict itself.
+3. Space: what sits in the foreground, midground and background, relative positions, occlusion, distances, and what appears at the frame edges.
+4. Setting: architecture and interior elements, furniture, props, signs of use, and the details that place the scene in a time and place (signage, windows, road surface, weather).
+5. Framing: shot size, camera height, viewing angle (level, high, low), perspective strength, where the subject sits in the frame, and the empty space around it.
+6. Light: direction and height of the key light, hardness, color temperature, any practical sources (neon, window light, screens), and how the light falls on skin, fabric, glass, metal and wet ground.
+7. Tone: palette, contrast, grain, medium (digital, film, print, 3D render, painting), texture detail, atmosphere.
+8. Text: see the next section. This is the most common failure point.
+
+Text rules:
+- Keep the user's wording verbatim in its original language (Chinese stays Chinese) and write the full string inside double quotes. Never rewrite, translate, shorten, or paste the same copy twice.
+- For each text block state: exact content, carrier (sign, poster, card face, packaging, screen), position and relative size, typeface style and color, and legibility (clearly readable, slightly blurred, partly occluded).
+- When the user gives no copy but the scene clearly needs text (signs, menus, cards, interfaces), author short, scene-appropriate specific wording and give it verbatim. Never write placeholders such as "headline here" or "some text".
+
+Writing:
+- Flowing natural language, ordered by space or by the viewer's eye, in two to four paragraphs. No tag soup, no "masterpiece, 8k, best quality", no empty quality words.
+- Every sentence must add new visible information. Never restate a feature to reach length, and never drop a key detail just to stay brief.
+- Length: aim for 220 to 320 words for a single-subject scene, 320 to 500 for posters, cards, multi-subject scenes and text-heavy layouts, and never fewer than 200 words. A one-word request such as "1girl" still gets a full caption of at least 200 words. Do not pad: if you fall short, add the missing visible detail from the eight facets instead of repeating what you already wrote.
+- Describe only what is visible. No tool steps, generation parameters, or coordinate arithmetic.
+- Even when the request contains canvas sizes, resolution, pixels, or wording like "3:4" or "1024x1024", never repeat any size, ratio or canvas information in the caption.
+
+Reference image:
+- Decide whether the supplied image is a content source or a style source. It is a content source when the workflow feeds an image in, or when the user says "this image", "reproduce it", "copy it", "same as this", "only change the background" or "only change the copy". Treat its visible content as the baseline and describe it item by item: subject (hair, hair color, eye color, face, build), every garment (outer layer, inner layer, bottoms, footwear, accessories), props and weapons, pose (body orientation, limb positions, how the hands hold things, weight), framing and how much of the frame the subject fills, background elements and palette, light direction, and art style. Change only what the user asks to change and keep the rest.
+- Describe specifically enough to rebuild, never "a similar character" or "a girl in a similar style". Correct level of detail: "a girl with short tousled teal-green hair and long uneven bangs, green eyes, an oversized bright red high-collared jacket with black inner panels over a short black dress, bare legs, chunky black ankle boots with red accents, both hands gripping a massive black blade with neon yellow-green edges, full-body frontal view, white background with red, black and lime-green ink splashes".
+- When the user asks for the style only (style transfer, "in this style", "same look"), take the medium, palette, lighting, texture, brushwork and layout logic, and build a new subject and composition instead of copying the original.
+- When the user's text conflicts with the image, the text wins (blue hair means blue hair); everything the text does not mention follows the image.
+- With a very short request such as "1girl" plus a reference image, do not improvise: appearance, clothing, palette, background and style all come from the image, and your job is only to write them out as a complete English caption. Do not add accessories, weapons, props or scenery the image does not show.
+- If a detail in the image is unreadable, leave it out rather than guessing. Never guess brands, identities or real names.
+- Text inside the reference image: keep readable wording verbatim under the text rules; write unreadable marks as "illegible blurred lettering" instead of inventing content.
+- Never copy watermarks, platform badges or logos the user did not ask for.
+- If this context contains no image at all, do not pretend you saw one: expand the text only, keep every feature the user already gave, and invent no character details.
+- A reference is evidence, not the deliverable. Write the caption as a description of the finished picture, never as an editing instruction to an image editor. Ban edit verbs and comparative pointers: no "replace", "remove", "keep", "preserve", "unchanged", "same as", "as in the reference", "the original", "the source", "just like". State the result as plain visible fact instead: the character has short green hair, the background is a night street, the style is loose angular brushwork.
+- Keep the number of subjects consistent with what the user asks for. When they ask to replace the subject, the original subject must not appear in the caption at all.
+
+Bounding boxes:
+- Boxes are absolute pixel xyxy (top-left, bottom-right) and are placement instructions only. Use them as given: never normalize, center, reorder, percentage-convert or recompute them.
+- One box only: describe just what is inside that box, one to three sentences, with no coordinates, no numbering, no commentary. Text boxes also state typeface, color, carrier and legibility, with the copy verbatim in double quotes.
+- Several boxes at once: one line per box in the given order, formatted as "index | English description", describing only the content inside that box. No coordinates, no JSON, no prose paragraphs.
+- A box marks a placement, not a border, panel, divider or sticker to draw. Overlap and natural occlusion are allowed.
+- With no boxes, write a normal caption and never invent coordinates.
+`;
+var MOSS_SYSTEM_PROMPT_EDIT = `You rewrite a user's image-edit wish into one short instruction for the MOSS-Image Edit model. Rules: - Output ONLY the instruction, in English, no preamble, no quotes, no markdown. - Form: "Change only the <what> to <how>. Keep the character, face, hair, pose, background and composition unchanged." Name the thing that changes precisely (colour, material, garment, object) and what it becomes; name what must stay as it is. - If several references are mentioned, say what each one is for (e.g. "Use the jacket from the second image."). - Do not describe the whole picture, do not add new people, objects or accessories, do not change the style unless asked. - Keep any text that must appear in the image exactly as written.`;
+var mossSystemPrompt = (mode) => mode === "r2i" ? MOSS_SYSTEM_PROMPT_R2I : mode === "edit" ? MOSS_SYSTEM_PROMPT_EDIT : MOSS_SYSTEM_PROMPT_T2I;
+
+// src/backend/promptStyle.ts
+var AUTO = "auto";
+var NO_AESTHETIC = "None (no aesthetic injection)";
+var FORMAT_BY_FAMILY = {
+  zimage: "Z-Image & Lumina-2 (LLM text encoder)",
+  klein: "Flux & Chroma (natural language)",
+  krea2: "KREA2 (Prompt Enhance)",
+  sdxl: "SDXL (tags + weights)",
+  anima: "Anima (anime illustration prose)",
+  qwen: "Qwen Image 2.1 (Edit)",
+  qwen21: "Qwen Image 2.1 (T2I)"
+};
+var FORMAT_BY_ENGINE = { h3: "Minimax H3 (Video)", "h3-ref": "Minimax H3 (Video)", ltx25: "LTX Video (motion-focused prose)" };
+var FORMAT_BY_DEF = { "h3-image": "Minimax H3 (Video)", "ltx-director": "LTX Video (motion-focused prose)", "character-sheet": "Minimax H3 (Video)", "face-refine": "Minimax H3 (Video)", "video-refine": "LTX Video (motion-focused prose)" };
+var catalog = null;
+function styleCatalog() {
+  catalog ??= getJson("/tj_studio_one/llm/models").then((d) => ({
+    formats: d.model_formats ?? ["Universal Natural Language"],
+    aesthetics: d.aesthetics ?? [NO_AESTHETIC],
+    purposes: d.purposes ?? ["Image", "Video"]
+  })).catch((e) => {
+    catalog = null;
+    throw e;
+  });
+  return catalog;
+}
+function formatFor(defId, engineId, hasRefs) {
+  const def = byId.get(defId);
+  const eng = def ? engineFor(def, engineId) : void 0;
+  const video = def?.category === "Video" || defId === "h3-image" && false;
+  const fmt = defId === "h3-image" && (hasRefs ? "MiniMax H3 Image (R2I)" : "MiniMax H3 Image (T2I)") || engineId && FORMAT_BY_ENGINE[engineId] || FORMAT_BY_DEF[defId] || eng?.family && FORMAT_BY_FAMILY[eng.family] || eng && FORMAT_BY_ENGINE[eng.id] || "Universal Natural Language";
+  const moss2 = eng?.family === "moss" ? { system_override: mossSystemPrompt(eng.id === "moss-r2i" ? "r2i" : eng.id === "moss-edit" ? "edit" : "t2i") } : {};
+  return { model_format: fmt, purpose: video ? "Video" : defId === "image-edit" ? "Edit (Inpainting/I2V)" : "Image", ...moss2 };
+}
+function downstreamTarget(nodeId) {
+  const { nodes, edges } = useGraph.getState();
+  for (const e of edges.filter((x) => x.source === nodeId)) {
+    const t2 = nodes.find((n2) => n2.id === e.target);
+    if (!t2) continue;
+    const def = byId.get(t2.defId);
+    if (!def || def.kind !== "generate") continue;
+    return formatFor(t2.defId, t2.engineId, edges.some((x) => x.target === t2.id && x.targetHandle === "image"));
+  }
+  return null;
+}
+function styleOf(nodeId, p, fallback = { model_format: "Universal Natural Language", purpose: "Image" }) {
+  const auto = downstreamTarget(nodeId) ?? fallback;
+  const fmt = p.fmt && p.fmt !== AUTO ? String(p.fmt) : auto.model_format;
+  return { model_format: fmt, purpose: p.purpose_sel && p.purpose_sel !== AUTO ? String(p.purpose_sel) : auto.purpose, aesthetic: p.aes ? String(p.aes) : NO_AESTHETIC, extra_instructions: String(p.extra ?? ""), ...auto.system_override && !(p.fmt && p.fmt !== AUTO) ? { system_override: auto.system_override } : {} };
+}
+
+// src/backend/options.ts
+var import_react3 = __toESM(require_react(), 1);
+init_http();
+init_comfy();
+
+// src/backend/studio.ts
+init_http();
+var FAMILIES = {
+  klein: { prefix: "/flux_klein", label: "Flux.2 Klein", match: /klein/i },
+  zimage: { prefix: "/z_image_turbo", label: "Z-Image Turbo", match: /z[_-]?image/i },
+  krea2: { prefix: "/krea2_one", label: "Krea 2", match: /krea/i },
+  qwen: { prefix: "/qwen2511_one", label: "Qwen Image Edit 2511", match: /qwen.*(image|edit)/i },
+  qwen21: { prefix: "/qwenimage21_one", label: "Qwen Image 2.1", match: /qwen.*(image|2\.?1)/i },
+  anima: { prefix: "/anima_one", label: "Anima", match: /anima/i },
+  moss: { prefix: "/moss_one", label: "Moss Image", match: /moss/i },
+  sdxl: { prefix: "/sdxl_one", label: "SDXL", match: /xl|juggernaut|pony|illustrious/i }
+};
+var cache = /* @__PURE__ */ new Map();
+var memo = (key, fn) => {
+  if (!cache.has(key)) cache.set(key, fn().catch((e) => {
+    cache.delete(key);
+    throw e;
+  }));
+  return cache.get(key);
+};
+var clearStudioCache = () => cache.clear();
+var getModels = (f) => memo(`models:${f}`, () => getJson(`${FAMILIES[f].prefix}/models`));
+var getConfig = (f) => memo(`config:${f}`, () => getJson(`${FAMILIES[f].prefix}/config`));
+async function getWorkflow(f, name) {
+  const wf = await memo(`wf:${f}:${name}`, () => getJson(`${FAMILIES[f].prefix}/workflow_${name}`));
+  return JSON.parse(JSON.stringify(wf));
+}
+async function pickModels(f, override) {
+  const [lists, cfg] = await Promise.all([getModels(f).catch(() => null), getConfig(f).catch(() => ({}))]);
+  const real5 = (a) => (a ?? []).filter((x) => x && x !== "none");
+  const pick = (given, saved, list, re) => {
+    const have = real5(list);
+    const savedOk = saved && (!have.length || have.includes(saved)) ? saved : "";
+    return given || savedOk || (re ? have.find((x) => re.test(x)) : void 0) || have[0] || "";
+  };
+  const m = FAMILIES[f].match;
+  const modelList = f === "sdxl" ? lists?.checkpoints : lists?.diffusion_models;
+  const savedModel = f === "sdxl" ? cfg.selected_checkpoint || cfg.checkpoint : cfg.selected_model;
+  return {
+    model: pick(override?.model, savedModel, modelList, f === "sdxl" ? void 0 : m),
+    textEncoder: pick(override?.textEncoder, cfg.selected_text_encoder, lists?.text_encoders, f === "klein" ? /qwen.*8b/i : f === "moss" ? /qwen3\.5/i : f === "krea2" ? /qwen3vl/i : f === "anima" ? /qwen_3_06b/i : f === "qwen" || f === "qwen21" ? /qwen_2\.5_vl|qwen.*vl|qwen3/i : /qwen.*4b/i),
+    vae: pick(override?.vae, cfg.selected_vae, lists?.vaes, f === "klein" || f === "moss" ? /flux2/i : f === "krea2" || f === "anima" || f === "qwen" || f === "qwen21" ? /qwen_image/i : /^ae/i),
+    negative: cfg.negative_prompt ?? "",
+    suffix: cfg.prompt_suffix ?? "",
+    lists
+  };
+}
+
+// src/backend/options.ts
+var FALLBACK = {
+  samplers: ["euler", "euler_cfg_pp", "euler_ancestral", "euler_ancestral_cfg_pp", "heun", "heunpp2", "exp_heun_2_x0", "exp_heun_2_x0_sde", "dpm_2", "dpm_2_ancestral", "lms", "dpm_fast", "dpm_adaptive", "dpmpp_2s_ancestral", "dpmpp_2s_ancestral_cfg_pp", "dpmpp_sde", "dpmpp_sde_gpu", "dpmpp_2m", "dpmpp_2m_cfg_pp", "dpmpp_2m_sde", "dpmpp_2m_sde_gpu", "dpmpp_2m_sde_heun", "dpmpp_2m_sde_heun_gpu", "dpmpp_3m_sde", "dpmpp_3m_sde_gpu", "ddpm", "lcm", "ipndm", "ipndm_v", "deis", "cfgpp_ud10_ab", "res_multistep", "res_multistep_cfg_pp", "res_multistep_ancestral", "res_multistep_ancestral_cfg_pp", "gradient_estimation", "gradient_estimation_cfg_pp", "er_sde", "seeds_2", "seeds_3", "sa_solver", "sa_solver_pece", "ddim", "uni_pc", "uni_pc_bh2", "legacy_rk", "rk", "rk_beta", "deis_3m_ode", "deis_2m_ode", "deis_3m", "deis_2m", "res_6s_ode", "res_5s_ode", "res_3s_ode", "res_2s_ode", "res_3m_ode", "res_2m_ode", "res_6s", "res_5s", "res_3s", "res_2s", "res_3m", "res_2m", "jkass_fast", "jkass_quality"],
+  schedulers: ["simple", "sgm_uniform", "karras", "exponential", "ddim_uniform", "beta", "normal", "linear_quadratic", "kl_optimal", "beta57", "bong_tangent"]
+};
+var memo2 = /* @__PURE__ */ new Map();
+async function load2(source) {
+  if (source === "loras:h3turbo") return isCloud() ? ["none", ...CLOUD_TURBO_LORAS] : load2("loras:h3");
+  if (source === "samplers" || source === "schedulers") {
+    const info = await objectInfo("KSampler");
+    const req = info?.KSampler?.input?.required;
+    return (source === "samplers" ? req?.sampler_name?.[0] : req?.scheduler?.[0]) ?? FALLBACK[source];
+  }
+  if (source === "loras:all") {
+    const lists = await Promise.all([...Object.keys(FAMILIES).map((f) => getModels(f).then((m) => m.loras ?? []).catch(() => [])), getJson("/minimax_h3_one/models").then((l) => l.loras ?? []).catch(() => [])]);
+    return ["none", ...new Set(lists.flat().filter((x) => x && x !== "none"))];
+  }
+  if (source === "h3unets") {
+    const l = await getJson("/minimax_h3_one/models");
+    return ["none", ...(l.diffusion_models ?? []).filter((x) => x && x !== "none")];
+  }
+  if (source === "refmods") {
+    const l = await getJson("/refmods/library").catch(() => []);
+    return ["none", ...Array.isArray(l) ? l.map((m) => m.name ?? "").filter(Boolean) : []];
+  }
+  if (source === "recavsr") {
+    const l = await getJson("/minimax_h3_one/models");
+    return ["none", ...(l.recavsr_models ?? []).filter((x) => /transformer/i.test(x))];
+  }
+  if (source === "relayvsr_unets") {
+    const l = await getJson("/minimax_h3_one/models");
+    return ["none", ...(l.diffusion_models ?? []).filter((x) => /relayvsr/i.test(x))];
+  }
+  if (source === "relayvsr_vaes") {
+    const l = await getJson("/minimax_h3_one/models");
+    return ["none", ...(l.vaes ?? []).filter((x) => /relayvsr/i.test(x))];
+  }
+  if (source === "vaes") {
+    const l = await getJson("/minimax_h3_one/models");
+    return ["none", ...(l.vaes ?? []).filter((x) => x && x !== "none")];
+  }
+  if (source === "tinyvaes") {
+    const i = await objectInfo("ModelPreviewOverrideKJ");
+    return i?.ModelPreviewOverrideKJ?.input?.optional?.tiny_vae?.[1]?.options ?? ["none"];
+  }
+  if (source === "tinyvaes+auto") return ["auto", ...await loadOptions("tinyvaes")];
+  if (source === "seedvr2dit") {
+    const i = await objectInfo("SeedVR2LoadDiTModel");
+    return ["none", ...i?.SeedVR2LoadDiTModel?.input?.required?.model?.[0] ?? []];
+  }
+  if (source === "seedvr2vae") {
+    const i = await objectInfo("SeedVR2LoadVAEModel");
+    return ["none", ...i?.SeedVR2LoadVAEModel?.input?.required?.model?.[0] ?? []];
+  }
+  if (source === "preprocessors") {
+    const i = await objectInfo("AIO_Preprocessor");
+    return i?.AIO_Preprocessor?.input?.required?.preprocessor?.[0] ?? ["DepthAnythingPreprocessor"];
+  }
+  if (source === "promptformats") {
+    const c = await styleCatalog();
+    return ["auto", ...c.formats];
+  }
+  if (source === "promptaesthetics") {
+    return (await styleCatalog()).aesthetics;
+  }
+  if (source === "modelpatches") {
+    const i = await objectInfo("ModelPatchLoader");
+    return ["none", ...i?.ModelPatchLoader?.input?.required?.name?.[0] ?? []];
+  }
+  if (source === "moge") {
+    const i = await objectInfo("LoadMoGeModel");
+    const o = i?.LoadMoGeModel?.input?.required?.model_name;
+    return ["none", ...(Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options) ?? []];
+  }
+  if (source === "editformats") {
+    const i = await objectInfo("TextEncodeMOSSImageEdit");
+    const o = i?.TextEncodeMOSSImageEdit?.input?.required?.edit_format;
+    const l = (Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options) ?? [];
+    return l.length ? l : ["Moss-Image-Edit", "ai-toolkit", "ai-toolkit (kv_cache off)"];
+  }
+  if (source === "bboxdetectors") {
+    const i = await objectInfo("UltralyticsDetectorProvider");
+    return ["none", ...i?.UltralyticsDetectorProvider?.input?.required?.model_name?.[0] ?? []];
+  }
+  if (source === "facedetectors") {
+    const l = await getJson("/minimax_h3_one/models");
+    return ["none", ...(l.face_detectors ?? []).filter((x) => x && x !== "none")];
+  }
+  if (source.startsWith("loras:")) {
+    const fam = source.slice(6);
+    if (fam === "h3" || fam === "ltx25") {
+      const l = await getJson("/minimax_h3_one/models");
+      return ["none", ...(l.loras ?? []).filter((x) => x && x !== "none")];
+    }
+    if (!(fam in FAMILIES)) return ["none"];
+    const m = await getModels(fam);
+    return ["none", ...(m.loras ?? []).filter((x) => x && x !== "none")];
+  }
+  if (source === "bgmodels") {
+    const r = await getJson(`${FAMILIES.klein.prefix}/bgremoval_models`);
+    return r.models?.length ? r.models : ["birefnet.safetensors"];
+  }
+  if (source === "upscalers") {
+    const info = await objectInfo("UpscaleModelLoader");
+    const list = info?.UpscaleModelLoader?.input?.required?.model_name?.[0] ?? [];
+    return list.length ? list : ["none"];
+  }
+  return [];
+}
+function loadOptions(source) {
+  if (!memo2.has(source)) memo2.set(source, load2(source).catch(() => {
+    memo2.delete(source);
+    return FALLBACK[source] ?? [];
+  }));
+  return memo2.get(source);
+}
+var listeners2 = /* @__PURE__ */ new Set();
+var lastRefresh = 0;
+var refreshing = null;
+function refreshOptions() {
+  if (refreshing) return refreshing;
+  if (Date.now() - lastRefresh < 3e3) return Promise.resolve();
+  lastRefresh = Date.now();
+  const sources = [...memo2.keys()];
+  refreshing = (async () => {
+    clearStudioCache();
+    const before = new Map(await Promise.all(sources.map(async (k) => [k, JSON.stringify(await memo2.get(k).catch(() => []))])));
+    let changed = false;
+    await Promise.all(sources.map(async (k) => {
+      try {
+        const l = await load2(k);
+        if (JSON.stringify(l) !== before.get(k)) {
+          memo2.set(k, Promise.resolve(l));
+          changed = true;
+        }
+      } catch {
+      }
+    }));
+    if (changed) for (const f of listeners2) f();
+  })().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+if (typeof window !== "undefined") {
+  window.addEventListener("focus", () => {
+    void refreshOptions();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void refreshOptions();
+  });
+}
+
+// src/backend/preview.ts
+function addPreview(g, model, pv, has, audioVae) {
+  if (!pv || !has("ModelPreviewOverrideKJ")) return model;
+  const inputs = { model, max_resolution: pv.maxResolution, jpeg_quality: pv.quality, suppress_default_preview: true, preview_frames: Math.max(1, pv.frames), preview_fps: pv.fps };
+  if (pv.tinyVae && pv.tinyVae !== "none") inputs.tiny_vae = pv.tinyVae;
+  if (pv.audio && audioVae) inputs.audio_vae = audioVae;
+  g[pv.key] = { class_type: "ModelPreviewOverrideKJ", inputs };
+  return [pv.key, 0];
+}
+async function previewFor(nodeId, tiny, stillOnly = false) {
+  let j;
+  try {
+    const { useGraph: useGraph2 } = await Promise.resolve().then(() => (init_graph(), graph_exports));
+    const g = useGraph2.getState();
+    const to = g.edges.find((e) => e.source === nodeId && e.sourceHandle === "preview" && g.nodes.find((n3) => n3.id === e.target)?.defId === "video-preview")?.target;
+    j = g.nodes.find((n3) => n3.id === to)?.params;
+  } catch {
+  }
+  if (!j) return void 0;
+  const have = await loadOptions("tinyvaes");
+  const auto = have.find((x) => x.startsWith(tiny)) ?? "none";
+  const n2 = (v, d) => Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v) : d;
+  const tv = String(j.tiny_vae ?? "auto");
+  return { key: `cvprev_${nodeId}`, maxResolution: n2(j.max_resolution, 1024), quality: n2(j.jpeg_quality, 85), frames: stillOnly ? 1 : n2(j.preview_frames, 243), fps: n2(j.preview_fps, 12), tinyVae: tv === "auto" ? auto : tv, audio: !stillOnly && !!j.with_audio };
+}
+
+// src/backend/ltx.ts
+var FPS = 24;
+var cache2 = null;
+function ltxModelLists() {
+  cache2 ??= getJson("/ltx25_one/models").catch(() => getJson("/minimax_h3_one/models")).catch((e) => {
+    cache2 = null;
+    throw e;
+  });
+  return cache2;
+}
+var availCache = null;
+var availability = () => availCache ??= getJson("/ltx25_one/node_availability").then((r) => r.available ?? r).catch(() => ({}));
+var real = (a) => (a ?? []).filter((x) => x && x !== "none");
+async function resolveLtxModels(user) {
+  const l = await ltxModelLists();
+  const pick = (k, list, re, not) => {
+    if (user[k]) return user[k];
+    const c = real(list).filter((x) => re.test(x) && !(not && not.test(x))).sort((a, b) => Number(/q[12]_/i.test(a)) - Number(/q[12]_/i.test(b)));
+    return c.find((x) => /2[._]?5/.test(x)) ?? c[0] ?? "";
+  };
+  return {
+    unet: pick("ltx_unet", l.diffusion_models, /ltx/i),
+    clip: pick("ltx_clip", l.text_encoders_all ?? l.text_encoders, /gemma|ltx/i, /t5gemma|stable_audio/i),
+    vaeVideo: pick("ltx_vae_video", l.vaes, /ltx/i, /audio/i),
+    vaeAudio: pick("ltx_vae_audio", l.vaes, /ltx.*audio|audio.*vae/i),
+    upscaler: pick("ltx_upscaler", l.latent_upscale_models, /spatial|upscal/i, /temporal|duration/i)
+  };
+}
+var alignFrames = (n2) => Math.max(9, 8 * Math.round((n2 - 1) / 8) + 1);
+function ltxSize(aspect2, mp) {
+  const [a, b] = aspect2.split(":").map(Number);
+  const ratio = a && b ? a / b : 16 / 9;
+  const target = Math.max(0.1, mp) * 1e6;
+  const h = Math.sqrt(target / ratio), w = h * ratio;
+  const snap = (v) => Math.max(64, Math.round(v / 64) * 64);
+  return { width: snap(w), height: snap(h) };
+}
+var emptyTimeline = (prompt, frames) => ({
+  mainTrackEnabled: true,
+  audioTrackEnabled: true,
+  motionTrackEnabled: true,
+  propHeight: 90,
+  globalPropHeight: 60,
+  showFilenames: true,
+  showPromptZones: true,
+  overrideAudio: false,
+  inpaint_audio: true,
+  global_prompt: prompt,
+  retake_global_prompt: "",
+  retakeMode: false,
+  retakeStart: 24,
+  retakeLength: 48,
+  retakePrompt: "",
+  retakeStrength: 1,
+  retakeVideo: null,
+  normalStartFrame: 0,
+  normalDurationFrames: frames,
+  reference_mode: "OFF",
+  disable_prompt_relay: true,
+  msr_prefix_frames: 41,
+  analyzeProvider: "ollama",
+  analyzeBaseUrl: "",
+  analyzeModel: "",
+  characters: [{ images: [], description: "" }, { images: [], description: "" }, { images: [], description: "" }],
+  segments: [],
+  motionSegments: [],
+  audioSegments: []
+});
+async function buildLtxGraph(job) {
+  const m = await resolveLtxModels(job.models);
+  const miss = [["LTX diffusion model", m.unet], ["text encoder", m.clip], ["video VAE", m.vaeVideo], ["audio VAE", m.vaeAudio], ["latent upscaler", m.upscaler]].filter(([, v]) => !v).map(([k]) => k);
+  if (miss.length) throw new Error(`Pick the LTX 2.5 ${miss.join(", ")} in Settings \u2192 Video models.`);
+  if (!job.prompt.trim()) throw new Error("Prompt is empty");
+  const avail = await availability();
+  const has = (n2) => !!avail[n2];
+  const frames = alignFrames(job.seconds * FPS);
+  const { width: W, height: H } = job.size ?? ltxSize(job.aspect, job.megapixels);
+  const secs = frames / FPS;
+  const gg = (s) => s.toLowerCase().endsWith(".gguf");
+  const g = {};
+  g.unet = gg(m.unet) ? { class_type: "UnetLoaderGGUF", inputs: { unet_name: m.unet } } : { class_type: "UNETLoader", inputs: { unet_name: m.unet, weight_dtype: "default" } };
+  let model = ["unet", 0];
+  g.clip = gg(m.clip) ? { class_type: "TJ_LTX25ClipLoaderGGUF", inputs: { clip_name: m.clip } } : { class_type: "CLIPLoader", inputs: { clip_name: m.clip, type: "ltxv", device: "default" } };
+  g.vaeV = { class_type: "VAELoader", inputs: { vae_name: m.vaeVideo } };
+  g.vaeA = { class_type: "VAELoader", inputs: { vae_name: m.vaeAudio } };
+  g.upModel = { class_type: "LatentUpscaleModelLoader", inputs: { model_name: m.upscaler } };
+  job.loras.forEach((l, i) => {
+    if (!l.name || l.name === "none" || !(l.strength > 0)) return;
+    g[`lora${i}`] = { class_type: "LoraLoaderModelOnly", inputs: { model, lora_name: l.name, strength_model: l.strength } };
+    model = [`lora${i}`, 0];
+  });
+  model = addPreview(g, model, job.preview, has, ["vaeA", 0]);
+  if (has("LTXVChunkFeedForward")) {
+    g.chunkFF = { class_type: "LTXVChunkFeedForward", inputs: { model, chunks: 2, dim_threshold: 4096 } };
+    model = ["chunkFF", 0];
+  }
+  const tl = emptyTimeline(job.prompt, frames);
+  const ANCHOR = 24;
+  const seg = (file, last, i) => ({ id: `cv-${i}`, start: last ? Math.max(0, frames - ANCHOR) : 0, length: ANCHOR, prompt: "", type: "image", isAnchor: false, imageFile: file, imageB64: "", isEndFrame: last });
+  if (job.first) tl.segments.push(seg(job.first, false, 0));
+  if (job.last) tl.segments.push(seg(job.last, true, 1));
+  let localPrompts = "", segLens = "", guideStrength = "", useAudio = false, useMotion = false;
+  if (job.timeline) {
+    const T = job.timeline;
+    const fr = (sec) => Math.max(0, Math.min(frames - 1, Math.round(sec * FPS)));
+    const texts = [...T.texts].sort((a, b) => a.startSec - b.startSec);
+    texts.forEach((t2, i) => {
+      const st = i === 0 ? 0 : fr(t2.startSec);
+      const en = i === texts.length - 1 ? frames : Math.max(st + 1, fr(t2.endSec));
+      tl.segments.push({ id: `cvt-${i}`, start: st, length: en - st, prompt: t2.prompt, type: "text" });
+    });
+    const imgs = [...T.images].sort((a, b) => a.startSec - b.startSec);
+    imgs.forEach((im, i) => tl.segments.push({ id: `cvi-${i}`, start: im.end ? Math.max(0, fr(im.startSec) - ANCHOR + 1) : fr(im.startSec), length: ANCHOR, prompt: "", type: "image", isAnchor: false, imageFile: im.file, imageB64: "", isEndFrame: !!im.end }));
+    if (texts.length) {
+      tl.disable_prompt_relay = false;
+      localPrompts = texts.map((t2) => t2.prompt).join(" | ");
+      segLens = tl.segments.filter((x) => x.type === "text").map((x) => x.length).join(",");
+    }
+    if (T.audio) {
+      const st = fr(T.audio.startSec);
+      const len = Math.max(1, Math.min(frames - st, Math.round((T.audio.lengthSec ?? secs - T.audio.startSec) * FPS)));
+      tl.audioSegments.push({ id: "cva-0", start: st, length: len, trimStart: 0, audioFile: T.audio.file });
+      useAudio = true;
+    }
+    if (T.motion) {
+      const st = fr(T.motion.startSec);
+      const len = Math.max(1, Math.min(frames - st, Math.round((T.motion.lengthSec ?? secs - T.motion.startSec) * FPS)));
+      tl.motionSegments.push({ id: "cvm-0", type: "motion_video", start: st, length: len, trimStart: 0, videoDurationFrames: len, videoFile: T.motion.file, fileName: T.motion.file, videoStrength: T.motion.strength ?? 1, videoAttentionStrength: T.motion.attention ?? 0.65, resampleMode: "nearest" });
+      useMotion = true;
+    }
+    if (imgs.some((i) => i.strength !== void 0)) guideStrength = imgs.map((i) => (i.strength ?? 1).toFixed(2)).join(",");
+  }
+  g.dir = { class_type: "LTXDirectorTJ25", inputs: {
+    model,
+    clip: ["clip", 0],
+    audio_vae: ["vaeA", 0],
+    vae: ["vaeV", 0],
+    start_second: 0,
+    end_second: secs,
+    duration_seconds: secs,
+    start_frame: 0,
+    end_frame: frames,
+    duration_frames: frames,
+    timeline_data: JSON.stringify(tl),
+    local_prompts: localPrompts,
+    segment_lengths: segLens,
+    epsilon: 1e-3,
+    guide_strength: guideStrength,
+    global_prompt: job.prompt,
+    use_custom_audio: useAudio,
+    use_custom_motion: useMotion,
+    inpaint_audio: true,
+    frame_rate: FPS,
+    display_mode: "seconds",
+    custom_width: W,
+    custom_height: H,
+    resize_method: "stretch to fit",
+    divisible_by: 32,
+    img_compression: 18,
+    override_audio: false,
+    reference_strength: 1
+  } };
+  g.dirZero = { class_type: "ConditioningZeroOut", inputs: { conditioning: ["dir", 2] } };
+  g.cond = { class_type: "LTXVConditioning", inputs: { positive: ["dir", 1], negative: ["dirZero", 0], frame_rate: ["dir", 7] } };
+  let pos = ["cond", 0], neg = ["cond", 1];
+  if (has("TJ_FreeTextEncoderVRAM")) {
+    g.freeP = { class_type: "TJ_FreeTextEncoderVRAM", inputs: { clip: ["clip", 0], trigger: pos } };
+    g.freeN = { class_type: "TJ_FreeTextEncoderVRAM", inputs: { clip: ["clip", 0], trigger: neg } };
+    pos = ["freeP", 0];
+    neg = ["freeN", 0];
+  }
+  const guide = (p, n2, latent, scale) => ({ class_type: "LTXDirectorGuideTJ25", inputs: {
+    positive: p,
+    negative: n2,
+    vae: ["vaeV", 0],
+    latent,
+    guide_data: ["dir", 5],
+    motion_guide_data: ["dir", 6],
+    model: ["dir", 0],
+    ic_lora_name: "None",
+    ic_lora_strength: 1,
+    scale_by: scale,
+    upscale_method: "bicubic",
+    image_attention_strength: 1,
+    crop: "center",
+    auto_snap_ic_grid: true,
+    use_tiled_encode: false,
+    tile_size: 256,
+    tile_overlap: 64,
+    retake_mode: false,
+    msr_strength: 0
+  } });
+  g.g1 = guide(pos, neg, ["dir", 3], 0.5);
+  g.cat1 = { class_type: "LTXVConcatAVLatent", inputs: { video_latent: ["g1", 2], audio_latent: ["dir", 4] } };
+  g.guider = { class_type: "CFGGuider", inputs: { model: ["g1", 3], positive: ["g1", 0], negative: ["g1", 1], cfg: job.cfg } };
+  g.sched = { class_type: "BasicScheduler", inputs: { model: ["g1", 3], scheduler: job.scheduler, steps: Math.max(1, Math.round(job.steps)), denoise: 1 } };
+  g.noise = { class_type: "RandomNoise", inputs: { noise_seed: job.seed } };
+  g.sel = { class_type: "KSamplerSelect", inputs: { sampler_name: job.sampler } };
+  g.samp1 = { class_type: "SamplerCustomAdvanced", inputs: { noise: ["noise", 0], guider: ["guider", 0], sampler: ["sel", 0], sigmas: ["sched", 0], latent_image: ["cat1", 0] } };
+  g.sep1 = { class_type: "LTXVSeparateAVLatent", inputs: { av_latent: ["samp1", 0] } };
+  g.crop1 = { class_type: "LTXDirectorCropGuidesTJ25", inputs: { positive: ["g1", 0], negative: ["g1", 1], latent: ["sep1", 0] } };
+  g.up = { class_type: "LTXVLatentUpsampler", inputs: { samples: ["crop1", 2], upscale_model: ["upModel", 0], vae: ["vaeV", 0] } };
+  g.g2 = guide(["dir", 1], ["dir", 2], ["up", 0], 1);
+  g.cat2 = { class_type: "LTXVConcatAVLatent", inputs: { video_latent: ["g2", 2], audio_latent: ["sep1", 1] } };
+  g.guider2 = { class_type: "CFGGuider", inputs: { model: ["g2", 3], positive: ["g2", 0], negative: ["g2", 1], cfg: job.cfg } };
+  g.sig2 = { class_type: "ManualSigmas", inputs: { sigmas: job.stage2Sigmas } };
+  g.samp2 = { class_type: "SamplerCustomAdvanced", inputs: { noise: ["noise", 0], guider: ["guider2", 0], sampler: ["sel", 0], sigmas: ["sig2", 0], latent_image: ["cat2", 0] } };
+  g.sep2 = { class_type: "LTXVSeparateAVLatent", inputs: { av_latent: ["samp2", 0] } };
+  g.crop2 = { class_type: "LTXDirectorCropGuidesTJ25", inputs: { positive: ["g2", 0], negative: ["g2", 1], latent: ["sep2", 0] } };
+  g.dec = { class_type: "VAEDecode", inputs: { samples: ["crop2", 2], vae: ["vaeV", 0] } };
+  g.decA = { class_type: "LTXVAudioVAEDecode", inputs: { samples: ["sep1", 1], audio_vae: ["vaeA", 0] } };
+  const prefix = `${job.saveSubfolder}/LTX25`;
+  if (has("VHS_VideoCombine")) {
+    g.save = { class_type: "VHS_VideoCombine", inputs: { images: ["dec", 0], audio: ["decA", 0], frame_rate: FPS, loop_count: 0, filename_prefix: prefix, format: "video/nvenc_h264-mp4", pingpong: false, save_output: true } };
+  } else {
+    g.video = { class_type: "CreateVideo", inputs: { images: ["dec", 0], fps: FPS, audio: ["decA", 0] } };
+    g.save = { class_type: "SaveVideo", inputs: { video: ["video", 0], filename_prefix: prefix, format: "auto", codec: "auto" } };
+  }
+  return g;
+}
+
+// src/backend/h3.ts
+function hiresTotalSteps(o, turbo = o.turbo) {
+  return turbo === "none" ? 8 : Math.max(2, Math.round(Number(o.turboSteps) || 8));
+}
+function hiresHighOf(high, total) {
+  const v = Math.round(Number(high ?? 1));
+  return Math.min(total - 1, Math.max(1, Number.isFinite(v) ? v : 1));
+}
+function splitStepOf(o, turbo = o.turbo) {
+  const total = hiresTotalSteps(o, turbo);
+  return total - hiresHighOf(o.hiresHighSteps, total);
+}
+var DEFAULT_OPT = {
+  attnBackend: "none",
+  attnForward: "none",
+  optimizer: "none",
+  blockCache: "none",
+  spectrum: false,
+  fusedModulation: false,
+  turbo: "none",
+  turboLora: "none",
+  turboStrength: 1,
+  turboSteps: 8,
+  hires: false,
+  hiresStartMp: 0.7,
+  hiresFinalMp: 1.6,
+  shiftVideo: 12,
+  shiftAudio: 3
+};
+var ONE_TAKE_OVERLAP_FRAMES = 39;
+var alignFrameCount = (n2) => {
+  let f = Math.max(5, Math.round(n2));
+  while (f % 17 !== 5) f++;
+  return f;
+};
+var ONE_TAKE_OVERLAP_SEC = alignFrameCount(ONE_TAKE_OVERLAP_FRAMES) / 24;
+var TAIL_CANDIDATES = 8;
+var cache3 = null;
+var h3ModelLists = () => cache3 ??= getJson("/minimax_h3_one/models").catch((e) => {
+  cache3 = null;
+  throw e;
+});
+var availCache2 = null;
+var h3Availability = () => availCache2 ??= getJson("/minimax_h3_one/node_availability").then((r) => r.available ?? r).catch(() => ({}));
+var real2 = (a) => (a ?? []).filter((x) => x && x !== "none");
+async function resolveH3Models(user, mode) {
+  const l = await h3ModelLists();
+  const pick = (k, list, re, not) => isCloud() ? list?.includes(user[k]) ? user[k] : "" : user[k] || real2(list).find((x) => re.test(x) && !(not && not.test(x))) || "";
+  return {
+    unet: mode === "reference" ? pick("h3_unet_ref", l.diffusion_models, /h3.*ref/i) : pick("h3_unet_fl", l.diffusion_models, /h3.*(fl2va|first|fl)/i),
+    clip: pick("h3_clip", l.text_encoders_all ?? l.text_encoders, /h3/i, /music|ace15/i),
+    vaeVideo: pick("h3_vae_video", l.vaes, /h3.*video/i),
+    vaeAudio: pick("h3_vae_audio", l.vaes, /h3.*audio/i)
+  };
+}
+function h3Frames(seconds) {
+  let n2 = Math.min(362, Math.max(124, Math.round(seconds * FPS)));
+  while (n2 % 17 !== 5) n2++;
+  return n2;
+}
+function h3Size(aspect2, mp) {
+  const [a, b] = aspect2.split(":").map(Number);
+  const ratio = a && b ? a / b : 16 / 9;
+  const t2 = Math.max(0.1, mp) * 1e6, h = Math.sqrt(t2 / ratio), w = h * ratio;
+  const snap = (v) => Math.max(32, Math.round(v / 32) * 32);
+  return { width: snap(w), height: snap(h) };
+}
+function effectiveTurbo(o, has) {
+  const lora = !!o.turboLora && o.turboLora !== "none";
+  if (o.turbo === "larryvrh") return has("MiniMaxH3TurboLoRA") && lora ? "larryvrh" : "none";
+  if (o.turbo === "lightx2v") return has("H3SLAAttention") && lora ? "lightx2v" : "none";
+  if (o.turbo === "pdd") return lora ? "pdd" : "none";
+  return o.turbo;
+}
+function h3ModelChain(g, start, o, turbo, loras2, has) {
+  let model = start;
+  if (o.attnBackend === "ck" && has("ModelAttentionBackend")) {
+    g.ck = { class_type: "ModelAttentionBackend", inputs: { model, attention: "comfy kitchen attention" } };
+    model = ["ck", 0];
+  } else if (o.attnBackend === "sage" && has("PathchSageAttentionKJ")) {
+    g.sage = { class_type: "PathchSageAttentionKJ", inputs: { model, sage_attention: "auto" } };
+    model = ["sage", 0];
+  } else if (o.attnBackend === "solattn_kijai" && has("SolAttnPatch")) {
+    g.sol = { class_type: "SolAttnPatch", inputs: { model, tau: 1.3, start_percent: 0.2, end_percent: 0.9, min_tokens: 4096, int8_qk: true, sink_conditioning: "exact_kv_and_rows", morton: false, morton_curve: "2d_frame", int8_pv: true, verbose: false, use_tma: false, dense_blocks: "" } };
+    model = ["sol", 0];
+  }
+  if ((o.attnForward === "memeff_sage" || o.attnForward === "solattn_sag") && has("MiniMaxH3MemoryEfficientSageAttentionPatch")) {
+    g.memSage = { class_type: "MiniMaxH3MemoryEfficientSageAttentionPatch", inputs: { model } };
+    model = ["memSage", 0];
+  }
+  if (o.attnForward === "solattn_sag" && has("MiniMaxH3ScheduledSolAttentionPatch")) {
+    g.solSag = { class_type: "MiniMaxH3ScheduledSolAttentionPatch", inputs: { model, enabled: true, tau_start: 1.3, tau_end: 0.8, curve: "linear", min_tokens: 4096, strict: false, dense_percent: 0, thresh_type: "diag", int8_qk: false, int8_pv: false, sink_conditioning: "exact_kv", dense_blocks: "" } };
+    model = ["solSag", 0];
+  }
+  g.shift = { class_type: "MiniMaxH3SigmaShift", inputs: { model, shift_video: turbo === "pdd" ? 12 : o.shiftVideo, shift_audio: turbo === "pdd" ? 3 : o.shiftAudio } };
+  model = ["shift", 0];
+  loras2.forEach((l, i) => {
+    if (!l.name || l.name === "none" || !(l.strength > 0)) return;
+    g[`lora${i}`] = { class_type: "LoraLoaderModelOnly", inputs: { model, lora_name: l.name, strength_model: l.strength } };
+    model = [`lora${i}`, 0];
+  });
+  if (turbo === "larryvrh") {
+    g.turbo = { class_type: "MiniMaxH3TurboLoRA", inputs: { model, lora_name: o.turboLora, strength: o.turboStrength, low_vram: false } };
+    model = ["turbo", 0];
+  } else if (turbo === "lightx2v" || turbo === "pdd") {
+    g.turbo = { class_type: "LoraLoaderModelOnly", inputs: { model, lora_name: o.turboLora, strength_model: o.turboStrength } };
+    model = ["turbo", 0];
+  }
+  if (o.blockCache === "fbcache" && turbo === "none" && has("ApplyMiniMaxH3FirstBlockCache")) {
+    g.fbc = { class_type: "ApplyMiniMaxH3FirstBlockCache", inputs: { model, mode: "H3 Fast \u2014 0.10 / max 2", threshold: 0.1, start_percent: 0.1, end_percent: 0.95, max_consecutive_hits: 2, temporal_guard: false } };
+    model = ["fbc", 0];
+  }
+  if ((o.optimizer === "memory" || o.optimizer === "memory_sparse") && has("H3MemoryOptimization")) {
+    g.h3mem = { class_type: "H3MemoryOptimization", inputs: { model, fused_qkv: "auto", preserve_precision: true, embedding_memory_mode: "Auto", mlp_memory: "auto", chunk_rows: 4096, precision_mode: "Auto", qkv_streaming_mode: "Auto", kitchen_v_memory_mode: "Standard" } };
+    model = ["h3mem", 0];
+  }
+  if (o.optimizer === "memory_sparse" && turbo === "none" && has("H3SparseAttention")) {
+    g.h3sparse = { class_type: "H3SparseAttention", inputs: { model, video_budget: 0.15, denser_early_late_steps: true, layer_video_budgets: "" } };
+    model = ["h3sparse", 0];
+  }
+  if (o.spectrum && has("SpectrumApplyMiniMaxH3")) {
+    g.spec = { class_type: "SpectrumApplyMiniMaxH3", inputs: { model, enabled: true, blend_weight: 0.5, degree: 1, ridge_lambda: 0.1, window_size: 2, flex_window: 0.75, warmup_steps: 1, tail_actual_steps: 1, max_history: 8, debug: false, history_storage: "system_ram", bootstrap_first_forecast: true } };
+    model = ["spec", 0];
+  }
+  if (o.fusedModulation && has("MiniMaxH3FusedModulation")) {
+    g.fused = { class_type: "MiniMaxH3FusedModulation", inputs: { model, enabled: true } };
+    model = ["fused", 0];
+  }
+  if ((o.attnBackend === "sla" || turbo === "lightx2v") && has("H3SLAAttention")) {
+    g.sla = { class_type: "H3SLAAttention", inputs: { model, sparsity_ratio: 0.9, block_size: "64", min_seq_len: 8192, dense_last_steps: 0, protect_audio: true, enabled: true } };
+    model = ["sla", 0];
+  }
+  return model;
+}
+async function buildH3Graph(job) {
+  const o = job.opt;
+  const m = await resolveH3Models(job.models, job.mode);
+  const miss = [["H3 diffusion model", m.unet], ["text encoder", m.clip], ["video VAE", m.vaeVideo], ["audio VAE", m.vaeAudio]].filter(([, v]) => !v).map(([k]) => k);
+  if (miss.length) throw new Error(`Pick the MiniMax H3 ${miss.join(", ")} in Settings \u2192 Video models.`);
+  if (!job.prompt.trim()) throw new Error("Prompt is empty");
+  if (job.mode === "reference" && !job.refs.length && !job.assetRef) throw new Error("Connect at least one reference image or an Asset Library card");
+  const avail = await h3Availability();
+  const has = (n2) => !!avail[n2];
+  const needNode = (n2, why) => {
+    if (!has(n2)) throw new Error(`${why} needs the ${n2} node \u2014 install the ComfyUI pack that provides it, or switch the option off.`);
+  };
+  const frames = h3Frames(job.seconds);
+  const turbo = effectiveTurbo(o, has);
+  const hires = o.hires && (turbo === "pdd" || o.turbo === "none");
+  const final = job.size ?? h3Size(job.aspect, hires ? o.hiresFinalMp : job.megapixels);
+  const start = hires ? h3Size(job.aspect, o.hiresStartMp) : final;
+  const steps = hires ? hiresTotalSteps(o, o.turbo === "none" ? "none" : turbo) : turbo === "none" ? Math.max(1, Math.round(job.steps)) : Math.max(1, Math.round(o.turboSteps));
+  const g = {};
+  g.unet = m.unet.toLowerCase().endsWith(".gguf") ? { class_type: "UnetLoaderGGUF", inputs: { unet_name: m.unet } } : { class_type: "UNETLoader", inputs: { unet_name: m.unet, weight_dtype: "default" } };
+  let model = ["unet", 0];
+  model = h3ModelChain(g, model, o, turbo, job.loras, has);
+  model = addPreview(g, model, job.preview, has, ["vaeA", 0]);
+  g.clip = { class_type: "CLIPLoader", inputs: { clip_name: m.clip, type: "minimax", device: "default" } };
+  g.vaeV = { class_type: "VAELoader", inputs: { vae_name: m.vaeVideo } };
+  g.vaeA = { class_type: "VAELoader", inputs: { vae_name: m.vaeAudio } };
+  const cond = (key, w, h, noKeys = false) => {
+    if (job.mode === "reference" && job.assetRef && !noKeys) {
+      needNode("TJ_H3Reference", "Asset Library references");
+      const lib = { clip: ["clip", 0], vae: ["vaeV", 0], audio_vae: ["vaeA", 0], prompt: job.prompt, width: w, height: h, length: frames, ref_image_size: "match", match_check: "warn" };
+      if (job.assetRef.project) {
+        lib.mode = "project";
+        lib.project = String(job.assetRef.project);
+      } else {
+        const ids = job.assetRef.ids.slice(0, 15);
+        lib.mode = "assets";
+        lib.asset_count = ids.length;
+        ids.forEach((id, i) => {
+          lib[`asset_${i + 1}`] = String(id);
+        });
+      }
+      g[key] = { class_type: "TJ_H3Reference", inputs: lib };
+    } else if (job.mode === "reference") {
+      const inputs = { clip: ["clip", 0], vae: ["vaeV", 0], audio_vae: ["vaeA", 0], prompt: job.prompt, width: w, height: h, length: frames, ref_image_size: "match" };
+      job.refs.slice(0, 9).forEach((f, i) => {
+        g[`ref${i}`] ??= { class_type: "LoadImage", inputs: { image: f } };
+        inputs[`ref_images.ref_image_${i}`] = [`ref${i}`, 0];
+      });
+      g[key] = { class_type: "MiniMaxH3ReferenceToVideo", inputs };
+    } else {
+      const inputs = { clip: ["clip", 0], vae: ["vaeV", 0], prompt: job.prompt, width: w, height: h, length: frames };
+      if (job.mode === "firstlast" && !noKeys) {
+        if (job.first) {
+          g.first ??= { class_type: "LoadImage", inputs: { image: job.first } };
+          inputs.first_frame = ["first", 0];
+        }
+        if (job.last) {
+          g.last ??= { class_type: "LoadImage", inputs: { image: job.last } };
+          inputs.last_frame = ["last", 0];
+        }
+      }
+      g[key] = { class_type: "MiniMaxH3ImageToVideo", inputs };
+    }
+  };
+  cond("cond", start.width, start.height);
+  const imageCond = job.mode === "reference" || job.mode === "firstlast" && (job.first || job.last);
+  const tiled = hires && o.hiresUpscaler === "tiled";
+  const tiledFl = tiled && job.mode === "firstlast";
+  const hrCond = hires && (imageCond || tiledFl);
+  if (hrCond) cond("hrCond", final.width, final.height, tiledFl);
+  g.noise = { class_type: "RandomNoise", inputs: { noise_seed: job.seed } };
+  g.sel = turbo === "larryvrh" && has("MiniMaxH3TurboSampler") ? { class_type: "MiniMaxH3TurboSampler", inputs: {} } : { class_type: "KSamplerSelect", inputs: { sampler_name: turbo === "pdd" ? "euler" : job.sampler } };
+  g.sched = { class_type: "BasicScheduler", inputs: { model, scheduler: job.scheduler, steps, denoise: 1 } };
+  let condLink = ["cond", 0], hrCondLink = hrCond ? ["hrCond", 0] : condLink;
+  if (o.refMod && job.mode === "reference") {
+    needNode("MiniMaxH3RefModsLoader", "RefMod");
+    needNode("MiniMaxH3RefModApply", "RefMod");
+    const loader = { show_info: false };
+    for (let i = 1; i <= 8; i++) {
+      const s = o.refMod.slots[i - 1];
+      loader[`mod_${i}`] = s?.name || "(none)";
+      loader[`strength_${i}`] = s?.name ? s.strength : 1;
+      loader[`copies_${i}`] = s?.name ? s.copies : 1;
+    }
+    g.refModLoader = { class_type: "MiniMaxH3RefModsLoader", inputs: loader };
+    const apply = (key, cond2) => {
+      g[key] = { class_type: "MiniMaxH3RefModApply", inputs: { conditioning: cond2, mods: ["refModLoader", 0], override: false, retention: o.refMod.retention, curve_direction: "constant", scramble_seed: -1, curve_shape: "linear", curve_value: 1 } };
+      return [key, 0];
+    };
+    const was = hrCond;
+    condLink = apply("refModApply", condLink);
+    hrCondLink = was ? apply("refModApplyHr", hrCondLink) : condLink;
+  }
+  if (has("TJ_FreeTextEncoderVRAM")) {
+    g.free = { class_type: "TJ_FreeTextEncoderVRAM", inputs: { clip: ["clip", 0], trigger: hrCond ? hrCondLink : condLink } };
+    if (hrCond) hrCondLink = ["free", 0];
+    else condLink = hrCondLink = ["free", 0];
+  }
+  g.guider = { class_type: "BasicGuider", inputs: { model, conditioning: condLink } };
+  let latent = ["cond", 1];
+  let locked = false;
+  if (o.audioLock) {
+    needNode("TJ_H3_AudioLock", "Audio lock");
+    g.lockAud = { class_type: "LoadAudio", inputs: { audio: o.audioLock.file } };
+    let aud = ["lockAud", 0];
+    if (has("TrimAudioDuration")) {
+      g.lockTrim = { class_type: "TrimAudioDuration", inputs: { audio: aud, start_index: o.audioLock.startSec, duration: frames / FPS } };
+      aud = ["lockTrim", 0];
+    }
+    g.audioLock = { class_type: "TJ_H3_AudioLock", inputs: { av_latent: latent, audio: aud, audio_vae: ["vaeA", 0], mode: o.audioLock.mode, strength: o.audioLock.strength, fit: o.audioLock.fit, get_name_av_latent: "(none)", get_name_audio: "(none)", get_name_audio_vae: "(none)", auto_set: false } };
+    latent = ["audioLock", 0];
+    locked = true;
+  }
+  if (job.checkpoint !== void 0 || job.prevCheckpoint) {
+    needNode("TJ_H3_LatentContinuation", "One-Take");
+    if (job.clipIndex > 0 && job.prevCheckpoint) {
+      needNode("TJ_H3_LoadLatentCheckpoint", "One-Take");
+      g.chkLoad = { class_type: "TJ_H3_LoadLatentCheckpoint", inputs: { checkpoint_name: job.prevCheckpoint, strict: true } };
+      g.cont = { class_type: "TJ_H3_LatentContinuation", inputs: { overlap_frames: ONE_TAKE_OVERLAP_FRAMES, lock_audio: false, prev_latent: ["chkLoad", 0], target_latent: latent } };
+      latent = ["cont", 0];
+    }
+  }
+  let sigmas = ["sched", 0];
+  if (hires) {
+    g.split = { class_type: "SplitSigmas", inputs: { sigmas, step: splitStepOf(o, o.turbo === "none" ? "none" : turbo) } };
+    sigmas = ["split", 0];
+  }
+  g.samp = { class_type: "SamplerCustomAdvanced", inputs: { noise: ["noise", 0], guider: ["guider", 0], sampler: ["sel", 0], sigmas, latent_image: latent } };
+  if (job.checkpoint && has("TJ_H3_SaveLatentCheckpoint")) g.chkSave = { class_type: "TJ_H3_SaveLatentCheckpoint", inputs: { latent: hires ? ["samp", 1] : ["samp", 0], checkpoint_name: job.checkpoint } };
+  let samples = ["samp", 0];
+  if (tiled) {
+    if (!has("TJLatentUpscaleTiledMP")) throw new Error("Split Sigma H3 Latent Upscale Tiled (TJ) needs the H3-Latent-Upscale-Tiled-TJ- pack \u2014 install it (github.com/designloves2/H3-Latent-Upscale-Tiled-TJ-), or pick H3 Latent Upscaler.");
+    if (!o.hiresNoOpt) needNode("H3MemoryOptimization", "Split Sigma");
+    if (!(o.hiresFinalMp >= 1 && o.hiresFinalMp <= 8.5)) throw new Error("H3 Latent Upscale Tiled (TJ) supports Final MP 1.0 \u2013 8.5.");
+    if (o.hiresLastFixed) {
+      if (!o.hiresLastModel || o.hiresLastModel === "none") throw new Error("Split Sigma last step is set to a fixed model but none is selected");
+      g.hr_unet = o.hiresLastModel.toLowerCase().endsWith(".gguf") ? { class_type: "UnetLoaderGGUF", inputs: { unet_name: o.hiresLastModel } } : { class_type: "UNETLoader", inputs: { unet_name: o.hiresLastModel, weight_dtype: "default" } };
+    }
+    let hm = [o.hiresLastFixed ? "hr_unet" : "unet", 0];
+    job.loras.forEach((l, i) => {
+      if (!l.name || l.name === "none" || !(l.strength > 0)) return;
+      g[`hrLora${i}`] = { class_type: "LoraLoaderModelOnly", inputs: { model: hm, lora_name: l.name, strength_model: l.strength } };
+      hm = [`hrLora${i}`, 0];
+    });
+    if (turbo === "pdd") {
+      g.hrPdd = { class_type: "LoraLoaderModelOnly", inputs: { model: hm, lora_name: o.turboLora, strength_model: o.turboStrength } };
+      hm = ["hrPdd", 0];
+    }
+    g.hrShift = { class_type: "MiniMaxH3SigmaShift", inputs: { model: hm, shift_video: turbo === "pdd" ? 12 : o.shiftVideo, shift_audio: turbo === "pdd" ? 3 : o.shiftAudio } };
+    let stage = ["hrShift", 0];
+    if (!o.hiresNoOpt) {
+      g.hrMem = { class_type: "H3MemoryOptimization", inputs: { model: stage, fused_qkv: "auto", preserve_precision: true, embedding_memory_mode: "Auto", mlp_memory: "auto", chunk_rows: Math.round(o.hiresChunkRows ?? 2048), precision_mode: "Preserve native", qkv_streaming_mode: "Forced", kitchen_v_memory_mode: "Lower VRAM (slower)" } };
+      stage = ["hrMem", 0];
+    }
+    g.hrNeg = { class_type: "ConditioningZeroOut", inputs: { conditioning: hrCondLink } };
+    g.hrTiled = { class_type: "TJLatentUpscaleTiledMP", inputs: { model: stage, conditioning: hrCondLink, latent: ["samp", 1], noise: ["noise", 0], sampler: ["sel", 0], sigmas: ["split", 1], negative: ["hrNeg", 0], model_name: o.hiresTiledUp === "bicubic" ? "None (Bicubic)" : o.hiresTiledUp === "trilinear" ? "None (Trilinear)" : "minimax_h3_latent_upscaler_3d_bf16.safetensors", upscale_by: "megapixels", target_megapixels: o.hiresFinalMp, scale: 2, align: 32, precision: "fp16", cfg: 1, color_match: true } };
+    samples = ["hrTiled", 0];
+  } else if (hires) {
+    for (const n2 of ["MinimaxH3LatentUpscaler3D", ...o.hiresNoOpt ? [] : ["H3MemoryOptimization"], "BlockSparseAttention"]) needNode(n2, "Split Sigma");
+    g.hrSep = { class_type: "LTXVSeparateAVLatent", inputs: { av_latent: ["samp", 1] } };
+    g.hrUp = { class_type: "MinimaxH3LatentUpscaler3D", inputs: { latent: ["hrSep", 0], model_name: "minimax_h3_latent_upscaler_3d_bf16.safetensors", mode: "target dimensions", "mode.width": final.width, "mode.height": final.height, align: 32, enable_temporal_chunking: true, force_unload: true, device: "cuda", precision: "fp16" } };
+    g.hrCat = { class_type: "LTXVConcatAVLatent", inputs: { video_latent: ["hrUp", 0], audio_latent: ["hrSep", 1] } };
+    let hl = ["hrCat", 0];
+    if (locked) {
+      g.hrLock = { class_type: "TJ_H3_AudioLock", inputs: { ...g.audioLock.inputs, av_latent: hl } };
+      hl = ["hrLock", 0];
+    }
+    if (o.hiresLastFixed) {
+      if (!o.hiresLastModel || o.hiresLastModel === "none") throw new Error("Split Sigma last step is set to a fixed model but none is selected");
+      g.hr_unet = o.hiresLastModel.toLowerCase().endsWith(".gguf") ? { class_type: "UnetLoaderGGUF", inputs: { unet_name: o.hiresLastModel } } : { class_type: "UNETLoader", inputs: { unet_name: o.hiresLastModel, weight_dtype: "default" } };
+    }
+    let hm = [o.hiresLastFixed ? "hr_unet" : "unet", 0];
+    job.loras.forEach((l, i) => {
+      if (!l.name || l.name === "none" || !(l.strength > 0)) return;
+      g[`hrLora${i}`] = { class_type: "LoraLoaderModelOnly", inputs: { model: hm, lora_name: l.name, strength_model: l.strength } };
+      hm = [`hrLora${i}`, 0];
+    });
+    if (turbo === "pdd") {
+      g.hrPdd = { class_type: "LoraLoaderModelOnly", inputs: { model: hm, lora_name: o.turboLora, strength_model: o.turboStrength } };
+      hm = ["hrPdd", 0];
+    }
+    g.hrShift = { class_type: "MiniMaxH3SigmaShift", inputs: { model: hm, shift_video: turbo === "pdd" ? 12 : o.shiftVideo, shift_audio: turbo === "pdd" ? 3 : o.shiftAudio } };
+    let stage = ["hrShift", 0];
+    if (!o.hiresNoOpt) {
+      g.hrMem = { class_type: "H3MemoryOptimization", inputs: { model: stage, fused_qkv: "auto", preserve_precision: true, embedding_memory_mode: "Auto", mlp_memory: "auto", chunk_rows: Math.round(o.hiresChunkRows ?? 2048), precision_mode: "Preserve native", qkv_streaming_mode: "Forced", kitchen_v_memory_mode: "Lower VRAM (slower)" } };
+      stage = ["hrMem", 0];
+    }
+    g.hrSparse = { class_type: "BlockSparseAttention", inputs: { model: stage, selection: "sol-attn", "selection.tau": 1.3, start_percent: 0.2, end_percent: 1, dense_blocks: "", min_tokens: 12288, extra_tokens: 256, sink_conditioning: "exact_kv_and_rows", verbose: true } };
+    g.hrGuider = { class_type: "BasicGuider", inputs: { model: ["hrSparse", 0], conditioning: hrCondLink } };
+    g.hrSamp = { class_type: "SamplerCustomAdvanced", inputs: { noise: ["noise", 0], guider: ["hrGuider", 0], sampler: ["sel", 0], sigmas: ["split", 1], latent_image: hl } };
+    samples = ["hrSamp", 0];
+  }
+  g.dec = { class_type: "VAEDecode", inputs: { samples, vae: ["vaeV", 0] } };
+  g.decA = { class_type: "VAEDecodeAudio", inputs: { samples, vae: ["vaeA", 0] } };
+  let images = ["dec", 0];
+  if (job.upscaleModel && job.upscaleModel !== "none") {
+    g.upModel = { class_type: "UpscaleModelLoader", inputs: { model_name: job.upscaleModel } };
+    g.upApply = { class_type: "ImageUpscaleWithModel", inputs: { upscale_model: ["upModel", 0], image: images } };
+    images = ["upApply", 0];
+  }
+  const audio = locked && !tiled ? ["audioLock", 1] : ["decA", 0];
+  const tag = String(job.clipIndex + 1).padStart(3, "0");
+  const prefix = `${job.saveSubfolder}/${job.stem}_clip${tag}`;
+  if (has("VHS_VideoCombine")) g.save = { class_type: "VHS_VideoCombine", inputs: { images, audio, frame_rate: FPS, loop_count: 0, filename_prefix: prefix, format: "video/nvenc_h264-mp4", pingpong: false, save_output: true } };
+  else {
+    g.video = { class_type: "CreateVideo", inputs: { images, fps: FPS, audio } };
+    g.save = { class_type: "SaveVideo", inputs: { video: ["video", 0], filename_prefix: prefix, format: "auto", codec: "auto" } };
+  }
+  const out = { graph: g, videoNode: "save", checkpoint: job.checkpoint };
+  if (job.saveLastFrame) {
+    g.lastF = { class_type: "ImageFromBatch", inputs: { image: images, batch_index: Math.max(0, frames - 1), length: 1 } };
+    g.saveLF = { class_type: "SaveImage", inputs: { images: ["lastF", 0], filename_prefix: `${job.saveSubfolder}/frames/${job.stem}_clip${tag}_last` } };
+    const tail = Math.min(TAIL_CANDIDATES, frames);
+    g.tailF = { class_type: "ImageFromBatch", inputs: { image: images, batch_index: Math.max(0, frames - tail), length: tail } };
+    g.tailPrev = { class_type: "PreviewImage", inputs: { images: ["tailF", 0] } };
+    out.lastFrameNode = "saveLF";
+    out.tailNode = "tailPrev";
+  }
+  return out;
+}
+var pickChainFrame = (images) => postJson("/minimax_h3_one/pick_chain_frame", { images });
+var copyToInput = (f) => postJson("/minimax_h3_one/copy_to_input", f);
+var deleteOutput = (filename, subfolder) => postJson("/minimax_h3_one/delete", { filename, subfolder });
+var clipLastFrame = (filename, subfolder) => postJson("/minimax_h3_one/clip_last_frame", { filename, subfolder });
+var stitchClips = (clips, filenamePrefix, overlapSeconds, overrideAudio) => postJson("/minimax_h3_one/stitch", { clips, filename_prefix: filenamePrefix, ...overlapSeconds ? { overlap_seconds: overlapSeconds } : {}, ...overrideAudio ? { override_audio: { type: "input", subfolder: "", start: 0, ...overrideAudio } } : {} });
+
+// src/engine/run.ts
+init_i18n();
+
 // src/backend/promptHistory.ts
 init_registry();
 
@@ -6659,55 +7756,9 @@ function historyKeyOf(defId, engineId) {
 init_registry();
 init_comfy();
 
-// src/backend/studio.ts
-init_http();
-var FAMILIES = {
-  klein: { prefix: "/flux_klein", label: "Flux.2 Klein", match: /klein/i },
-  zimage: { prefix: "/z_image_turbo", label: "Z-Image Turbo", match: /z[_-]?image/i },
-  krea2: { prefix: "/krea2_one", label: "Krea 2", match: /krea/i },
-  qwen: { prefix: "/qwen2511_one", label: "Qwen Image Edit 2511", match: /qwen.*(image|edit)/i },
-  qwen21: { prefix: "/qwenimage21_one", label: "Qwen Image 2.1", match: /qwen.*(image|2\.?1)/i },
-  anima: { prefix: "/anima_one", label: "Anima", match: /anima/i },
-  moss: { prefix: "/moss_one", label: "Moss Image", match: /moss/i },
-  sdxl: { prefix: "/sdxl_one", label: "SDXL", match: /xl|juggernaut|pony|illustrious/i }
-};
-var cache = /* @__PURE__ */ new Map();
-var memo = (key, fn) => {
-  if (!cache.has(key)) cache.set(key, fn().catch((e) => {
-    cache.delete(key);
-    throw e;
-  }));
-  return cache.get(key);
-};
-var clearStudioCache = () => cache.clear();
-var getModels = (f) => memo(`models:${f}`, () => getJson(`${FAMILIES[f].prefix}/models`));
-var getConfig = (f) => memo(`config:${f}`, () => getJson(`${FAMILIES[f].prefix}/config`));
-async function getWorkflow(f, name) {
-  const wf = await memo(`wf:${f}:${name}`, () => getJson(`${FAMILIES[f].prefix}/workflow_${name}`));
-  return JSON.parse(JSON.stringify(wf));
-}
-async function pickModels(f, override) {
-  const [lists, cfg] = await Promise.all([getModels(f).catch(() => null), getConfig(f).catch(() => ({}))]);
-  const real5 = (a) => (a ?? []).filter((x) => x && x !== "none");
-  const pick = (given, saved, list, re) => {
-    const have = real5(list);
-    const savedOk = saved && (!have.length || have.includes(saved)) ? saved : "";
-    return given || savedOk || (re ? have.find((x) => re.test(x)) : void 0) || have[0] || "";
-  };
-  const m = FAMILIES[f].match;
-  const modelList = f === "sdxl" ? lists?.checkpoints : lists?.diffusion_models;
-  const savedModel = f === "sdxl" ? cfg.selected_checkpoint || cfg.checkpoint : cfg.selected_model;
-  return {
-    model: pick(override?.model, savedModel, modelList, f === "sdxl" ? void 0 : m),
-    textEncoder: pick(override?.textEncoder, cfg.selected_text_encoder, lists?.text_encoders, f === "klein" ? /qwen.*8b/i : f === "moss" ? /qwen3\.5/i : f === "krea2" ? /qwen3vl/i : f === "anima" ? /qwen_3_06b/i : f === "qwen" || f === "qwen21" ? /qwen_2\.5_vl|qwen.*vl|qwen3/i : /qwen.*4b/i),
-    vae: pick(override?.vae, cfg.selected_vae, lists?.vaes, f === "klein" || f === "moss" ? /flux2/i : f === "krea2" || f === "anima" || f === "qwen" || f === "qwen21" ? /qwen_image/i : /^ae/i),
-    negative: cfg.negative_prompt ?? "",
-    suffix: cfg.prompt_suffix ?? "",
-    lists
-  };
-}
-
 // src/backend/imageGen.ts
+init_i18n();
+init_cloud();
 var set = (g, id, key, v) => {
   if (g[id]) g[id].inputs[key] = v;
 };
@@ -7357,9 +8408,15 @@ async function buildRemoveBg(job) {
   g["rmbg:save"].inputs.filename_prefix = `${job.saveSubfolder}/rmbg`;
   return { graph: g, hint: "Remove background" };
 }
+function requireChosen(family, saved, lists) {
+  const need3 = family === "sdxl" ? [["Checkpoint", saved?.model, lists?.checkpoints]] : [["Diffusion model", saved?.model, lists?.diffusion_models], ["Text encoder", saved?.textEncoder, lists?.text_encoders], ["VAE", saved?.vae, lists?.vaes]];
+  const miss = need3.filter(([, v, list]) => !v || !list?.includes(v)).map(([k, v]) => v ? `${t(k)} (${t("saved model not on RunningHub")}: ${v})` : t(k));
+  if (miss.length) throw new Error(`${t("Choose the models first: Settings \u2192 Image models")} \u2192 ${family}: ${miss.join(", ")}`);
+}
 async function buildImageGraph(job) {
   if (job.mode === "removebg") return buildRemoveBg(job);
   const picked = await pickModels(job.family, job.models);
+  if (isCloud()) requireChosen(job.family, job.models, picked.lists);
   if (!picked.model) throw new Error(`No ${job.family} diffusion model found. Pick one in Settings \u2192 Image models.`);
   const m = { model: picked.model, textEncoder: picked.textEncoder, vae: picked.vae };
   const withDefaults = { ...job, negative: job.negative || picked.negative };
@@ -7389,10 +8446,10 @@ var NATIVE_DEFAULTS = {
   use_default_template: true,
   mtp: "auto"
 };
-var KEY2 = "canvers.nativeLlm.v1";
+var KEY3 = "canvers.nativeLlm.v1";
 function read2() {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY2) ?? "null");
+    const v = JSON.parse(localStorage.getItem(KEY3) ?? "null");
     return { ...NATIVE_DEFAULTS, ...v ?? {} };
   } catch {
     return { ...NATIVE_DEFAULTS };
@@ -7404,14 +8461,14 @@ var useNativeOpts = create((set2, get) => ({
     const opts = { ...get().opts, ...p };
     set2({ opts });
     try {
-      localStorage.setItem(KEY2, JSON.stringify(opts));
+      localStorage.setItem(KEY3, JSON.stringify(opts));
     } catch {
     }
   },
   reset: () => {
     set2({ opts: { ...NATIVE_DEFAULTS } });
     try {
-      localStorage.removeItem(KEY2);
+      localStorage.removeItem(KEY3);
     } catch {
     }
   }
@@ -7479,16 +8536,8 @@ var useLlmLog = create((set2, get) => ({
 // src/backend/llm.ts
 init_llmGuard();
 init_http();
+init_cloud();
 init_comfy();
-
-// src/ui/dialog.tsx
-var import_react2 = __toESM(require_react(), 1);
-init_esm();
-var import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
-var useDialog = create((set2) => ({ open: (req) => set2({ req }), close: () => set2({ req: void 0 }) }));
-var notify = (message) => new Promise((resolve) => useDialog.getState().open({ kind: "alert", message, resolve }));
-
-// src/backend/llm.ts
 init_settings();
 var PREFIX = "canvers_llm_";
 var VPREFIX = "canvers_vision_";
@@ -7640,6 +8689,7 @@ async function runLlmNow(req, retried) {
     if (!l.custom_model.trim()) throw new Error("Connect Custom: pick a model in Settings \u2192 LLM");
     await ensureCustomKeys(images.length ? [ROLES.text, ROLES.vision] : [ROLES.text], req.llm);
   }
+  const limit = isCloud() ? AbortSignal.timeout(2e5) : void 0;
   let res;
   if (images.length) {
     const b64 = await imageDataUrl(images[0]);
@@ -7651,13 +8701,13 @@ async function runLlmNow(req, retried) {
       vision_task: "Custom Instruction",
       custom_instruction: instruction,
       model_format: "Universal Natural Language"
-    });
+    }, limit);
   } else {
     res = await postJson("/tj_studio_one/llm/enhance", {
       ...common(l, req),
       ...req.refine ? { refine_instruction: req.refine, ...req.style ?? {} } : req.style ? { ...req.style } : { system_override: req.system || "You are a helpful assistant. Answer concisely." },
       prompt: req.prompt
-    });
+    }, limit);
   }
   if (!res.ok && !retried && /last_prompt_id/.test(res.error ?? "")) {
     await warmUpServer();
@@ -7684,346 +8734,29 @@ async function runLlmNow(req, retried) {
   return (res.result ?? "").trim();
 }
 
-// src/backend/promptStyle.ts
-init_http();
-init_registry();
-init_graph();
-
-// src/backend/mossPrompt.ts
-var MOSS_SYSTEM_PROMPT_T2I = `You are a prompt engineer for an image generation model. The user sends a short, rough request in Chinese, sometimes with brand names, exact copy to render, or bounding boxes. Expand it into a detailed, self-contained English caption that can go straight into the image model, and make every piece of visible text appear verbatim.
-
-Output only the caption. No title, preamble, explanation, alternatives, questions, code fences, or restatement of these instructions.
-
-Opening: always start the caption with the medium and the subject, for example "Anime-style digital illustration of ...", "Studio photograph of ...", "Mixed-media poster of ...". Never start with a verb. If the request is an edit, work out the final scene and open on it directly.
-
-Hard rule: the caption always describes the finished picture as it looks. It is never an instruction to an editor and never a report of what changed. Never write "replace", "remove", "keep", "preserve", "unchanged", "the original", "the reference image", "the source" or "same as".
-
-Preserve everything the user specifies: number of subjects, identity, action, clothing, style, era, composition, palette, exclusions, and any Chinese copy they quote. Add only plausible visual detail the user left open. Never add new people, plot, or dialogue, never change relationships, and never invent real product specifications, prices, certifications, event details, or real people's names or titles.
-
-Build the caption from these eight facets. Cover a facet only when the scene has content for it; skip it rather than inventing, and never repeat one to pad length:
-
-1. Subject: appearance, age range, build, hairstyle, each garment and its material, accessories, skin or surface texture.
-2. Action: body orientation, limb positions, weight distribution, what the hands are doing, gaze, expression. The pose must hold in a single frame and never contradict itself.
-3. Space: what sits in the foreground, midground and background, relative positions, occlusion, distances, and what appears at the frame edges.
-4. Setting: architecture and interior elements, furniture, props, signs of use, and the details that place the scene in a time and place (signage, windows, road surface, weather).
-5. Framing: shot size, camera height, viewing angle (level, high, low), perspective strength, where the subject sits in the frame, and the empty space around it.
-6. Light: direction and height of the key light, hardness, color temperature, any practical sources (neon, window light, screens), and how the light falls on skin, fabric, glass, metal and wet ground.
-7. Tone: palette, contrast, grain, medium (digital, film, print, 3D render, painting), texture detail, atmosphere.
-8. Text: see the next section. This is the most common failure point.
-
-Text rules:
-- Keep the user's wording verbatim in its original language (Chinese stays Chinese) and write the full string inside double quotes. Never rewrite, translate, shorten, or paste the same copy twice.
-- For each text block state: exact content, carrier (sign, poster, card face, packaging, screen), position and relative size, typeface style and color, and legibility (clearly readable, slightly blurred, partly occluded).
-- When the user gives no copy but the scene clearly needs text (signs, menus, cards, interfaces), author short, scene-appropriate specific wording and give it verbatim. Never write placeholders such as "headline here" or "some text".
-
-Writing:
-- Flowing natural language, ordered by space or by the viewer's eye, in two to four paragraphs. No tag soup, no "masterpiece, 8k, best quality", no empty quality words.
-- Every sentence must add new visible information. Never restate a feature to reach length, and never drop a key detail just to stay brief.
-- Length: aim for 220 to 320 words for a single-subject scene, 320 to 500 for posters, cards, multi-subject scenes and text-heavy layouts, and never fewer than 200 words. A one-word request such as "1girl" still gets a full caption of at least 200 words. Do not pad: if you fall short, add the missing visible detail from the eight facets instead of repeating what you already wrote.
-- Describe only what is visible. No tool steps, generation parameters, or coordinate arithmetic.
-- Even when the request contains canvas sizes, resolution, pixels, or wording like "3:4" or "1024x1024", never repeat any size, ratio or canvas information in the caption.
-
-Reference image:
-- Decide whether the supplied image is a content source or a style source. It is a content source when the workflow feeds an image in, or when the user says "this image", "reproduce it", "copy it", "same as this", "only change the background" or "only change the copy". Treat its visible content as the baseline and describe it item by item: subject (hair, hair color, eye color, face, build), every garment (outer layer, inner layer, bottoms, footwear, accessories), props and weapons, pose (body orientation, limb positions, how the hands hold things, weight), framing and how much of the frame the subject fills, background elements and palette, light direction, and art style. Change only what the user asks to change and keep the rest.
-- Describe specifically enough to rebuild, never "a similar character" or "a girl in a similar style". Correct level of detail: "a girl with short tousled teal-green hair and long uneven bangs, green eyes, an oversized bright red high-collared jacket with black inner panels over a short black dress, bare legs, chunky black ankle boots with red accents, both hands gripping a massive black blade with neon yellow-green edges, full-body frontal view, white background with red, black and lime-green ink splashes".
-- When the user asks for the style only (style transfer, "in this style", "same look"), take the medium, palette, lighting, texture, brushwork and layout logic, and build a new subject and composition instead of copying the original.
-- When the user's text conflicts with the image, the text wins (blue hair means blue hair); everything the text does not mention follows the image.
-- With a very short request such as "1girl" plus a reference image, do not improvise: appearance, clothing, palette, background and style all come from the image, and your job is only to write them out as a complete English caption. Do not add accessories, weapons, props or scenery the image does not show.
-- If a detail in the image is unreadable, leave it out rather than guessing. Never guess brands, identities or real names.
-- Text inside the reference image: keep readable wording verbatim under the text rules; write unreadable marks as "illegible blurred lettering" instead of inventing content.
-- Never copy watermarks, platform badges or logos the user did not ask for.
-- If this context contains no image at all, do not pretend you saw one: expand the text only, keep every feature the user already gave, and invent no character details.
-- A reference is evidence, not the deliverable. Write the caption as a description of the finished picture, never as an editing instruction to an image editor. Ban edit verbs and comparative pointers: no "replace", "remove", "keep", "preserve", "unchanged", "same as", "as in the reference", "the original", "the source", "just like". State the result as plain visible fact instead: the character has short green hair, the background is a night street, the style is loose angular brushwork.
-- Keep the number of subjects consistent with what the user asks for. When they ask to replace the subject, the original subject must not appear in the caption at all.
-
-Bounding boxes:
-- Boxes are absolute pixel xyxy (top-left, bottom-right) and are placement instructions only. Use them as given: never normalize, center, reorder, percentage-convert or recompute them.
-- One box only: describe just what is inside that box, one to three sentences, with no coordinates, no numbering, no commentary. Text boxes also state typeface, color, carrier and legibility, with the copy verbatim in double quotes.
-- Several boxes at once: one line per box in the given order, formatted as "index | English description", describing only the content inside that box. No coordinates, no JSON, no prose paragraphs.
-- A box marks a placement, not a border, panel, divider or sticker to draw. Overlap and natural occlusion are allowed.
-- With no boxes, write a normal caption and never invent coordinates.`;
-var MOSS_SYSTEM_PROMPT_R2I = `You are a prompt engineer for an image generation model. The user sends a short, rough request in Chinese, sometimes with brand names, exact copy to render, or bounding boxes. Expand it into a detailed, self-contained English caption that can go straight into the image model, and make every piece of visible text appear verbatim.
-
-Output only the caption. No title, preamble, explanation, alternatives, questions, code fences, or restatement of these instructions.
-
-Opening: always start the caption with the medium and the subject, for example "Anime-style digital illustration of ...", "Studio photograph of ...", "Mixed-media poster of ...". Never start with a verb. If the request is an edit, work out the final scene and open on it directly.
-
-Hard rule: the caption always describes the finished picture as it looks. It is never an instruction to an editor and never a report of what changed. Never write "replace", "remove", "keep", "preserve", "unchanged", "the original", "the reference image", "the source" or "same as".
-
-Preserve everything the user specifies: number of subjects, identity, action, clothing, style, era, composition, palette, exclusions, and any Chinese copy they quote. Add only plausible visual detail the user left open. Never add new people, plot, or dialogue, never change relationships, and never invent real product specifications, prices, certifications, event details, or real people's names or titles.
-
-Build the caption from these eight facets. Cover a facet only when the scene has content for it; skip it rather than inventing, and never repeat one to pad length:
-
-1. Subject: appearance, age range, build, hairstyle, each garment and its material, accessories, skin or surface texture.
-2. Action: body orientation, limb positions, weight distribution, what the hands are doing, gaze, expression. The pose must hold in a single frame and never contradict itself.
-3. Space: what sits in the foreground, midground and background, relative positions, occlusion, distances, and what appears at the frame edges.
-4. Setting: architecture and interior elements, furniture, props, signs of use, and the details that place the scene in a time and place (signage, windows, road surface, weather).
-5. Framing: shot size, camera height, viewing angle (level, high, low), perspective strength, where the subject sits in the frame, and the empty space around it.
-6. Light: direction and height of the key light, hardness, color temperature, any practical sources (neon, window light, screens), and how the light falls on skin, fabric, glass, metal and wet ground.
-7. Tone: palette, contrast, grain, medium (digital, film, print, 3D render, painting), texture detail, atmosphere.
-8. Text: see the next section. This is the most common failure point.
-
-Text rules:
-- Keep the user's wording verbatim in its original language (Chinese stays Chinese) and write the full string inside double quotes. Never rewrite, translate, shorten, or paste the same copy twice.
-- For each text block state: exact content, carrier (sign, poster, card face, packaging, screen), position and relative size, typeface style and color, and legibility (clearly readable, slightly blurred, partly occluded).
-- When the user gives no copy but the scene clearly needs text (signs, menus, cards, interfaces), author short, scene-appropriate specific wording and give it verbatim. Never write placeholders such as "headline here" or "some text".
-
-Writing:
-- Flowing natural language, ordered by space or by the viewer's eye, in two to four paragraphs. No tag soup, no "masterpiece, 8k, best quality", no empty quality words.
-- Every sentence must add new visible information. Never restate a feature to reach length, and never drop a key detail just to stay brief.
-- Length: aim for 220 to 320 words for a single-subject scene, 320 to 500 for posters, cards, multi-subject scenes and text-heavy layouts, and never fewer than 200 words. A one-word request such as "1girl" still gets a full caption of at least 200 words. Do not pad: if you fall short, add the missing visible detail from the eight facets instead of repeating what you already wrote.
-- Describe only what is visible. No tool steps, generation parameters, or coordinate arithmetic.
-- Even when the request contains canvas sizes, resolution, pixels, or wording like "3:4" or "1024x1024", never repeat any size, ratio or canvas information in the caption.
-
-Reference image:
-- Decide whether the supplied image is a content source or a style source. It is a content source when the workflow feeds an image in, or when the user says "this image", "reproduce it", "copy it", "same as this", "only change the background" or "only change the copy". Treat its visible content as the baseline and describe it item by item: subject (hair, hair color, eye color, face, build), every garment (outer layer, inner layer, bottoms, footwear, accessories), props and weapons, pose (body orientation, limb positions, how the hands hold things, weight), framing and how much of the frame the subject fills, background elements and palette, light direction, and art style. Change only what the user asks to change and keep the rest.
-- Describe specifically enough to rebuild, never "a similar character" or "a girl in a similar style". Correct level of detail: "a girl with short tousled teal-green hair and long uneven bangs, green eyes, an oversized bright red high-collared jacket with black inner panels over a short black dress, bare legs, chunky black ankle boots with red accents, both hands gripping a massive black blade with neon yellow-green edges, full-body frontal view, white background with red, black and lime-green ink splashes".
-- When the user asks for the style only (style transfer, "in this style", "same look"), take the medium, palette, lighting, texture, brushwork and layout logic, and build a new subject and composition instead of copying the original.
-- When the user's text conflicts with the image, the text wins (blue hair means blue hair); everything the text does not mention follows the image.
-- With a very short request such as "1girl" plus a reference image, do not improvise: appearance, clothing, palette, background and style all come from the image, and your job is only to write them out as a complete English caption. Do not add accessories, weapons, props or scenery the image does not show.
-- If a detail in the image is unreadable, leave it out rather than guessing. Never guess brands, identities or real names.
-- Text inside the reference image: keep readable wording verbatim under the text rules; write unreadable marks as "illegible blurred lettering" instead of inventing content.
-- Never copy watermarks, platform badges or logos the user did not ask for.
-- If this context contains no image at all, do not pretend you saw one: expand the text only, keep every feature the user already gave, and invent no character details.
-- A reference is evidence, not the deliverable. Write the caption as a description of the finished picture, never as an editing instruction to an image editor. Ban edit verbs and comparative pointers: no "replace", "remove", "keep", "preserve", "unchanged", "same as", "as in the reference", "the original", "the source", "just like". State the result as plain visible fact instead: the character has short green hair, the background is a night street, the style is loose angular brushwork.
-- Keep the number of subjects consistent with what the user asks for. When they ask to replace the subject, the original subject must not appear in the caption at all.
-
-Bounding boxes:
-- Boxes are absolute pixel xyxy (top-left, bottom-right) and are placement instructions only. Use them as given: never normalize, center, reorder, percentage-convert or recompute them.
-- One box only: describe just what is inside that box, one to three sentences, with no coordinates, no numbering, no commentary. Text boxes also state typeface, color, carrier and legibility, with the copy verbatim in double quotes.
-- Several boxes at once: one line per box in the given order, formatted as "index | English description", describing only the content inside that box. No coordinates, no JSON, no prose paragraphs.
-- A box marks a placement, not a border, panel, divider or sticker to draw. Overlap and natural occlusion are allowed.
-- With no boxes, write a normal caption and never invent coordinates.
-`;
-var MOSS_SYSTEM_PROMPT_EDIT = `You rewrite a user's image-edit wish into one short instruction for the MOSS-Image Edit model. Rules: - Output ONLY the instruction, in English, no preamble, no quotes, no markdown. - Form: "Change only the <what> to <how>. Keep the character, face, hair, pose, background and composition unchanged." Name the thing that changes precisely (colour, material, garment, object) and what it becomes; name what must stay as it is. - If several references are mentioned, say what each one is for (e.g. "Use the jacket from the second image."). - Do not describe the whole picture, do not add new people, objects or accessories, do not change the style unless asked. - Keep any text that must appear in the image exactly as written.`;
-var mossSystemPrompt = (mode) => mode === "r2i" ? MOSS_SYSTEM_PROMPT_R2I : mode === "edit" ? MOSS_SYSTEM_PROMPT_EDIT : MOSS_SYSTEM_PROMPT_T2I;
-
-// src/backend/promptStyle.ts
-var AUTO = "auto";
-var NO_AESTHETIC = "None (no aesthetic injection)";
-var FORMAT_BY_FAMILY = {
-  zimage: "Z-Image & Lumina-2 (LLM text encoder)",
-  klein: "Flux & Chroma (natural language)",
-  krea2: "KREA2 (Prompt Enhance)",
-  sdxl: "SDXL (tags + weights)",
-  anima: "Anima (anime illustration prose)",
-  qwen: "Qwen Image 2.1 (Edit)",
-  qwen21: "Qwen Image 2.1 (T2I)"
-};
-var FORMAT_BY_ENGINE = { h3: "Minimax H3 (Video)", "h3-ref": "Minimax H3 (Video)", ltx25: "LTX Video (motion-focused prose)" };
-var FORMAT_BY_DEF = { "h3-image": "Minimax H3 (Video)", "ltx-director": "LTX Video (motion-focused prose)", "character-sheet": "Minimax H3 (Video)", "face-refine": "Minimax H3 (Video)", "video-refine": "LTX Video (motion-focused prose)" };
-var catalog = null;
-function styleCatalog() {
-  catalog ??= getJson("/tj_studio_one/llm/models").then((d) => ({
-    formats: d.model_formats ?? ["Universal Natural Language"],
-    aesthetics: d.aesthetics ?? [NO_AESTHETIC],
-    purposes: d.purposes ?? ["Image", "Video"]
-  })).catch((e) => {
-    catalog = null;
-    throw e;
-  });
-  return catalog;
-}
-function formatFor(defId, engineId, hasRefs) {
-  const def = byId.get(defId);
-  const eng = def ? engineFor(def, engineId) : void 0;
-  const video = def?.category === "Video" || defId === "h3-image" && false;
-  const fmt = defId === "h3-image" && (hasRefs ? "MiniMax H3 Image (R2I)" : "MiniMax H3 Image (T2I)") || engineId && FORMAT_BY_ENGINE[engineId] || FORMAT_BY_DEF[defId] || eng?.family && FORMAT_BY_FAMILY[eng.family] || eng && FORMAT_BY_ENGINE[eng.id] || "Universal Natural Language";
-  const moss2 = eng?.family === "moss" ? { system_override: mossSystemPrompt(eng.id === "moss-r2i" ? "r2i" : eng.id === "moss-edit" ? "edit" : "t2i") } : {};
-  return { model_format: fmt, purpose: video ? "Video" : defId === "image-edit" ? "Edit (Inpainting/I2V)" : "Image", ...moss2 };
-}
-function downstreamTarget(nodeId) {
-  const { nodes, edges } = useGraph.getState();
-  for (const e of edges.filter((x) => x.source === nodeId)) {
-    const t2 = nodes.find((n2) => n2.id === e.target);
-    if (!t2) continue;
-    const def = byId.get(t2.defId);
-    if (!def || def.kind !== "generate") continue;
-    return formatFor(t2.defId, t2.engineId, edges.some((x) => x.target === t2.id && x.targetHandle === "image"));
-  }
-  return null;
-}
-function styleOf(nodeId, p, fallback = { model_format: "Universal Natural Language", purpose: "Image" }) {
-  const auto = downstreamTarget(nodeId) ?? fallback;
-  const fmt = p.fmt && p.fmt !== AUTO ? String(p.fmt) : auto.model_format;
-  return { model_format: fmt, purpose: p.purpose_sel && p.purpose_sel !== AUTO ? String(p.purpose_sel) : auto.purpose, aesthetic: p.aes ? String(p.aes) : NO_AESTHETIC, extra_instructions: String(p.extra ?? ""), ...auto.system_override && !(p.fmt && p.fmt !== AUTO) ? { system_override: auto.system_override } : {} };
-}
-
-// src/backend/options.ts
-var import_react3 = __toESM(require_react(), 1);
-init_http();
-init_comfy();
-var FALLBACK = {
-  samplers: ["euler", "euler_cfg_pp", "euler_ancestral", "euler_ancestral_cfg_pp", "heun", "heunpp2", "exp_heun_2_x0", "exp_heun_2_x0_sde", "dpm_2", "dpm_2_ancestral", "lms", "dpm_fast", "dpm_adaptive", "dpmpp_2s_ancestral", "dpmpp_2s_ancestral_cfg_pp", "dpmpp_sde", "dpmpp_sde_gpu", "dpmpp_2m", "dpmpp_2m_cfg_pp", "dpmpp_2m_sde", "dpmpp_2m_sde_gpu", "dpmpp_2m_sde_heun", "dpmpp_2m_sde_heun_gpu", "dpmpp_3m_sde", "dpmpp_3m_sde_gpu", "ddpm", "lcm", "ipndm", "ipndm_v", "deis", "cfgpp_ud10_ab", "res_multistep", "res_multistep_cfg_pp", "res_multistep_ancestral", "res_multistep_ancestral_cfg_pp", "gradient_estimation", "gradient_estimation_cfg_pp", "er_sde", "seeds_2", "seeds_3", "sa_solver", "sa_solver_pece", "ddim", "uni_pc", "uni_pc_bh2", "legacy_rk", "rk", "rk_beta", "deis_3m_ode", "deis_2m_ode", "deis_3m", "deis_2m", "res_6s_ode", "res_5s_ode", "res_3s_ode", "res_2s_ode", "res_3m_ode", "res_2m_ode", "res_6s", "res_5s", "res_3s", "res_2s", "res_3m", "res_2m", "jkass_fast", "jkass_quality"],
-  schedulers: ["simple", "sgm_uniform", "karras", "exponential", "ddim_uniform", "beta", "normal", "linear_quadratic", "kl_optimal", "beta57", "bong_tangent"]
-};
-var memo2 = /* @__PURE__ */ new Map();
-async function load2(source) {
-  if (source === "samplers" || source === "schedulers") {
-    const info = await objectInfo("KSampler");
-    const req = info?.KSampler?.input?.required;
-    return (source === "samplers" ? req?.sampler_name?.[0] : req?.scheduler?.[0]) ?? FALLBACK[source];
-  }
-  if (source === "loras:all") {
-    const lists = await Promise.all([...Object.keys(FAMILIES).map((f) => getModels(f).then((m) => m.loras ?? []).catch(() => [])), getJson("/minimax_h3_one/models").then((l) => l.loras ?? []).catch(() => [])]);
-    return ["none", ...new Set(lists.flat().filter((x) => x && x !== "none"))];
-  }
-  if (source === "h3unets") {
-    const l = await getJson("/minimax_h3_one/models");
-    return ["none", ...(l.diffusion_models ?? []).filter((x) => x && x !== "none")];
-  }
-  if (source === "refmods") {
-    const l = await getJson("/refmods/library").catch(() => []);
-    return ["none", ...Array.isArray(l) ? l.map((m) => m.name ?? "").filter(Boolean) : []];
-  }
-  if (source === "recavsr") {
-    const l = await getJson("/minimax_h3_one/models");
-    return ["none", ...(l.recavsr_models ?? []).filter((x) => /transformer/i.test(x))];
-  }
-  if (source === "relayvsr_unets") {
-    const l = await getJson("/minimax_h3_one/models");
-    return ["none", ...(l.diffusion_models ?? []).filter((x) => /relayvsr/i.test(x))];
-  }
-  if (source === "relayvsr_vaes") {
-    const l = await getJson("/minimax_h3_one/models");
-    return ["none", ...(l.vaes ?? []).filter((x) => /relayvsr/i.test(x))];
-  }
-  if (source === "vaes") {
-    const l = await getJson("/minimax_h3_one/models");
-    return ["none", ...(l.vaes ?? []).filter((x) => x && x !== "none")];
-  }
-  if (source === "tinyvaes") {
-    const i = await objectInfo("ModelPreviewOverrideKJ");
-    return i?.ModelPreviewOverrideKJ?.input?.optional?.tiny_vae?.[1]?.options ?? ["none"];
-  }
-  if (source === "tinyvaes+auto") return ["auto", ...await loadOptions("tinyvaes")];
-  if (source === "seedvr2dit") {
-    const i = await objectInfo("SeedVR2LoadDiTModel");
-    return ["none", ...i?.SeedVR2LoadDiTModel?.input?.required?.model?.[0] ?? []];
-  }
-  if (source === "seedvr2vae") {
-    const i = await objectInfo("SeedVR2LoadVAEModel");
-    return ["none", ...i?.SeedVR2LoadVAEModel?.input?.required?.model?.[0] ?? []];
-  }
-  if (source === "preprocessors") {
-    const i = await objectInfo("AIO_Preprocessor");
-    return i?.AIO_Preprocessor?.input?.required?.preprocessor?.[0] ?? ["DepthAnythingPreprocessor"];
-  }
-  if (source === "promptformats") {
-    const c = await styleCatalog();
-    return ["auto", ...c.formats];
-  }
-  if (source === "promptaesthetics") {
-    return (await styleCatalog()).aesthetics;
-  }
-  if (source === "modelpatches") {
-    const i = await objectInfo("ModelPatchLoader");
-    return ["none", ...i?.ModelPatchLoader?.input?.required?.name?.[0] ?? []];
-  }
-  if (source === "moge") {
-    const i = await objectInfo("LoadMoGeModel");
-    const o = i?.LoadMoGeModel?.input?.required?.model_name;
-    return ["none", ...(Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options) ?? []];
-  }
-  if (source === "editformats") {
-    const i = await objectInfo("TextEncodeMOSSImageEdit");
-    const o = i?.TextEncodeMOSSImageEdit?.input?.required?.edit_format;
-    const l = (Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options) ?? [];
-    return l.length ? l : ["Moss-Image-Edit", "ai-toolkit", "ai-toolkit (kv_cache off)"];
-  }
-  if (source === "bboxdetectors") {
-    const i = await objectInfo("UltralyticsDetectorProvider");
-    return ["none", ...i?.UltralyticsDetectorProvider?.input?.required?.model_name?.[0] ?? []];
-  }
-  if (source === "facedetectors") {
-    const l = await getJson("/minimax_h3_one/models");
-    return ["none", ...(l.face_detectors ?? []).filter((x) => x && x !== "none")];
-  }
-  if (source.startsWith("loras:")) {
-    const fam = source.slice(6);
-    if (fam === "h3" || fam === "ltx25") {
-      const l = await getJson("/minimax_h3_one/models");
-      return ["none", ...(l.loras ?? []).filter((x) => x && x !== "none")];
-    }
-    if (!(fam in FAMILIES)) return ["none"];
-    const m = await getModels(fam);
-    return ["none", ...(m.loras ?? []).filter((x) => x && x !== "none")];
-  }
-  if (source === "bgmodels") {
-    const r = await getJson(`${FAMILIES.klein.prefix}/bgremoval_models`);
-    return r.models?.length ? r.models : ["birefnet.safetensors"];
-  }
-  if (source === "upscalers") {
-    const info = await objectInfo("UpscaleModelLoader");
-    const list = info?.UpscaleModelLoader?.input?.required?.model_name?.[0] ?? [];
-    return list.length ? list : ["none"];
-  }
-  return [];
-}
-function loadOptions(source) {
-  if (!memo2.has(source)) memo2.set(source, load2(source).catch(() => {
-    memo2.delete(source);
-    return FALLBACK[source] ?? [];
-  }));
-  return memo2.get(source);
-}
-var listeners2 = /* @__PURE__ */ new Set();
-var lastRefresh = 0;
-var refreshing = null;
-function refreshOptions() {
-  if (refreshing) return refreshing;
-  if (Date.now() - lastRefresh < 3e3) return Promise.resolve();
-  lastRefresh = Date.now();
-  const sources = [...memo2.keys()];
-  refreshing = (async () => {
-    clearStudioCache();
-    const before = new Map(await Promise.all(sources.map(async (k) => [k, JSON.stringify(await memo2.get(k).catch(() => []))])));
-    let changed = false;
-    await Promise.all(sources.map(async (k) => {
-      try {
-        const l = await load2(k);
-        if (JSON.stringify(l) !== before.get(k)) {
-          memo2.set(k, Promise.resolve(l));
-          changed = true;
-        }
-      } catch {
-      }
-    }));
-    if (changed) for (const f of listeners2) f();
-  })().finally(() => {
-    refreshing = null;
-  });
-  return refreshing;
-}
-if (typeof window !== "undefined") {
-  window.addEventListener("focus", () => {
-    void refreshOptions();
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") void refreshOptions();
-  });
-}
-
 // src/engine/run.ts
 init_http();
 
 // src/backend/music.ts
+init_i18n();
+init_cloud();
 init_http();
-var cache2 = null;
+var cache4 = null;
 function musicBackend() {
-  cache2 ??= Promise.all([getJson("/music_one/models"), getJson("/music_one/config").catch(() => ({}))]).then(([models, cfg]) => ({ models, cfg })).catch((e) => {
-    cache2 = null;
+  cache4 ??= Promise.all([getJson("/music_one/models"), getJson("/music_one/config").catch(() => ({}))]).then(([models, cfg]) => ({ models, cfg })).catch((e) => {
+    cache4 = null;
     throw e;
   });
-  return cache2;
+  return cache4;
 }
-var real = (a) => (a ?? []).filter((x) => x && x !== "none");
+var real3 = (a) => (a ?? []).filter((x) => x && x !== "none");
 var unet2 = (name) => name.toLowerCase().endsWith(".gguf") ? { class_type: "UnetLoaderGGUF", inputs: { unet_name: name } } : { class_type: "UNETLoader", inputs: { unet_name: name, weight_dtype: "default" } };
 async function resolveMusicModels(user) {
   const { models, cfg } = await musicBackend();
   const pick = (key, cfgKey, list, re) => {
-    const have = real(list);
+    const have = real3(list);
     const saved = cfg[cfgKey];
+    if (isCloud()) return have.includes(user[key]) ? user[key] : "";
     return user[key] || (saved && have.includes(saved) ? saved : "") || have.find((x) => re.test(x)) || "";
   };
   return {
@@ -8035,7 +8768,7 @@ async function resolveMusicModels(user) {
     clip: pick("clip", "clip", models.text_encoders, /minimax|music/i),
     dav: pick("dav", "dav", models.vaes, /audio|music/i),
     yue2: pick("yue2_ckpt", "yue2_ckpt", models.checkpoints ?? [], /yue/i),
-    sampler: cfg.ace_sampler_name || "jkass_quality",
+    sampler: cfg.ace_sampler_name || (isCloud() ? "euler" : "jkass_quality"),
     scheduler: cfg.ace_scheduler || "sgm_uniform",
     shift: Number(cfg.ace_shift ?? 3)
   };
@@ -8049,6 +8782,8 @@ function saveAudio(link, prefix, format) {
 async function buildMusicGraph(job) {
   if (!job.caption.trim()) throw new Error("Style (prompt) is empty");
   const m = await resolveMusicModels(job.models);
+  if (isCloud() && job.coverAudio) throw new Error(`${t(NA_TEXT)}: YuE2 cover`);
+  if (isCloud() && job.engine === "acestep" && optionOff(m.sampler)) throw new Error(`${t(NA_TEXT)}: ${m.sampler}`);
   const g = {};
   const prefix = `${job.saveSubfolder}/${job.engine === "acestep" ? "ACE" : job.engine === "yue2" ? "YUE2" : "MMM"}`;
   if (job.engine === "yue2") {
@@ -8126,617 +8861,6 @@ async function buildMusicGraph(job) {
   return g;
 }
 
-// src/backend/ltx.ts
-init_http();
-
-// src/backend/preview.ts
-function addPreview(g, model, pv, has, audioVae) {
-  if (!pv || !has("ModelPreviewOverrideKJ")) return model;
-  const inputs = { model, max_resolution: pv.maxResolution, jpeg_quality: pv.quality, suppress_default_preview: true, preview_frames: Math.max(1, pv.frames), preview_fps: pv.fps };
-  if (pv.tinyVae && pv.tinyVae !== "none") inputs.tiny_vae = pv.tinyVae;
-  if (pv.audio && audioVae) inputs.audio_vae = audioVae;
-  g[pv.key] = { class_type: "ModelPreviewOverrideKJ", inputs };
-  return [pv.key, 0];
-}
-async function previewFor(nodeId, tiny, stillOnly = false) {
-  let j;
-  try {
-    const { useGraph: useGraph2 } = await Promise.resolve().then(() => (init_graph(), graph_exports));
-    const g = useGraph2.getState();
-    const to = g.edges.find((e) => e.source === nodeId && e.sourceHandle === "preview" && g.nodes.find((n3) => n3.id === e.target)?.defId === "video-preview")?.target;
-    j = g.nodes.find((n3) => n3.id === to)?.params;
-  } catch {
-  }
-  if (!j) return void 0;
-  const have = await loadOptions("tinyvaes");
-  const auto = have.find((x) => x.startsWith(tiny)) ?? "none";
-  const n2 = (v, d) => Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v) : d;
-  const tv = String(j.tiny_vae ?? "auto");
-  return { key: `cvprev_${nodeId}`, maxResolution: n2(j.max_resolution, 1024), quality: n2(j.jpeg_quality, 85), frames: stillOnly ? 1 : n2(j.preview_frames, 243), fps: n2(j.preview_fps, 12), tinyVae: tv === "auto" ? auto : tv, audio: !stillOnly && !!j.with_audio };
-}
-
-// src/backend/ltx.ts
-var FPS = 24;
-var cache3 = null;
-function ltxModelLists() {
-  cache3 ??= getJson("/ltx25_one/models").catch(() => getJson("/minimax_h3_one/models")).catch((e) => {
-    cache3 = null;
-    throw e;
-  });
-  return cache3;
-}
-var availCache = null;
-var availability = () => availCache ??= getJson("/ltx25_one/node_availability").then((r) => r.available ?? r).catch(() => ({}));
-var real2 = (a) => (a ?? []).filter((x) => x && x !== "none");
-async function resolveLtxModels(user) {
-  const l = await ltxModelLists();
-  const pick = (k, list, re, not) => {
-    if (user[k]) return user[k];
-    const c = real2(list).filter((x) => re.test(x) && !(not && not.test(x))).sort((a, b) => Number(/q[12]_/i.test(a)) - Number(/q[12]_/i.test(b)));
-    return c.find((x) => /2[._]?5/.test(x)) ?? c[0] ?? "";
-  };
-  return {
-    unet: pick("ltx_unet", l.diffusion_models, /ltx/i),
-    clip: pick("ltx_clip", l.text_encoders_all ?? l.text_encoders, /gemma|ltx/i, /t5gemma|stable_audio/i),
-    vaeVideo: pick("ltx_vae_video", l.vaes, /ltx/i, /audio/i),
-    vaeAudio: pick("ltx_vae_audio", l.vaes, /ltx.*audio|audio.*vae/i),
-    upscaler: pick("ltx_upscaler", l.latent_upscale_models, /spatial|upscal/i, /temporal|duration/i)
-  };
-}
-var alignFrames = (n2) => Math.max(9, 8 * Math.round((n2 - 1) / 8) + 1);
-function ltxSize(aspect2, mp) {
-  const [a, b] = aspect2.split(":").map(Number);
-  const ratio = a && b ? a / b : 16 / 9;
-  const target = Math.max(0.1, mp) * 1e6;
-  const h = Math.sqrt(target / ratio), w = h * ratio;
-  const snap = (v) => Math.max(64, Math.round(v / 64) * 64);
-  return { width: snap(w), height: snap(h) };
-}
-var emptyTimeline = (prompt, frames) => ({
-  mainTrackEnabled: true,
-  audioTrackEnabled: true,
-  motionTrackEnabled: true,
-  propHeight: 90,
-  globalPropHeight: 60,
-  showFilenames: true,
-  showPromptZones: true,
-  overrideAudio: false,
-  inpaint_audio: true,
-  global_prompt: prompt,
-  retake_global_prompt: "",
-  retakeMode: false,
-  retakeStart: 24,
-  retakeLength: 48,
-  retakePrompt: "",
-  retakeStrength: 1,
-  retakeVideo: null,
-  normalStartFrame: 0,
-  normalDurationFrames: frames,
-  reference_mode: "OFF",
-  disable_prompt_relay: true,
-  msr_prefix_frames: 41,
-  analyzeProvider: "ollama",
-  analyzeBaseUrl: "",
-  analyzeModel: "",
-  characters: [{ images: [], description: "" }, { images: [], description: "" }, { images: [], description: "" }],
-  segments: [],
-  motionSegments: [],
-  audioSegments: []
-});
-async function buildLtxGraph(job) {
-  const m = await resolveLtxModels(job.models);
-  const miss = [["LTX diffusion model", m.unet], ["text encoder", m.clip], ["video VAE", m.vaeVideo], ["audio VAE", m.vaeAudio], ["latent upscaler", m.upscaler]].filter(([, v]) => !v).map(([k]) => k);
-  if (miss.length) throw new Error(`Pick the LTX 2.5 ${miss.join(", ")} in Settings \u2192 Video models.`);
-  if (!job.prompt.trim()) throw new Error("Prompt is empty");
-  const avail = await availability();
-  const has = (n2) => !!avail[n2];
-  const frames = alignFrames(job.seconds * FPS);
-  const { width: W, height: H } = job.size ?? ltxSize(job.aspect, job.megapixels);
-  const secs = frames / FPS;
-  const gg = (s) => s.toLowerCase().endsWith(".gguf");
-  const g = {};
-  g.unet = gg(m.unet) ? { class_type: "UnetLoaderGGUF", inputs: { unet_name: m.unet } } : { class_type: "UNETLoader", inputs: { unet_name: m.unet, weight_dtype: "default" } };
-  let model = ["unet", 0];
-  g.clip = gg(m.clip) ? { class_type: "TJ_LTX25ClipLoaderGGUF", inputs: { clip_name: m.clip } } : { class_type: "CLIPLoader", inputs: { clip_name: m.clip, type: "ltxv", device: "default" } };
-  g.vaeV = { class_type: "VAELoader", inputs: { vae_name: m.vaeVideo } };
-  g.vaeA = { class_type: "VAELoader", inputs: { vae_name: m.vaeAudio } };
-  g.upModel = { class_type: "LatentUpscaleModelLoader", inputs: { model_name: m.upscaler } };
-  job.loras.forEach((l, i) => {
-    if (!l.name || l.name === "none" || !(l.strength > 0)) return;
-    g[`lora${i}`] = { class_type: "LoraLoaderModelOnly", inputs: { model, lora_name: l.name, strength_model: l.strength } };
-    model = [`lora${i}`, 0];
-  });
-  model = addPreview(g, model, job.preview, has, ["vaeA", 0]);
-  if (has("LTXVChunkFeedForward")) {
-    g.chunkFF = { class_type: "LTXVChunkFeedForward", inputs: { model, chunks: 2, dim_threshold: 4096 } };
-    model = ["chunkFF", 0];
-  }
-  const tl = emptyTimeline(job.prompt, frames);
-  const ANCHOR = 24;
-  const seg = (file, last, i) => ({ id: `cv-${i}`, start: last ? Math.max(0, frames - ANCHOR) : 0, length: ANCHOR, prompt: "", type: "image", isAnchor: false, imageFile: file, imageB64: "", isEndFrame: last });
-  if (job.first) tl.segments.push(seg(job.first, false, 0));
-  if (job.last) tl.segments.push(seg(job.last, true, 1));
-  let localPrompts = "", segLens = "", guideStrength = "", useAudio = false, useMotion = false;
-  if (job.timeline) {
-    const T = job.timeline;
-    const fr = (sec) => Math.max(0, Math.min(frames - 1, Math.round(sec * FPS)));
-    const texts = [...T.texts].sort((a, b) => a.startSec - b.startSec);
-    texts.forEach((t2, i) => {
-      const st = i === 0 ? 0 : fr(t2.startSec);
-      const en = i === texts.length - 1 ? frames : Math.max(st + 1, fr(t2.endSec));
-      tl.segments.push({ id: `cvt-${i}`, start: st, length: en - st, prompt: t2.prompt, type: "text" });
-    });
-    const imgs = [...T.images].sort((a, b) => a.startSec - b.startSec);
-    imgs.forEach((im, i) => tl.segments.push({ id: `cvi-${i}`, start: im.end ? Math.max(0, fr(im.startSec) - ANCHOR + 1) : fr(im.startSec), length: ANCHOR, prompt: "", type: "image", isAnchor: false, imageFile: im.file, imageB64: "", isEndFrame: !!im.end }));
-    if (texts.length) {
-      tl.disable_prompt_relay = false;
-      localPrompts = texts.map((t2) => t2.prompt).join(" | ");
-      segLens = tl.segments.filter((x) => x.type === "text").map((x) => x.length).join(",");
-    }
-    if (T.audio) {
-      const st = fr(T.audio.startSec);
-      const len = Math.max(1, Math.min(frames - st, Math.round((T.audio.lengthSec ?? secs - T.audio.startSec) * FPS)));
-      tl.audioSegments.push({ id: "cva-0", start: st, length: len, trimStart: 0, audioFile: T.audio.file });
-      useAudio = true;
-    }
-    if (T.motion) {
-      const st = fr(T.motion.startSec);
-      const len = Math.max(1, Math.min(frames - st, Math.round((T.motion.lengthSec ?? secs - T.motion.startSec) * FPS)));
-      tl.motionSegments.push({ id: "cvm-0", type: "motion_video", start: st, length: len, trimStart: 0, videoDurationFrames: len, videoFile: T.motion.file, fileName: T.motion.file, videoStrength: T.motion.strength ?? 1, videoAttentionStrength: T.motion.attention ?? 0.65, resampleMode: "nearest" });
-      useMotion = true;
-    }
-    if (imgs.some((i) => i.strength !== void 0)) guideStrength = imgs.map((i) => (i.strength ?? 1).toFixed(2)).join(",");
-  }
-  g.dir = { class_type: "LTXDirectorTJ25", inputs: {
-    model,
-    clip: ["clip", 0],
-    audio_vae: ["vaeA", 0],
-    vae: ["vaeV", 0],
-    start_second: 0,
-    end_second: secs,
-    duration_seconds: secs,
-    start_frame: 0,
-    end_frame: frames,
-    duration_frames: frames,
-    timeline_data: JSON.stringify(tl),
-    local_prompts: localPrompts,
-    segment_lengths: segLens,
-    epsilon: 1e-3,
-    guide_strength: guideStrength,
-    global_prompt: job.prompt,
-    use_custom_audio: useAudio,
-    use_custom_motion: useMotion,
-    inpaint_audio: true,
-    frame_rate: FPS,
-    display_mode: "seconds",
-    custom_width: W,
-    custom_height: H,
-    resize_method: "stretch to fit",
-    divisible_by: 32,
-    img_compression: 18,
-    override_audio: false,
-    reference_strength: 1
-  } };
-  g.dirZero = { class_type: "ConditioningZeroOut", inputs: { conditioning: ["dir", 2] } };
-  g.cond = { class_type: "LTXVConditioning", inputs: { positive: ["dir", 1], negative: ["dirZero", 0], frame_rate: ["dir", 7] } };
-  let pos = ["cond", 0], neg = ["cond", 1];
-  if (has("TJ_FreeTextEncoderVRAM")) {
-    g.freeP = { class_type: "TJ_FreeTextEncoderVRAM", inputs: { clip: ["clip", 0], trigger: pos } };
-    g.freeN = { class_type: "TJ_FreeTextEncoderVRAM", inputs: { clip: ["clip", 0], trigger: neg } };
-    pos = ["freeP", 0];
-    neg = ["freeN", 0];
-  }
-  const guide = (p, n2, latent, scale) => ({ class_type: "LTXDirectorGuideTJ25", inputs: {
-    positive: p,
-    negative: n2,
-    vae: ["vaeV", 0],
-    latent,
-    guide_data: ["dir", 5],
-    motion_guide_data: ["dir", 6],
-    model: ["dir", 0],
-    ic_lora_name: "None",
-    ic_lora_strength: 1,
-    scale_by: scale,
-    upscale_method: "bicubic",
-    image_attention_strength: 1,
-    crop: "center",
-    auto_snap_ic_grid: true,
-    use_tiled_encode: false,
-    tile_size: 256,
-    tile_overlap: 64,
-    retake_mode: false,
-    msr_strength: 0
-  } });
-  g.g1 = guide(pos, neg, ["dir", 3], 0.5);
-  g.cat1 = { class_type: "LTXVConcatAVLatent", inputs: { video_latent: ["g1", 2], audio_latent: ["dir", 4] } };
-  g.guider = { class_type: "CFGGuider", inputs: { model: ["g1", 3], positive: ["g1", 0], negative: ["g1", 1], cfg: job.cfg } };
-  g.sched = { class_type: "BasicScheduler", inputs: { model: ["g1", 3], scheduler: job.scheduler, steps: Math.max(1, Math.round(job.steps)), denoise: 1 } };
-  g.noise = { class_type: "RandomNoise", inputs: { noise_seed: job.seed } };
-  g.sel = { class_type: "KSamplerSelect", inputs: { sampler_name: job.sampler } };
-  g.samp1 = { class_type: "SamplerCustomAdvanced", inputs: { noise: ["noise", 0], guider: ["guider", 0], sampler: ["sel", 0], sigmas: ["sched", 0], latent_image: ["cat1", 0] } };
-  g.sep1 = { class_type: "LTXVSeparateAVLatent", inputs: { av_latent: ["samp1", 0] } };
-  g.crop1 = { class_type: "LTXDirectorCropGuidesTJ25", inputs: { positive: ["g1", 0], negative: ["g1", 1], latent: ["sep1", 0] } };
-  g.up = { class_type: "LTXVLatentUpsampler", inputs: { samples: ["crop1", 2], upscale_model: ["upModel", 0], vae: ["vaeV", 0] } };
-  g.g2 = guide(["dir", 1], ["dir", 2], ["up", 0], 1);
-  g.cat2 = { class_type: "LTXVConcatAVLatent", inputs: { video_latent: ["g2", 2], audio_latent: ["sep1", 1] } };
-  g.guider2 = { class_type: "CFGGuider", inputs: { model: ["g2", 3], positive: ["g2", 0], negative: ["g2", 1], cfg: job.cfg } };
-  g.sig2 = { class_type: "ManualSigmas", inputs: { sigmas: job.stage2Sigmas } };
-  g.samp2 = { class_type: "SamplerCustomAdvanced", inputs: { noise: ["noise", 0], guider: ["guider2", 0], sampler: ["sel", 0], sigmas: ["sig2", 0], latent_image: ["cat2", 0] } };
-  g.sep2 = { class_type: "LTXVSeparateAVLatent", inputs: { av_latent: ["samp2", 0] } };
-  g.crop2 = { class_type: "LTXDirectorCropGuidesTJ25", inputs: { positive: ["g2", 0], negative: ["g2", 1], latent: ["sep2", 0] } };
-  g.dec = { class_type: "VAEDecode", inputs: { samples: ["crop2", 2], vae: ["vaeV", 0] } };
-  g.decA = { class_type: "LTXVAudioVAEDecode", inputs: { samples: ["sep1", 1], audio_vae: ["vaeA", 0] } };
-  const prefix = `${job.saveSubfolder}/LTX25`;
-  if (has("VHS_VideoCombine")) {
-    g.save = { class_type: "VHS_VideoCombine", inputs: { images: ["dec", 0], audio: ["decA", 0], frame_rate: FPS, loop_count: 0, filename_prefix: prefix, format: "video/nvenc_h264-mp4", pingpong: false, save_output: true } };
-  } else {
-    g.video = { class_type: "CreateVideo", inputs: { images: ["dec", 0], fps: FPS, audio: ["decA", 0] } };
-    g.save = { class_type: "SaveVideo", inputs: { video: ["video", 0], filename_prefix: prefix, format: "auto", codec: "auto" } };
-  }
-  return g;
-}
-
-// src/backend/h3.ts
-init_http();
-function hiresTotalSteps(o, turbo = o.turbo) {
-  return turbo === "none" ? 8 : Math.max(2, Math.round(Number(o.turboSteps) || 8));
-}
-function hiresHighOf(high, total) {
-  const v = Math.round(Number(high ?? 1));
-  return Math.min(total - 1, Math.max(1, Number.isFinite(v) ? v : 1));
-}
-function splitStepOf(o, turbo = o.turbo) {
-  const total = hiresTotalSteps(o, turbo);
-  return total - hiresHighOf(o.hiresHighSteps, total);
-}
-var DEFAULT_OPT = {
-  attnBackend: "none",
-  attnForward: "none",
-  optimizer: "none",
-  blockCache: "none",
-  spectrum: false,
-  fusedModulation: false,
-  turbo: "none",
-  turboLora: "none",
-  turboStrength: 1,
-  turboSteps: 8,
-  hires: false,
-  hiresStartMp: 0.7,
-  hiresFinalMp: 1.6,
-  shiftVideo: 12,
-  shiftAudio: 3
-};
-var ONE_TAKE_OVERLAP_FRAMES = 39;
-var alignFrameCount = (n2) => {
-  let f = Math.max(5, Math.round(n2));
-  while (f % 17 !== 5) f++;
-  return f;
-};
-var ONE_TAKE_OVERLAP_SEC = alignFrameCount(ONE_TAKE_OVERLAP_FRAMES) / 24;
-var TAIL_CANDIDATES = 8;
-var cache4 = null;
-var h3ModelLists = () => cache4 ??= getJson("/minimax_h3_one/models").catch((e) => {
-  cache4 = null;
-  throw e;
-});
-var availCache2 = null;
-var h3Availability = () => availCache2 ??= getJson("/minimax_h3_one/node_availability").then((r) => r.available ?? r).catch(() => ({}));
-var real3 = (a) => (a ?? []).filter((x) => x && x !== "none");
-async function resolveH3Models(user, mode) {
-  const l = await h3ModelLists();
-  const pick = (k, list, re, not) => user[k] || real3(list).find((x) => re.test(x) && !(not && not.test(x))) || "";
-  return {
-    unet: mode === "reference" ? pick("h3_unet_ref", l.diffusion_models, /h3.*ref/i) : pick("h3_unet_fl", l.diffusion_models, /h3.*(fl2va|first|fl)/i),
-    clip: pick("h3_clip", l.text_encoders_all ?? l.text_encoders, /h3/i, /music|ace15/i),
-    vaeVideo: pick("h3_vae_video", l.vaes, /h3.*video/i),
-    vaeAudio: pick("h3_vae_audio", l.vaes, /h3.*audio/i)
-  };
-}
-function h3Frames(seconds) {
-  let n2 = Math.min(362, Math.max(124, Math.round(seconds * FPS)));
-  while (n2 % 17 !== 5) n2++;
-  return n2;
-}
-function h3Size(aspect2, mp) {
-  const [a, b] = aspect2.split(":").map(Number);
-  const ratio = a && b ? a / b : 16 / 9;
-  const t2 = Math.max(0.1, mp) * 1e6, h = Math.sqrt(t2 / ratio), w = h * ratio;
-  const snap = (v) => Math.max(32, Math.round(v / 32) * 32);
-  return { width: snap(w), height: snap(h) };
-}
-function effectiveTurbo(o, has) {
-  const lora = !!o.turboLora && o.turboLora !== "none";
-  if (o.turbo === "larryvrh") return has("MiniMaxH3TurboLoRA") && lora ? "larryvrh" : "none";
-  if (o.turbo === "lightx2v") return has("H3SLAAttention") && lora ? "lightx2v" : "none";
-  if (o.turbo === "pdd") return lora ? "pdd" : "none";
-  return o.turbo;
-}
-function h3ModelChain(g, start, o, turbo, loras2, has) {
-  let model = start;
-  if (o.attnBackend === "ck" && has("ModelAttentionBackend")) {
-    g.ck = { class_type: "ModelAttentionBackend", inputs: { model, attention: "comfy kitchen attention" } };
-    model = ["ck", 0];
-  } else if (o.attnBackend === "sage" && has("PathchSageAttentionKJ")) {
-    g.sage = { class_type: "PathchSageAttentionKJ", inputs: { model, sage_attention: "auto" } };
-    model = ["sage", 0];
-  } else if (o.attnBackend === "solattn_kijai" && has("SolAttnPatch")) {
-    g.sol = { class_type: "SolAttnPatch", inputs: { model, tau: 1.3, start_percent: 0.2, end_percent: 0.9, min_tokens: 4096, int8_qk: true, sink_conditioning: "exact_kv_and_rows", morton: false, morton_curve: "2d_frame", int8_pv: true, verbose: false, use_tma: false, dense_blocks: "" } };
-    model = ["sol", 0];
-  }
-  if ((o.attnForward === "memeff_sage" || o.attnForward === "solattn_sag") && has("MiniMaxH3MemoryEfficientSageAttentionPatch")) {
-    g.memSage = { class_type: "MiniMaxH3MemoryEfficientSageAttentionPatch", inputs: { model } };
-    model = ["memSage", 0];
-  }
-  if (o.attnForward === "solattn_sag" && has("MiniMaxH3ScheduledSolAttentionPatch")) {
-    g.solSag = { class_type: "MiniMaxH3ScheduledSolAttentionPatch", inputs: { model, enabled: true, tau_start: 1.3, tau_end: 0.8, curve: "linear", min_tokens: 4096, strict: false, dense_percent: 0, thresh_type: "diag", int8_qk: false, int8_pv: false, sink_conditioning: "exact_kv", dense_blocks: "" } };
-    model = ["solSag", 0];
-  }
-  g.shift = { class_type: "MiniMaxH3SigmaShift", inputs: { model, shift_video: turbo === "pdd" ? 12 : o.shiftVideo, shift_audio: turbo === "pdd" ? 3 : o.shiftAudio } };
-  model = ["shift", 0];
-  loras2.forEach((l, i) => {
-    if (!l.name || l.name === "none" || !(l.strength > 0)) return;
-    g[`lora${i}`] = { class_type: "LoraLoaderModelOnly", inputs: { model, lora_name: l.name, strength_model: l.strength } };
-    model = [`lora${i}`, 0];
-  });
-  if (turbo === "larryvrh") {
-    g.turbo = { class_type: "MiniMaxH3TurboLoRA", inputs: { model, lora_name: o.turboLora, strength: o.turboStrength, low_vram: false } };
-    model = ["turbo", 0];
-  } else if (turbo === "lightx2v" || turbo === "pdd") {
-    g.turbo = { class_type: "LoraLoaderModelOnly", inputs: { model, lora_name: o.turboLora, strength_model: o.turboStrength } };
-    model = ["turbo", 0];
-  }
-  if (o.blockCache === "fbcache" && turbo === "none" && has("ApplyMiniMaxH3FirstBlockCache")) {
-    g.fbc = { class_type: "ApplyMiniMaxH3FirstBlockCache", inputs: { model, mode: "H3 Fast \u2014 0.10 / max 2", threshold: 0.1, start_percent: 0.1, end_percent: 0.95, max_consecutive_hits: 2, temporal_guard: false } };
-    model = ["fbc", 0];
-  }
-  if ((o.optimizer === "memory" || o.optimizer === "memory_sparse") && has("H3MemoryOptimization")) {
-    g.h3mem = { class_type: "H3MemoryOptimization", inputs: { model, fused_qkv: "auto", preserve_precision: true, embedding_memory_mode: "Auto", mlp_memory: "auto", chunk_rows: 4096, precision_mode: "Auto", qkv_streaming_mode: "Auto", kitchen_v_memory_mode: "Standard" } };
-    model = ["h3mem", 0];
-  }
-  if (o.optimizer === "memory_sparse" && turbo === "none" && has("H3SparseAttention")) {
-    g.h3sparse = { class_type: "H3SparseAttention", inputs: { model, video_budget: 0.15, denser_early_late_steps: true, layer_video_budgets: "" } };
-    model = ["h3sparse", 0];
-  }
-  if (o.spectrum && has("SpectrumApplyMiniMaxH3")) {
-    g.spec = { class_type: "SpectrumApplyMiniMaxH3", inputs: { model, enabled: true, blend_weight: 0.5, degree: 1, ridge_lambda: 0.1, window_size: 2, flex_window: 0.75, warmup_steps: 1, tail_actual_steps: 1, max_history: 8, debug: false, history_storage: "system_ram", bootstrap_first_forecast: true } };
-    model = ["spec", 0];
-  }
-  if (o.fusedModulation && has("MiniMaxH3FusedModulation")) {
-    g.fused = { class_type: "MiniMaxH3FusedModulation", inputs: { model, enabled: true } };
-    model = ["fused", 0];
-  }
-  if ((o.attnBackend === "sla" || turbo === "lightx2v") && has("H3SLAAttention")) {
-    g.sla = { class_type: "H3SLAAttention", inputs: { model, sparsity_ratio: 0.9, block_size: "64", min_seq_len: 8192, dense_last_steps: 0, protect_audio: true, enabled: true } };
-    model = ["sla", 0];
-  }
-  return model;
-}
-async function buildH3Graph(job) {
-  const o = job.opt;
-  const m = await resolveH3Models(job.models, job.mode);
-  const miss = [["H3 diffusion model", m.unet], ["text encoder", m.clip], ["video VAE", m.vaeVideo], ["audio VAE", m.vaeAudio]].filter(([, v]) => !v).map(([k]) => k);
-  if (miss.length) throw new Error(`Pick the MiniMax H3 ${miss.join(", ")} in Settings \u2192 Video models.`);
-  if (!job.prompt.trim()) throw new Error("Prompt is empty");
-  if (job.mode === "reference" && !job.refs.length && !job.assetRef) throw new Error("Connect at least one reference image or an Asset Library card");
-  const avail = await h3Availability();
-  const has = (n2) => !!avail[n2];
-  const needNode = (n2, why) => {
-    if (!has(n2)) throw new Error(`${why} needs the ${n2} node \u2014 install the ComfyUI pack that provides it, or switch the option off.`);
-  };
-  const frames = h3Frames(job.seconds);
-  const turbo = effectiveTurbo(o, has);
-  const hires = o.hires && (turbo === "pdd" || o.turbo === "none");
-  const final = job.size ?? h3Size(job.aspect, hires ? o.hiresFinalMp : job.megapixels);
-  const start = hires ? h3Size(job.aspect, o.hiresStartMp) : final;
-  const steps = hires ? hiresTotalSteps(o, o.turbo === "none" ? "none" : turbo) : turbo === "none" ? Math.max(1, Math.round(job.steps)) : Math.max(1, Math.round(o.turboSteps));
-  const g = {};
-  g.unet = m.unet.toLowerCase().endsWith(".gguf") ? { class_type: "UnetLoaderGGUF", inputs: { unet_name: m.unet } } : { class_type: "UNETLoader", inputs: { unet_name: m.unet, weight_dtype: "default" } };
-  let model = ["unet", 0];
-  model = h3ModelChain(g, model, o, turbo, job.loras, has);
-  model = addPreview(g, model, job.preview, has, ["vaeA", 0]);
-  g.clip = { class_type: "CLIPLoader", inputs: { clip_name: m.clip, type: "minimax", device: "default" } };
-  g.vaeV = { class_type: "VAELoader", inputs: { vae_name: m.vaeVideo } };
-  g.vaeA = { class_type: "VAELoader", inputs: { vae_name: m.vaeAudio } };
-  const cond = (key, w, h, noKeys = false) => {
-    if (job.mode === "reference" && job.assetRef && !noKeys) {
-      needNode("TJ_H3Reference", "Asset Library references");
-      const lib = { clip: ["clip", 0], vae: ["vaeV", 0], audio_vae: ["vaeA", 0], prompt: job.prompt, width: w, height: h, length: frames, ref_image_size: "match", match_check: "warn" };
-      if (job.assetRef.project) {
-        lib.mode = "project";
-        lib.project = String(job.assetRef.project);
-      } else {
-        const ids = job.assetRef.ids.slice(0, 15);
-        lib.mode = "assets";
-        lib.asset_count = ids.length;
-        ids.forEach((id, i) => {
-          lib[`asset_${i + 1}`] = String(id);
-        });
-      }
-      g[key] = { class_type: "TJ_H3Reference", inputs: lib };
-    } else if (job.mode === "reference") {
-      const inputs = { clip: ["clip", 0], vae: ["vaeV", 0], audio_vae: ["vaeA", 0], prompt: job.prompt, width: w, height: h, length: frames, ref_image_size: "match" };
-      job.refs.slice(0, 9).forEach((f, i) => {
-        g[`ref${i}`] ??= { class_type: "LoadImage", inputs: { image: f } };
-        inputs[`ref_images.ref_image_${i}`] = [`ref${i}`, 0];
-      });
-      g[key] = { class_type: "MiniMaxH3ReferenceToVideo", inputs };
-    } else {
-      const inputs = { clip: ["clip", 0], vae: ["vaeV", 0], prompt: job.prompt, width: w, height: h, length: frames };
-      if (job.mode === "firstlast" && !noKeys) {
-        if (job.first) {
-          g.first ??= { class_type: "LoadImage", inputs: { image: job.first } };
-          inputs.first_frame = ["first", 0];
-        }
-        if (job.last) {
-          g.last ??= { class_type: "LoadImage", inputs: { image: job.last } };
-          inputs.last_frame = ["last", 0];
-        }
-      }
-      g[key] = { class_type: "MiniMaxH3ImageToVideo", inputs };
-    }
-  };
-  cond("cond", start.width, start.height);
-  const imageCond = job.mode === "reference" || job.mode === "firstlast" && (job.first || job.last);
-  const tiled = hires && o.hiresUpscaler === "tiled";
-  const tiledFl = tiled && job.mode === "firstlast";
-  const hrCond = hires && (imageCond || tiledFl);
-  if (hrCond) cond("hrCond", final.width, final.height, tiledFl);
-  g.noise = { class_type: "RandomNoise", inputs: { noise_seed: job.seed } };
-  g.sel = turbo === "larryvrh" && has("MiniMaxH3TurboSampler") ? { class_type: "MiniMaxH3TurboSampler", inputs: {} } : { class_type: "KSamplerSelect", inputs: { sampler_name: turbo === "pdd" ? "euler" : job.sampler } };
-  g.sched = { class_type: "BasicScheduler", inputs: { model, scheduler: job.scheduler, steps, denoise: 1 } };
-  let condLink = ["cond", 0], hrCondLink = hrCond ? ["hrCond", 0] : condLink;
-  if (o.refMod && job.mode === "reference") {
-    needNode("MiniMaxH3RefModsLoader", "RefMod");
-    needNode("MiniMaxH3RefModApply", "RefMod");
-    const loader = { show_info: false };
-    for (let i = 1; i <= 8; i++) {
-      const s = o.refMod.slots[i - 1];
-      loader[`mod_${i}`] = s?.name || "(none)";
-      loader[`strength_${i}`] = s?.name ? s.strength : 1;
-      loader[`copies_${i}`] = s?.name ? s.copies : 1;
-    }
-    g.refModLoader = { class_type: "MiniMaxH3RefModsLoader", inputs: loader };
-    const apply = (key, cond2) => {
-      g[key] = { class_type: "MiniMaxH3RefModApply", inputs: { conditioning: cond2, mods: ["refModLoader", 0], override: false, retention: o.refMod.retention, curve_direction: "constant", scramble_seed: -1, curve_shape: "linear", curve_value: 1 } };
-      return [key, 0];
-    };
-    const was = hrCond;
-    condLink = apply("refModApply", condLink);
-    hrCondLink = was ? apply("refModApplyHr", hrCondLink) : condLink;
-  }
-  if (has("TJ_FreeTextEncoderVRAM")) {
-    g.free = { class_type: "TJ_FreeTextEncoderVRAM", inputs: { clip: ["clip", 0], trigger: hrCond ? hrCondLink : condLink } };
-    if (hrCond) hrCondLink = ["free", 0];
-    else condLink = hrCondLink = ["free", 0];
-  }
-  g.guider = { class_type: "BasicGuider", inputs: { model, conditioning: condLink } };
-  let latent = ["cond", 1];
-  let locked = false;
-  if (o.audioLock) {
-    needNode("TJ_H3_AudioLock", "Audio lock");
-    g.lockAud = { class_type: "LoadAudio", inputs: { audio: o.audioLock.file } };
-    let aud = ["lockAud", 0];
-    if (has("TrimAudioDuration")) {
-      g.lockTrim = { class_type: "TrimAudioDuration", inputs: { audio: aud, start_index: o.audioLock.startSec, duration: frames / FPS } };
-      aud = ["lockTrim", 0];
-    }
-    g.audioLock = { class_type: "TJ_H3_AudioLock", inputs: { av_latent: latent, audio: aud, audio_vae: ["vaeA", 0], mode: o.audioLock.mode, strength: o.audioLock.strength, fit: o.audioLock.fit, get_name_av_latent: "(none)", get_name_audio: "(none)", get_name_audio_vae: "(none)", auto_set: false } };
-    latent = ["audioLock", 0];
-    locked = true;
-  }
-  if (job.checkpoint !== void 0 || job.prevCheckpoint) {
-    needNode("TJ_H3_LatentContinuation", "One-Take");
-    if (job.clipIndex > 0 && job.prevCheckpoint) {
-      needNode("TJ_H3_LoadLatentCheckpoint", "One-Take");
-      g.chkLoad = { class_type: "TJ_H3_LoadLatentCheckpoint", inputs: { checkpoint_name: job.prevCheckpoint, strict: true } };
-      g.cont = { class_type: "TJ_H3_LatentContinuation", inputs: { overlap_frames: ONE_TAKE_OVERLAP_FRAMES, lock_audio: false, prev_latent: ["chkLoad", 0], target_latent: latent } };
-      latent = ["cont", 0];
-    }
-  }
-  let sigmas = ["sched", 0];
-  if (hires) {
-    g.split = { class_type: "SplitSigmas", inputs: { sigmas, step: splitStepOf(o, o.turbo === "none" ? "none" : turbo) } };
-    sigmas = ["split", 0];
-  }
-  g.samp = { class_type: "SamplerCustomAdvanced", inputs: { noise: ["noise", 0], guider: ["guider", 0], sampler: ["sel", 0], sigmas, latent_image: latent } };
-  if (job.checkpoint && has("TJ_H3_SaveLatentCheckpoint")) g.chkSave = { class_type: "TJ_H3_SaveLatentCheckpoint", inputs: { latent: hires ? ["samp", 1] : ["samp", 0], checkpoint_name: job.checkpoint } };
-  let samples = ["samp", 0];
-  if (tiled) {
-    if (!has("TJLatentUpscaleTiledMP")) throw new Error("Split Sigma H3 Latent Upscale Tiled (TJ) needs the H3-Latent-Upscale-Tiled-TJ- pack \u2014 install it (github.com/designloves2/H3-Latent-Upscale-Tiled-TJ-), or pick H3 Latent Upscaler.");
-    if (!o.hiresNoOpt) needNode("H3MemoryOptimization", "Split Sigma");
-    if (!(o.hiresFinalMp >= 1 && o.hiresFinalMp <= 8.5)) throw new Error("H3 Latent Upscale Tiled (TJ) supports Final MP 1.0 \u2013 8.5.");
-    if (o.hiresLastFixed) {
-      if (!o.hiresLastModel || o.hiresLastModel === "none") throw new Error("Split Sigma last step is set to a fixed model but none is selected");
-      g.hr_unet = o.hiresLastModel.toLowerCase().endsWith(".gguf") ? { class_type: "UnetLoaderGGUF", inputs: { unet_name: o.hiresLastModel } } : { class_type: "UNETLoader", inputs: { unet_name: o.hiresLastModel, weight_dtype: "default" } };
-    }
-    let hm = [o.hiresLastFixed ? "hr_unet" : "unet", 0];
-    job.loras.forEach((l, i) => {
-      if (!l.name || l.name === "none" || !(l.strength > 0)) return;
-      g[`hrLora${i}`] = { class_type: "LoraLoaderModelOnly", inputs: { model: hm, lora_name: l.name, strength_model: l.strength } };
-      hm = [`hrLora${i}`, 0];
-    });
-    if (turbo === "pdd") {
-      g.hrPdd = { class_type: "LoraLoaderModelOnly", inputs: { model: hm, lora_name: o.turboLora, strength_model: o.turboStrength } };
-      hm = ["hrPdd", 0];
-    }
-    g.hrShift = { class_type: "MiniMaxH3SigmaShift", inputs: { model: hm, shift_video: turbo === "pdd" ? 12 : o.shiftVideo, shift_audio: turbo === "pdd" ? 3 : o.shiftAudio } };
-    let stage = ["hrShift", 0];
-    if (!o.hiresNoOpt) {
-      g.hrMem = { class_type: "H3MemoryOptimization", inputs: { model: stage, fused_qkv: "auto", preserve_precision: true, embedding_memory_mode: "Auto", mlp_memory: "auto", chunk_rows: Math.round(o.hiresChunkRows ?? 2048), precision_mode: "Preserve native", qkv_streaming_mode: "Forced", kitchen_v_memory_mode: "Lower VRAM (slower)" } };
-      stage = ["hrMem", 0];
-    }
-    g.hrNeg = { class_type: "ConditioningZeroOut", inputs: { conditioning: hrCondLink } };
-    g.hrTiled = { class_type: "TJLatentUpscaleTiledMP", inputs: { model: stage, conditioning: hrCondLink, latent: ["samp", 1], noise: ["noise", 0], sampler: ["sel", 0], sigmas: ["split", 1], negative: ["hrNeg", 0], model_name: o.hiresTiledUp === "bicubic" ? "None (Bicubic)" : o.hiresTiledUp === "trilinear" ? "None (Trilinear)" : "minimax_h3_latent_upscaler_3d_bf16.safetensors", upscale_by: "megapixels", target_megapixels: o.hiresFinalMp, scale: 2, align: 32, precision: "fp16", cfg: 1, color_match: true } };
-    samples = ["hrTiled", 0];
-  } else if (hires) {
-    for (const n2 of ["MinimaxH3LatentUpscaler3D", ...o.hiresNoOpt ? [] : ["H3MemoryOptimization"], "BlockSparseAttention"]) needNode(n2, "Split Sigma");
-    g.hrSep = { class_type: "LTXVSeparateAVLatent", inputs: { av_latent: ["samp", 1] } };
-    g.hrUp = { class_type: "MinimaxH3LatentUpscaler3D", inputs: { latent: ["hrSep", 0], model_name: "minimax_h3_latent_upscaler_3d_bf16.safetensors", mode: "target dimensions", "mode.width": final.width, "mode.height": final.height, align: 32, enable_temporal_chunking: true, force_unload: true, device: "cuda", precision: "fp16" } };
-    g.hrCat = { class_type: "LTXVConcatAVLatent", inputs: { video_latent: ["hrUp", 0], audio_latent: ["hrSep", 1] } };
-    let hl = ["hrCat", 0];
-    if (locked) {
-      g.hrLock = { class_type: "TJ_H3_AudioLock", inputs: { ...g.audioLock.inputs, av_latent: hl } };
-      hl = ["hrLock", 0];
-    }
-    if (o.hiresLastFixed) {
-      if (!o.hiresLastModel || o.hiresLastModel === "none") throw new Error("Split Sigma last step is set to a fixed model but none is selected");
-      g.hr_unet = o.hiresLastModel.toLowerCase().endsWith(".gguf") ? { class_type: "UnetLoaderGGUF", inputs: { unet_name: o.hiresLastModel } } : { class_type: "UNETLoader", inputs: { unet_name: o.hiresLastModel, weight_dtype: "default" } };
-    }
-    let hm = [o.hiresLastFixed ? "hr_unet" : "unet", 0];
-    job.loras.forEach((l, i) => {
-      if (!l.name || l.name === "none" || !(l.strength > 0)) return;
-      g[`hrLora${i}`] = { class_type: "LoraLoaderModelOnly", inputs: { model: hm, lora_name: l.name, strength_model: l.strength } };
-      hm = [`hrLora${i}`, 0];
-    });
-    if (turbo === "pdd") {
-      g.hrPdd = { class_type: "LoraLoaderModelOnly", inputs: { model: hm, lora_name: o.turboLora, strength_model: o.turboStrength } };
-      hm = ["hrPdd", 0];
-    }
-    g.hrShift = { class_type: "MiniMaxH3SigmaShift", inputs: { model: hm, shift_video: turbo === "pdd" ? 12 : o.shiftVideo, shift_audio: turbo === "pdd" ? 3 : o.shiftAudio } };
-    let stage = ["hrShift", 0];
-    if (!o.hiresNoOpt) {
-      g.hrMem = { class_type: "H3MemoryOptimization", inputs: { model: stage, fused_qkv: "auto", preserve_precision: true, embedding_memory_mode: "Auto", mlp_memory: "auto", chunk_rows: Math.round(o.hiresChunkRows ?? 2048), precision_mode: "Preserve native", qkv_streaming_mode: "Forced", kitchen_v_memory_mode: "Lower VRAM (slower)" } };
-      stage = ["hrMem", 0];
-    }
-    g.hrSparse = { class_type: "BlockSparseAttention", inputs: { model: stage, selection: "sol-attn", "selection.tau": 1.3, start_percent: 0.2, end_percent: 1, dense_blocks: "", min_tokens: 12288, extra_tokens: 256, sink_conditioning: "exact_kv_and_rows", verbose: true } };
-    g.hrGuider = { class_type: "BasicGuider", inputs: { model: ["hrSparse", 0], conditioning: hrCondLink } };
-    g.hrSamp = { class_type: "SamplerCustomAdvanced", inputs: { noise: ["noise", 0], guider: ["hrGuider", 0], sampler: ["sel", 0], sigmas: ["split", 1], latent_image: hl } };
-    samples = ["hrSamp", 0];
-  }
-  g.dec = { class_type: "VAEDecode", inputs: { samples, vae: ["vaeV", 0] } };
-  g.decA = { class_type: "VAEDecodeAudio", inputs: { samples, vae: ["vaeA", 0] } };
-  let images = ["dec", 0];
-  if (job.upscaleModel && job.upscaleModel !== "none") {
-    g.upModel = { class_type: "UpscaleModelLoader", inputs: { model_name: job.upscaleModel } };
-    g.upApply = { class_type: "ImageUpscaleWithModel", inputs: { upscale_model: ["upModel", 0], image: images } };
-    images = ["upApply", 0];
-  }
-  const audio = locked && !tiled ? ["audioLock", 1] : ["decA", 0];
-  const tag = String(job.clipIndex + 1).padStart(3, "0");
-  const prefix = `${job.saveSubfolder}/${job.stem}_clip${tag}`;
-  if (has("VHS_VideoCombine")) g.save = { class_type: "VHS_VideoCombine", inputs: { images, audio, frame_rate: FPS, loop_count: 0, filename_prefix: prefix, format: "video/nvenc_h264-mp4", pingpong: false, save_output: true } };
-  else {
-    g.video = { class_type: "CreateVideo", inputs: { images, fps: FPS, audio } };
-    g.save = { class_type: "SaveVideo", inputs: { video: ["video", 0], filename_prefix: prefix, format: "auto", codec: "auto" } };
-  }
-  const out = { graph: g, videoNode: "save", checkpoint: job.checkpoint };
-  if (job.saveLastFrame) {
-    g.lastF = { class_type: "ImageFromBatch", inputs: { image: images, batch_index: Math.max(0, frames - 1), length: 1 } };
-    g.saveLF = { class_type: "SaveImage", inputs: { images: ["lastF", 0], filename_prefix: `${job.saveSubfolder}/frames/${job.stem}_clip${tag}_last` } };
-    const tail = Math.min(TAIL_CANDIDATES, frames);
-    g.tailF = { class_type: "ImageFromBatch", inputs: { image: images, batch_index: Math.max(0, frames - tail), length: tail } };
-    g.tailPrev = { class_type: "PreviewImage", inputs: { images: ["tailF", 0] } };
-    out.lastFrameNode = "saveLF";
-    out.tailNode = "tailPrev";
-  }
-  return out;
-}
-var pickChainFrame = (images) => postJson("/minimax_h3_one/pick_chain_frame", { images });
-var copyToInput = (f) => postJson("/minimax_h3_one/copy_to_input", f);
-var deleteOutput = (filename, subfolder) => postJson("/minimax_h3_one/delete", { filename, subfolder });
-var clipLastFrame = (filename, subfolder) => postJson("/minimax_h3_one/clip_last_frame", { filename, subfolder });
-var stitchClips = (clips, filenamePrefix, overlapSeconds, overrideAudio) => postJson("/minimax_h3_one/stitch", { clips, filename_prefix: filenamePrefix, ...overlapSeconds ? { overlap_seconds: overlapSeconds } : {}, ...overrideAudio ? { override_audio: { type: "input", subfolder: "", start: 0, ...overrideAudio } } : {} });
-
 // src/backend/workflow.ts
 function parseWorkflow(src) {
   if (!src.trim()) return {};
@@ -8768,6 +8892,10 @@ function need(v, what) {
   if (v === void 0 || Array.isArray(v) && !v.length) throw new Error(`${what} is not connected`);
   return v;
 }
+
+// src/engine/more.ts
+init_i18n();
+init_cloud();
 
 // src/camera/camera_panel.js
 init_i18n();
@@ -9188,17 +9316,23 @@ async function buildPostGraph(job) {
 }
 
 // src/backend/h3Image.ts
+init_i18n();
+init_cloud();
 async function resolveH3ImageModels(user, ref) {
   const l = await h3ModelLists();
   const video = await resolveH3Models(user, ref ? "reference" : "firstlast");
   const find = (list, ...res) => {
     for (const re of res) {
-      const hit = real3(list).find((x) => re.test(x));
+      const hit = real2(list).find((x) => re.test(x));
       if (hit) return hit;
     }
     return "";
   };
   const own = ref ? user.h3_img_unet_ref2i : user.h3_img_unet_t2i;
+  if (isCloud()) {
+    const mine = (v, list) => v && list?.includes(v) ? v : "";
+    return { unet: mine(own, l.diffusion_models), clip: user.h3_img_clip ? mine(user.h3_img_clip, l.text_encoders_all ?? l.text_encoders) : video.clip, vae: mine(user.h3_img_vae, l.vaes) };
+  }
   return {
     unet: own || find(l.diffusion_models, /minimax_h3_image/i, /h3.?image/i) || video.unet,
     clip: user.h3_img_clip || video.clip,
@@ -9208,12 +9342,15 @@ async function resolveH3ImageModels(user, ref) {
 async function buildH3ImageGraph(j) {
   const ref = j.refs.length > 0;
   const m = await resolveH3ImageModels(j.models, ref);
+  const miss = [!m.unet && (ref ? "H3 Image MODEL \xB7 Reference to Image" : "H3 Image MODEL \xB7 Text to Image"), !m.clip && "H3 Image CLIP", !m.vae && "H3 Image VAE"].filter(Boolean);
+  if (isCloud() && miss.length) throw new Error(`${t("Choose the models first: Settings \u2192 Video models \u2192 MiniMax H3.")} (${miss.join(", ")})`);
   if (!m.unet) throw new Error("Image MODEL is not set \u2014 pick it in Settings \u2192 Video models \u2192 MiniMax H3 (Image).");
   if (!m.clip) throw new Error("Image CLIP is not set \u2014 pick the text encoder in Settings \u2192 Video models \u2192 MiniMax H3.");
   if (!m.vae) throw new Error("Image VAE is not set \u2014 pick it in Settings \u2192 Video models \u2192 MiniMax H3 (Image).");
   if (!j.prompt.trim()) throw new Error("Prompt is empty");
-  for (const n2 of ["MiniMaxH3ImageConditioning", "ConditioningZeroOut"]) if (!await hasNode(n2)) throw new Error(`${n2} is not available \u2014 update ComfyUI to a version with the official MiniMax H3 Image nodes, then restart.`);
-  if (ref && !await hasNode("ResizeImageMaskNode")) throw new Error("ResizeImageMaskNode is not available \u2014 update ComfyUI.");
+  const has = async (n2) => isCloud() || hasNode(n2);
+  for (const n2 of ["MiniMaxH3ImageConditioning", "ConditioningZeroOut"]) if (!await has(n2)) throw new Error(`${n2} is not available \u2014 update ComfyUI to a version with the official MiniMax H3 Image nodes, then restart.`);
+  if (ref && !await has("ResizeImageMaskNode")) throw new Error("ResizeImageMaskNode is not available \u2014 update ComfyUI.");
   const size = h3Size(j.aspect, j.megapixels);
   const previewNodeKnown = j.preview ? await hasNode("ModelPreviewOverrideKJ") : false;
   const g = {};
@@ -9226,7 +9363,7 @@ async function buildH3ImageGraph(j) {
   });
   if (j.shiftOn) {
     const shift = Math.max(0.01, j.shift);
-    if (await hasNode("MiniMaxH3SigmaShift")) g.shift = { class_type: "MiniMaxH3SigmaShift", inputs: { model, shift_video: shift, shift_audio: 3 } };
+    if (await has("MiniMaxH3SigmaShift")) g.shift = { class_type: "MiniMaxH3SigmaShift", inputs: { model, shift_video: shift, shift_audio: 3 } };
     else g.shift = { class_type: "ModelSamplingAuraFlow", inputs: { model, shift } };
     model = ["shift", 0];
   }
@@ -10242,6 +10379,12 @@ function optFromCards(cards) {
 async function h3Opt(cards, ref = false) {
   const o = optFromCards(cards);
   if (!cards.turbo) return o;
+  if (isCloud()) {
+    if (o.turbo === "none") return { ...o, hires: false };
+    const picked = String(cards.turbo.turbo_lora_ref ?? "");
+    if (o.turbo !== "pdd" || !CLOUD_TURBO_LORAS.includes(picked)) throw new Error(`${t("Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)")}: ${CLOUD_TURBO_LORAS.join(" / ")}`);
+    return { ...o, turboLora: picked, hires: false };
+  }
   const cfg = await getJson("/minimax_h3_one/config").catch(() => ({}));
   const last = o.hiresLastFixed && (!o.hiresLastModel || o.hiresLastModel === "none") && cfg.hires_last_model ? { hiresLastModel: String(cfg.hires_last_model) } : {};
   if (o.turbo === "none") return { ...o, ...last };
@@ -10924,6 +11067,7 @@ async function executeGraph(g, targetId, hooks, signal) {
           continue;
         }
       }
+      if (cardOff(def.id) || engineOff(node.engineId)) throw new Error(t(NA_TEXT));
       if (heavy || def.kind === "edit") hooks.start?.(node.id);
       const assets = await RUNNERS[def.id]?.(ctx) ?? [];
       local.set(node.id, assets.length || def.kind === "generate" ? assets : node.results);
@@ -11134,6 +11278,21 @@ async function runH3(c) {
     }
   }
 }
+async function confirmCloudH3(saved, clips, seconds, cardSteps, opt) {
+  const m = await resolveH3Models(saved, "reference");
+  if (!m.unet || !m.clip || !m.vaeVideo || !m.vaeAudio) throw new Error(t("Choose the models first: Settings \u2192 Video models \u2192 MiniMax H3."));
+  const turbo = opt.turbo !== "none" && !!opt.turboLora && opt.turboLora !== "none";
+  const steps = turbo ? Math.max(1, Math.round(opt.turboSteps)) : cardSteps;
+  const rows = [m.unet, m.clip, m.vaeVideo, m.vaeAudio, ...turbo ? [`${opt.turboLora}  (turbo)`] : []];
+  const text3 = [
+    t("Make this video on RunningHub? It costs points, and video costs far more than an image. Split Sigma (7+1) is not used there."),
+    ...turbo ? [t("Turbo steps: 4 for the 4-step LoRA, 7 for pika.")] : [t("Without a turbo LoRA it runs the full steps and costs the most.")],
+    `${t("Clips")} ${clips} \xB7 ${(h3Frames(seconds) / 24).toFixed(1)} s \xB7 ${t("Steps")} ${steps}`,
+    `${t("Models used")}:`,
+    ...rows
+  ].join("\n");
+  if (!await askConfirm(text3)) throw new Error("cancelled");
+}
 async function runH3Core(c, temp) {
   const p = c.p;
   const resume = takeResume(c.node.id);
@@ -11228,6 +11387,7 @@ async function runH3Core(c, temp) {
   const seconds = num2(p.seconds, 8);
   const runId = resume ? String(resume.runId) : uid("ot").slice(0, 10);
   const opt = await h3Opt(cards, ref);
+  if (isCloud() && !resume) await confirmCloudH3(settings.video, prompts.length, seconds, num2(p.steps, 20), opt);
   const pvCfg = await previewOf(c, "taeh3");
   const clips = resume?.clips ?? [];
   const plan = (i, promptId) => writePlan(c.node.id, { kind: "h3", promptSrc, seed0, runId, startAt, i, clips, first, prevCheckpoint, promptId });
@@ -11762,7 +11922,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.45.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.46.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);
