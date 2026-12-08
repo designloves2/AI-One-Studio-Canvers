@@ -83,13 +83,14 @@ export async function pickModels(f: Family, override?: { model?: string; textEnc
     const savedOk = saved && (!have.length || have.includes(saved)) ? saved : '';
     return given || savedOk || (re ? have.find((x) => re.test(x)) : undefined) || have[0] || '';
   };
-  const m = FAMILIES[f].match;
+  // Qwen Image 2.1 needs its own files: the 2511 model / encoder / VAE also match the loose patterns and fail in the sampler
+  const m = f === 'qwen21' ? /qwen.*2[._]1/i : FAMILIES[f].match;
   const modelList = f === 'sdxl' ? lists?.checkpoints : lists?.diffusion_models;
   const savedModel = f === 'sdxl' ? (cfg.selected_checkpoint || cfg.checkpoint) : cfg.selected_model;
   return {
     model: pick(override?.model, savedModel, modelList, f === 'sdxl' ? undefined : m),
-    textEncoder: pick(override?.textEncoder, cfg.selected_text_encoder, lists?.text_encoders, f === 'klein' ? /qwen.*8b/i : f === 'moss' ? /qwen3\.5/i : f === 'krea2' ? /qwen3vl/i : f === 'anima' ? /qwen_3_06b/i : f === 'qwen' || f === 'qwen21' ? /qwen_2\.5_vl|qwen.*vl|qwen3/i : /qwen.*4b/i),
-    vae: pick(override?.vae, cfg.selected_vae, lists?.vaes, f === 'klein' || f === 'moss' ? /flux2/i : f === 'krea2' || f === 'anima' || f === 'qwen' || f === 'qwen21' ? /qwen_image/i : /^ae/i),
+    textEncoder: pick(override?.textEncoder, cfg.selected_text_encoder, lists?.text_encoders, f === 'klein' ? /qwen.*8b/i : f === 'moss' ? /qwen3\.5/i : f === 'krea2' ? /qwen3vl/i : f === 'anima' ? /qwen_3_06b/i : f === 'qwen21' ? /qwen3vl_8b/i : f === 'qwen' ? /qwen_2\.5_vl|qwen.*vl|qwen3/i : /qwen.*4b/i),
+    vae: pick(override?.vae, cfg.selected_vae, lists?.vaes, f === 'klein' || f === 'moss' ? /flux2/i : f === 'krea2' || f === 'anima' || f === 'qwen' ? /qwen_image/i : f === 'qwen21' ? /qwen_image.*2[._]1/i : /^ae/i),
     negative: (cfg.negative_prompt as string) ?? '',
     suffix: (cfg.prompt_suffix as string) ?? '',
     lists,
