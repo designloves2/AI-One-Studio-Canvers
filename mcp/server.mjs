@@ -4090,7 +4090,10 @@ var init_i18n_director = __esm({
       "The name is already used": "\uC774\uBBF8 \uC0AC\uC6A9 \uC911\uC778 \uC774\uB984\uC785\uB2C8\uB2E4",
       "Try": "\uCD94\uCC9C",
       "Registered as": "\uB4F1\uB85D\uD588\uC2B5\uB2C8\uB2E4",
-      "Pick an image asset": "\uC774\uBBF8\uC9C0 \uC5D0\uC14B \uACE0\uB974\uAE30",
+      "Pick an image": "\uC774\uBBF8\uC9C0 \uACE0\uB974\uAE30",
+      "Search name or tag\u2026": "\uC774\uB984\uC774\uB098 \uD0DC\uADF8 \uAC80\uC0C9\u2026",
+      "No image assets here.": "\uC5EC\uAE30\uC5D0\uB294 \uC774\uBBF8\uC9C0 \uC5D0\uC14B\uC774 \uC5C6\uC2B5\uB2C8\uB2E4.",
+      "Asset Library is not reachable (ComfyUI-TJ_NODE).": "\uC5D0\uC14B \uB77C\uC774\uBE0C\uB7EC\uB9AC\uC5D0 \uC5F0\uACB0\uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4 (ComfyUI-TJ_NODE).",
       "Could not load the asset": "\uC5D0\uC14B\uC744 \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4",
       "Register as asset": "\uC5D0\uC14B\uC73C\uB85C \uB4F1\uB85D",
       "Asset name": "\uC5D0\uC14B \uC774\uB984",
@@ -12268,7 +12271,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.51.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.52.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

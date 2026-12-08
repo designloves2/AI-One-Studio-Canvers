@@ -5,7 +5,7 @@ import { create } from 'zustand';
 import type { Asset } from '../types';
 import { libCategories, listAssets, registerAsset, updateAsset, safeAssetName, resetMentionNames, type LibAsset } from '../backend/assetlib';
 import { useT } from '../i18n';
-import { AssetImagePickHost } from './AssetImagePick';
+import { ImageGalleryPickHost } from './ImageGalleryPick';
 import { assetsNeed } from '../backend/installNeed';
 import { notify } from './dialog';
 
@@ -154,7 +154,7 @@ export function AssetRegisterHost() {
         <div className="ctx-menu reg-menu" style={{ left: Math.min(menu.x, window.innerWidth - 220), top: Math.min(menu.y, window.innerHeight - 60) }} onMouseDown={(e) => e.stopPropagation()}>
           <button onClick={() => useReg.setState({ menu: null, dialog: menu.asset })}>{T('Register as asset')}…</button>
         </div>)}
-      <AssetImagePickHost />
+      <ImageGalleryPickHost />
       {dialog && <Dialog asset={dialog} onClose={() => useReg.setState({ dialog: null })} />}
     </>
   );

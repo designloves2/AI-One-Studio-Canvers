@@ -705,6 +705,8 @@ button.save-state.dirty { cursor: pointer; } button.save-state.dirty:hover { bac
 
 /* right-click "Register as asset" */
 .reg-menu { z-index: 2500; min-width: 190px; }
+.gp-body { flex: 1; min-height: 0; display: flex; } .gp-side { width: 200px; flex: none; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--line); } .gp-side hr { width: 100%; border: 0; border-top: 1px solid var(--line2); margin: 8px 0; }
+.gp-item { display: flex; justify-content: space-between; gap: 6px; text-align: left; background: transparent; border: 0; border-radius: 7px; padding: 6px 8px; color: var(--fg); } .gp-item.on { background: var(--acc); color: #fff; } .gp-item em { font-style: normal; opacity: .6; } .gp-item.gp-sub { padding-left: 22px; } .gp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; } .gp-foot { display: flex; gap: 10px; align-items: center; padding: 8px 14px; color: var(--muted); }
 .regdlg { width: min(820px, 96vw); max-width: none; max-height: 92vh; overflow-y: auto; }
 .reg-cols { display: flex; flex-wrap: wrap; gap: 14px; } .reg-left { flex: 1 1 340px; min-width: 0; } .reg-right { flex: 1 1 300px; min-width: 0; } .reg-left .reg-preview img, .reg-left .reg-preview video { max-height: min(520px, 62vh); }
 .regdlg .reg-row input, .regdlg .reg-row textarea { background: var(--bg); border: 1px solid var(--line2); border-radius: 8px; padding: 7px 8px; color: var(--fg); margin: 0; resize: vertical; } .regdlg .reg-name.bad { border-color: var(--warn); } .to-asset { align-self: flex-end; margin-top: 4px; } .regdlg h3 { margin: 0 0 12px; }

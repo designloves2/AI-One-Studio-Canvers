@@ -1,5 +1,5 @@
 import { BACKEND_PARAM } from '../backend/rh';
-import { AssetImageButton } from '../ui/AssetImagePick';
+import { GalleryImageButton } from '../ui/ImageGalleryPick';
 import { BackendSwitch } from '../ui/BackendSwitch';
 import { cardNeed, engineNeed, useInstall } from '../backend/installNeed';
 import { CLOUD_TURBO_LORAS } from '../backend/cloudLimits';
@@ -118,7 +118,7 @@ export function SimpleView() {
           {def.engines && <select value={engineId} onChange={(e) => pickEngine(e.target.value)}>{def.engines.filter((e) => e.id !== 'moss-r2i').map((e) => <option key={e.id} value={e.id} disabled={engineOff(e.id, cloud) || !!engineNeed(defId, e.id)}>{e.label}{engineNeed(defId, e.id) ? ` — ${engineNeed(defId, e.id)}` : ''}</option>)}</select>}
           <input ref={file} type="file" accept="image/*" multiple hidden onChange={async (e) => { const fs = [...(e.target.files ?? [])]; const as = await Promise.all(fs.map(importFile)); setRefs((p) => [...p, ...as]); e.target.value = ''; }} />
           <button className="btn" onClick={() => file.current?.click()}>＋ {T('Reference')}</button>
-          <AssetImageButton onPick={(a) => setRefs((p) => [...p, a])} />
+          <GalleryImageButton onPick={(a) => setRefs((p) => [...p, a])} />
           <button className="btn" onClick={() => setOpen((o) => !o)}>⚙ {T('Options')}</button>
           <button className="btn" disabled={busy || !prompt.trim()} onClick={() => void enhance()} title="LLM (Settings)">✨ {T('Enhance')}</button>
           <button className="btn" disabled={busy || !prompt.trim()} onClick={() => void refine()}>✎ {T('Refine')}</button>
