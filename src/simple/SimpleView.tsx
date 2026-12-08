@@ -1,7 +1,7 @@
 import { BACKEND_PARAM } from '../backend/rh';
 import { BackendSwitch } from '../ui/BackendSwitch';
 import { cardNeed, engineNeed, useInstall } from '../backend/installNeed';
-import { CLOUD_TURBO_LORAS, LOCAL_TURBO_LORAS } from '../backend/cloudLimits';
+import { CLOUD_TURBO_LORAS } from '../backend/cloudLimits';
 import { cardOff, engineOff, NA_TEXT } from '../backend/cloudLimits';
 import { useCloud } from '../backend/cloud';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -128,7 +128,7 @@ export function SimpleView() {
         {open && isH3 && (
           <div className="composer-opts turbo-opts">
             <label className="field"><span className="field-label">{T('Turbo (faster)')}</span><input type="checkbox" checked={turbo.on} onChange={(e) => setTurbo({ ...turbo, on: e.target.checked })} /></label>
-            {turbo.on && <label className="field"><span className="field-label">{T('Turbo LoRA')}</span><select className="nodrag" value={turbo.lora} onChange={(e) => setTurbo({ ...turbo, lora: e.target.value })}>{(cloud ? ['none', ...CLOUD_TURBO_LORAS[engineId === 'h3-ref' ? 'ref' : 'fl'], LOCAL_TURBO_LORAS[engineId === 'h3-ref' ? 'ref' : 'fl']] : loras).map((o) => <option key={o}>{o}</option>)}</select></label>}
+            {turbo.on && <label className="field"><span className="field-label">{T('Turbo LoRA')}</span><select className="nodrag" value={turbo.lora} onChange={(e) => setTurbo({ ...turbo, lora: e.target.value })}>{(cloud ? ['none', ...CLOUD_TURBO_LORAS[engineId === 'h3-ref' ? 'ref' : 'fl']] : loras).map((o) => <option key={o}>{o}</option>)}</select></label>}
             {turbo.on && cloud && <label className="field"><span className="field-label">{T('Turbo steps')}</span><input type="number" min={1} max={16} value={steps} onChange={(e) => setSteps(Number(e.target.value) || 1)} /></label>}
             {turbo.on && <label className="field"><span className="field-label">{T('Split Sigma')}</span><input type="checkbox" checked={turbo.hires} onChange={(e) => setTurbo({ ...turbo, hires: e.target.checked })} /></label>}
           </div>

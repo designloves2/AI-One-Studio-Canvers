@@ -1,7 +1,7 @@
 // Runners for the card-style nodes: LoRA / H3 option cards / Asset Library, the Postprocess steps,
 // Face Refine and Character Sheet.  Every node here talks to ComfyUI through the STUDIO_ONE / TJ_NODE API.
 import { t } from '../i18n';
-import { CLOUD_TURBO_LORAS, LOCAL_TURBO_LORAS } from '../backend/cloudLimits';
+import { CLOUD_TURBO_LORAS } from '../backend/cloudLimits';
 import { isCloud } from '../backend/cloud';
 import { historyKeyOf, recordPrompt } from '../backend/promptHistory';
 import { withCamera } from '../backend/camera';
@@ -66,11 +66,11 @@ export function optFromCards(cards: H3Cards): H3Options {
 export async function h3Opt(cards: H3Cards, ref = false): Promise<H3Options> {
   const o = optFromCards(cards);
   if (!cards.turbo) return o;
-  // cloud: only the LoRA picked on the card, never a saved or default one. the Tiled upscaler and the Acc LoRA make the job run on this computer
+  // cloud: only the LoRA picked on the card, never a saved or default one
   if (isCloud()) {
     if (o.turbo === 'none') return { ...o, hires: false };
     const picked = String((ref ? cards.turbo.turbo_lora_ref : cards.turbo.turbo_lora) ?? '');
-    const ok = [...CLOUD_TURBO_LORAS[ref ? 'ref' : 'fl'], LOCAL_TURBO_LORAS[ref ? 'ref' : 'fl']];
+    const ok = CLOUD_TURBO_LORAS[ref ? 'ref' : 'fl'];
     if (o.turbo !== 'pdd' || !ok.includes(picked)) throw new Error(`${t(ref ? 'Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)' : 'Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, first/last)')}: ${ok.join(' / ')}`);
     return { ...o, turboLora: picked };
   }

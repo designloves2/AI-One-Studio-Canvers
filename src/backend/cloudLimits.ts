@@ -22,11 +22,10 @@ export const cardOff = (defId: string, cloud = isCloud()): boolean => {
   return cloud && (CARDS_OFF.has(defId) || CATEGORIES_OFF.has(cat) || (cat === 'Video' && !VIDEO_ON.has(defId)));
 };
 export const engineOff = (engineId: string | undefined, cloud = isCloud()): boolean => cloud && ENGINES_OFF.has(engineId ?? '');
-/** the H3 turbo LoRAs that work on RunningHub (the user picks one; the Acc 8-step LoRA runs on this computer) */
-export const LOCAL_TURBO_LORAS = { fl: 'MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors', ref: 'MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors' };
+/** the H3 turbo LoRAs offered in cloud mode (the user picks one) */
 export const CLOUD_TURBO_LORAS = {
-  fl: ['minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors', 'pika_h3_flex_fl2va_v1_bf16.safetensors'],
-  ref: ['minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors', 'pika_h3_flex_ref2va_v1_bf16.safetensors', 'minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors'],
+  fl: ['minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors', 'pika_h3_flex_fl2va_v1_bf16.safetensors', 'MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors'],
+  ref: ['minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors', 'pika_h3_flex_ref2va_v1_bf16.safetensors', 'minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors', 'MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors'],
 };
 /** GGUF files need TJ loader nodes, jkass_quality is a custom sampler, the other two turbo types need local nodes */
 export const optionOff = (value: string, cloud = isCloud()): boolean => cloud && (/\.gguf$/i.test(value) || ['jkass_quality', 'larryvrh', 'lightx2v'].includes(value));

@@ -1,7 +1,8 @@
 import { backendOf, BACKEND_PARAM, GPU_PARAM, isH3Card, useRh } from '../backend/rh';
 import { BackendSwitch } from '../ui/BackendSwitch';
 import { SearchSelect } from '../ui/SearchSelect';
-import { cardNeed, engineNeed, engineLocal, cardLocal, useInstall } from '../backend/installNeed';
+import { cardNeed, engineNeed, engineLocal, cardLocal, cardRhOff, useInstall } from '../backend/installNeed';
+import { useRhSide } from '../backend/rhSide';
 import { cardOff, engineOff, NA_TEXT } from '../backend/cloudLimits';
 import { useCloud } from '../backend/cloud';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
@@ -359,6 +360,7 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
   // every hook stays above the early returns: a card being removed renders once without its node
   useInstall((s) => s.missing);   // redraw when the installed node list arrives
   useRh((s) => s.def);
+  const optRh = useRhSide(id);
   if (!node) return null;
   const def = byId.get(node.defId);
   if (!def) return null;
@@ -411,7 +413,7 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
           <option value="">GPU 24GB</option><option value="plus">GPU 48GB</option>
         </select>
       )}
-      {(off || need) && <div className="na-note">{off ? T(NA_TEXT) : need}</div>}
+      {(off || need || cardRhOff(def.id, optRh)) && <div className="na-note">{off || cardRhOff(def.id, optRh) ? T(NA_TEXT) : need}</div>}
       {def.engines && def.engines.length > 1 && def.engines.some((e) => engineLocal(e.id, rh)) && (
         <SearchSelect className="engine" value={engine?.id ?? ''} options={def.engines.map((e) => e.id)} labels={Object.fromEntries(def.engines.map((e) => [e.id, e.label]))} onChange={(v) => setEngine(id, v)}
           need={(v) => (engineOff(v, cloud) ? T(NA_TEXT) : engineNeed(def.id, v))} local={(v) => engineLocal(v, rh)} />

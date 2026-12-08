@@ -79,6 +79,7 @@ const KO: Record<string, string> = {
   'RunningHub: generating': 'RunningHub: 생성 중',
   'RunningHub: queued': 'RunningHub: 대기 중',
   'This RunningHub task was cancelled or has expired': 'RunningHub에서 취소됐거나 만료된 작업입니다',
+  'Not available on RunningHub, generating without': 'RunningHub에서 사용할 수 없어 빼고 생성합니다',
   'RunningHub cancel failed': 'RunningHub 취소 실패',
   'If the task keeps running you are charged. Task number': '작업이 계속 돌면 과금됩니다. 작업 번호',
   'RunningHub GPU (H3 only). 15 s at 2.0 MP needs 48 GB. 48 GB costs more points.': 'RunningHub GPU (H3 전용). 15초 2.0MP는 48GB가 필요합니다. 48GB는 포인트가 더 듭니다.',

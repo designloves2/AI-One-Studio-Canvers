@@ -5,6 +5,7 @@ import { useRh } from './rh';
 import { create } from 'zustand';
 import { objectInfo } from './comfy';
 import { useCloud } from './cloud';
+import { NA_TEXT } from './cloudLimits';
 import { t } from '../i18n';
 
 const SEEDVR2 = ['SeedVR2LoadDiTModel', 'SeedVR2LoadVAEModel', 'SeedVR2VideoUpscaler'];
@@ -36,18 +37,20 @@ const OPTIONS: Record<string, Record<string, string[]>> = {   // param id -> val
 };
 const GGUF = ['UnetLoaderGGUF'];
 
-// RunningHub backend (node SPEC_RELAY_V1_76_0): what only this computer can run stays selectable when it is installed here
-// (the server then runs that whole job locally), gets a flat green "Local Backend" dot, and is greyed out otherwise.
+// RunningHub backend (node SPEC_RELAY_V1_76_0 / V1_76_4). A job that this computer can do as a whole (the post-processing below)
+// stays selectable when installed here, runs locally and gets a flat green "Local Backend" dot. An option that would have to be
+// part of a RunningHub generation is greyed out instead and left out of the run (saved values are kept).
 const LOCAL = ['TJ_H3Reference'];   // stands for "the local ComfyUI is there" (items with no node of their own)
-const REFMOD = ['MiniMaxH3RefModsLoader', 'MiniMaxH3RefModApply'];
-const CLOUD_CARDS: Record<string, string[]> = { 'h3-refmod': REFMOD, 'h3-audiolock': ['TJ_H3_AudioLock'], 'pp-skin': ['TJ_SkinRetouch'], 'pp-grain': LOCAL };
+const CLOUD_CARDS: Record<string, string[]> = { 'pp-skin': ['TJ_SkinRetouch'], 'pp-grain': LOCAL };
 const CLOUD_ENGINES: Record<string, string[]> = { recavsr: ENGINES.recavsr };
 const CLOUD_OPTIONS: Record<string, Record<string, string[]>> = {
-  hires_upscaler: { tiled: UPSCALER.tiled }, h3_upscaler: { tiled: UPSCALER.tiled },
-  block_cache: { fbcache: ['ApplyMiniMaxH3FirstBlockCache'] }, optimizer: { memory_sparse: ['H3SparseAttention'] },
-  continuity: OPTIONS.continuity, mode: { latent: ['TJ_H3_LatentContinuation'], Ratio: LOCAL },
+  h3_upscaler: { tiled: UPSCALER.tiled }, mode: { Ratio: LOCAL },
 };
-const cloudOption = (paramId: string, value: string) => (/Acc-8Step/i.test(value) ? LOCAL : CLOUD_OPTIONS[paramId]?.[value]);
+/** H3 generation options RunningHub cannot take (param id -> values); the cards that are such an option as a whole */
+const RH_OFF: Record<string, string[]> = { hires_upscaler: ['tiled'], continuity: ['onetake'], block_cache: ['fbcache'], optimizer: ['memory_sparse'], mode: ['latent'] };
+const RH_OFF_CARDS = new Set(['h3-audiolock', 'h3-refmod']);
+export const cardRhOff = (defId: string, rh: boolean): boolean => (rh || cloudNow()) && RH_OFF_CARDS.has(defId);
+const cloudOption = (paramId: string, value: string) => CLOUD_OPTIONS[paramId]?.[value];
 
 const ALL = [...new Set([CARDS, ENGINES, ...Object.values(OPTIONS)].flatMap((m) => Object.values(m).flat()).concat(GGUF))];
 const CLOUD_ALL = [...new Set([...Object.values(CLOUD_CARDS), ...Object.values(CLOUD_ENGINES), ...Object.values(CLOUD_OPTIONS).flatMap((m) => Object.values(m)), LOCAL].flat())];
@@ -69,7 +72,12 @@ const why = (names: string[] | undefined): string => {
 const cloudNow = () => useCloud.getState().cloud;
 export const cardNeed = (defId: string): string => why((cloudNow() ? CLOUD_CARDS : CARDS)[defId]);
 export const engineNeed = (defId: string, engineId: string | undefined): string => why(cloudNow() ? CLOUD_ENGINES[engineId ?? ''] : ENGINES[`${defId}/${engineId}`] ?? ENGINES[engineId ?? '']);
-export const optionNeed = (paramId: string, value: string): string => why(cloudNow() ? cloudOption(paramId, value) : /\.gguf$/i.test(value) ? GGUF : OPTIONS[paramId]?.[value]);
+export const optionNeed = (paramId: string, value: string, rh = false): string => {
+  if (rh || cloudNow()) {
+    if (RH_OFF[paramId]?.includes(value)) return t(NA_TEXT);
+  }
+  return why(cloudNow() ? cloudOption(paramId, value) : /\.gguf$/i.test(value) ? GGUF : OPTIONS[paramId]?.[value]);
+};
 /** the asset library lives in this computer's ComfyUI: with RunningHub selected it works while that is there */
 export const assetsNeed = (): string => (cloudNow() ? why(LOCAL) : '');
 /** true = RunningHub is selected but this one runs on this computer (the green dot) */

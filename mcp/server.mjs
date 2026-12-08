@@ -4623,6 +4623,7 @@ var init_i18n = __esm({
       "RunningHub: generating": "RunningHub: \uC0DD\uC131 \uC911",
       "RunningHub: queued": "RunningHub: \uB300\uAE30 \uC911",
       "This RunningHub task was cancelled or has expired": "RunningHub\uC5D0\uC11C \uCDE8\uC18C\uB410\uAC70\uB098 \uB9CC\uB8CC\uB41C \uC791\uC5C5\uC785\uB2C8\uB2E4",
+      "Not available on RunningHub, generating without": "RunningHub\uC5D0\uC11C \uC0AC\uC6A9\uD560 \uC218 \uC5C6\uC5B4 \uBE7C\uACE0 \uC0DD\uC131\uD569\uB2C8\uB2E4",
       "RunningHub cancel failed": "RunningHub \uCDE8\uC18C \uC2E4\uD328",
       "If the task keeps running you are charged. Task number": "\uC791\uC5C5\uC774 \uACC4\uC18D \uB3CC\uBA74 \uACFC\uAE08\uB429\uB2C8\uB2E4. \uC791\uC5C5 \uBC88\uD638",
       "RunningHub GPU (H3 only). 15 s at 2.0 MP needs 48 GB. 48 GB costs more points.": "RunningHub GPU (H3 \uC804\uC6A9). 15\uCD08 2.0MP\uB294 48GB\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4. 48GB\uB294 \uD3EC\uC778\uD2B8\uAC00 \uB354 \uB4ED\uB2C8\uB2E4.",
@@ -5000,7 +5001,7 @@ ${missing}`))?.trim() : "";
   remember(id);
   return followRh(id, signal, progress);
 }
-var BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, backendOf, BASE, ALIAS_KEY, KNOWN_NAMES, aliases, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, cancelRefused, pause, clockSince;
+var BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, backendOf, BASE, ALIAS_KEY, KNOWN_NAMES, aliases, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, warned, cancelRefused, pause, clockSince;
 var init_rh = __esm({
   "src/backend/rh.ts"() {
     "use strict";
@@ -5057,8 +5058,9 @@ var init_rh = __esm({
     finished = /* @__PURE__ */ new Map();
     rhLost = () => t("The page was closed while this was being sent to RunningHub. It was not sent again: check your RunningHub task list.");
     cancelled = /* @__PURE__ */ new Set();
-    cancelRefused = (reason, taskId) => notify(`${t("RunningHub cancel failed")}: ${reason || "?"}
-${t("If the task keeps running you are charged. Task number")} ${taskId}`);
+    warned = /* @__PURE__ */ new Set();
+    cancelRefused = (reason, taskId) => warned.has(taskId) ? Promise.resolve() : (warned.add(taskId), notify(`${t("RunningHub cancel failed")}: ${reason || "?"}
+${t("If the task keeps running you are charged. Task number")} ${taskId}`));
     pause = (ms, signal) => new Promise((done) => {
       const end = () => {
         clearTimeout(timer2);
@@ -6980,10 +6982,9 @@ var cardOff = (defId, cloud = isCloud()) => {
   return cloud && (CARDS_OFF.has(defId) || CATEGORIES_OFF.has(cat) || cat === "Video" && !VIDEO_ON.has(defId));
 };
 var engineOff = (engineId, cloud = isCloud()) => cloud && ENGINES_OFF.has(engineId ?? "");
-var LOCAL_TURBO_LORAS = { fl: "MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors", ref: "MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors" };
 var CLOUD_TURBO_LORAS = {
-  fl: ["minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "pika_h3_flex_fl2va_v1_bf16.safetensors"],
-  ref: ["minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "pika_h3_flex_ref2va_v1_bf16.safetensors", "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors"]
+  fl: ["minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "pika_h3_flex_fl2va_v1_bf16.safetensors", "MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors"],
+  ref: ["minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "pika_h3_flex_ref2va_v1_bf16.safetensors", "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors", "MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors"]
 };
 var optionOff = (value, cloud = isCloud()) => cloud && (/\.gguf$/i.test(value) || ["jkass_quality", "larryvrh", "lightx2v"].includes(value));
 
@@ -7216,7 +7217,7 @@ var FALLBACK = {
 var combo = (o) => Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options;
 var memo2 = /* @__PURE__ */ new Map();
 async function load2(source) {
-  if (source === "loras:h3turbo") return isCloud() ? ["none", .../* @__PURE__ */ new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref, LOCAL_TURBO_LORAS.fl, LOCAL_TURBO_LORAS.ref])] : load2("loras:h3");
+  if (source === "loras:h3turbo") return isCloud() ? ["none", .../* @__PURE__ */ new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref])] : load2("loras:h3");
   if (source === "samplers" || source === "schedulers") {
     const info = await objectInfo("KSampler");
     const req = info?.KSampler?.input?.required;
@@ -10668,7 +10669,7 @@ async function h3Opt(cards, ref = false) {
   if (isCloud()) {
     if (o.turbo === "none") return { ...o, hires: false };
     const picked = String((ref ? cards.turbo.turbo_lora_ref : cards.turbo.turbo_lora) ?? "");
-    const ok = [...CLOUD_TURBO_LORAS[ref ? "ref" : "fl"], LOCAL_TURBO_LORAS[ref ? "ref" : "fl"]];
+    const ok = CLOUD_TURBO_LORAS[ref ? "ref" : "fl"];
     if (o.turbo !== "pdd" || !ok.includes(picked)) throw new Error(`${t(ref ? "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)" : "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, first/last)")}: ${ok.join(" / ")}`);
     return { ...o, turboLora: picked };
   }
@@ -11570,13 +11571,14 @@ async function runH3(c) {
     }
   }
 }
-async function confirmCloudH3(saved, clips, seconds, cardSteps, opt, ref) {
+async function confirmCloudH3(saved, clips, seconds, cardSteps, opt, ref, note) {
   const m = await resolveH3Models(saved, ref ? "reference" : "firstlast");
   if (!m.unet || !m.clip || !m.vaeVideo || !m.vaeAudio) throw new Error(t("Choose the models first: Settings \u2192 Video models \u2192 MiniMax H3."));
   const turbo = opt.turbo !== "none" && !!opt.turboLora && opt.turboLora !== "none";
   const steps = turbo && opt.hires ? "7+1" : turbo ? Math.max(1, Math.round(opt.turboSteps)) : cardSteps;
   const rows = [m.unet, m.clip, m.vaeVideo, m.vaeAudio, ...turbo ? [`${opt.turboLora}  (turbo)`] : []];
   const text3 = [
+    ...note ? [note] : [],
     t("Make this video on RunningHub? It costs points, and video costs far more than an image."),
     ...turbo ? [t("Turbo steps: 8 for an 8-step LoRA, 4 for the 4-step LoRA, 7 for pika.")] : [t("Without a turbo LoRA it runs the full steps and costs the most.")],
     `${t("Clips")} ${clips} \xB7 ${(h3Frames(seconds) / 24).toFixed(1)} s \xB7 ${t("Steps")} ${steps}`,
@@ -11641,10 +11643,26 @@ async function runH3Core(c, temp) {
   }
   let promptSrc = resume ? String(resume.promptSrc) : c.text("prompt");
   if (!resume) void recordPrompt("minimax_h3_video", promptSrc, ref ? "Reference" : "Video");
-  if (p.auto_prompt && !resume) promptSrc = await autoWrite(c, () => autoPromptH3({ prompt: promptSrc, seconds: num2(p.seconds, 8), mode: ref ? "reference" : imgs[0] || lastA ? "firstlast" : "t2v", images: ref ? imgs : [imgs[0], lastA].filter((x) => !!x), assetRef, tempImages, warn: (m) => c.progress(2, m), oneTake: !ref && str(p.continuity, "lastframe") === "onetake", clips: promptSrc.split(/\n\s*-{3,}\s*\n/).filter((x) => x.trim()).length }), promptSrc);
+  if (p.auto_prompt && !resume) promptSrc = await autoWrite(c, () => autoPromptH3({ prompt: promptSrc, seconds: num2(p.seconds, 8), mode: ref ? "reference" : imgs[0] || lastA ? "firstlast" : "t2v", images: ref ? imgs : [imgs[0], lastA].filter((x) => !!x), assetRef, tempImages, warn: (m) => c.progress(2, m), oneTake: !ref && str(p.continuity, "lastframe") === "onetake" && !(isCloud() || !!c.signal && rhRuns.has(c.signal)), clips: promptSrc.split(/\n\s*-{3,}\s*\n/).filter((x) => x.trim()).length }), promptSrc);
   const prompts = promptSrc.split(/\n\s*-{3,}\s*\n/).map((x) => x.trim()).filter(Boolean);
   if (!prompts.length) throw new Error("Prompt is empty");
   const cards = h3Cards(c);
+  const onRh = isCloud() || !!c.signal && rhRuns.has(c.signal);
+  const left = [];
+  if (onRh) {
+    if (cards.lock) {
+      cards.lock = void 0;
+      left.push("Audio lock");
+    }
+    if (cards.refmod) {
+      cards.refmod = void 0;
+      left.push("RefMod");
+    }
+    if (cards.cont?.mode === "latent") {
+      cards.cont = { ...cards.cont, mode: "lastframe" };
+      left.push("One-Take");
+    }
+  }
   let size;
   if (str(p.aspect) === "auto" && imgs[0]) {
     const bm = await loadBitmap(imgs[0]);
@@ -11658,9 +11676,11 @@ async function runH3Core(c, temp) {
   const cont = ref && cards.cont?.mode !== "latent" ? void 0 : cards.cont;
   const { useGraph: ug } = await Promise.resolve().then(() => (init_graph(), graph_exports));
   const gs0 = ug.getState();
-  const feedsLatent = gs0.edges.some((e) => e.source === c.node.id && e.sourceHandle === "video" && gs0.nodes.some((n2) => n2.id === e.target && n2.defId === "clip-continuity" && n2.params.mode === "latent"));
+  const feedsLatent = !onRh && gs0.edges.some((e) => e.source === c.node.id && e.sourceHandle === "video" && gs0.nodes.some((n2) => n2.id === e.target && n2.defId === "clip-continuity" && n2.params.mode === "latent"));
   const chosen = cont ? cont.mode === "latent" ? "onetake" : "lastframe" : str(p.continuity, "lastframe");
-  const continuity = feedsLatent ? "onetake" : ref && chosen === "lastframe" ? "none" : chosen;
+  const kept = onRh && chosen === "onetake" ? "lastframe" : chosen;
+  if (kept !== chosen && prompts.length > 1) left.push("One-Take");
+  const continuity = feedsLatent ? "onetake" : ref && kept === "lastframe" ? "none" : kept;
   let prevCheckpoint;
   if (cont?.mode === "latent") {
     if (!cont.checkpoint) throw new Error('Continuity (latent): the previous card has no saved latent. Run it first in this session, or pick "Last frame"');
@@ -11679,7 +11699,22 @@ async function runH3Core(c, temp) {
   const seconds = num2(p.seconds, 8);
   const runId = resume ? String(resume.runId) : uid("ot").slice(0, 10);
   const opt = await h3Opt(cards, ref);
-  let askPoints = (isCloud() || !!c.signal && rhRuns.has(c.signal)) && !resume?.confirmed;
+  if (onRh) {
+    if (opt.hires && opt.hiresUpscaler === "tiled") {
+      opt.hiresUpscaler = "h3";
+      left.push("H3 Latent Upscale Tiled (TJ)");
+    }
+    if (opt.blockCache === "fbcache") {
+      opt.blockCache = "none";
+      left.push("H3 FirstBlockCache");
+    }
+    if (opt.optimizer === "memory_sparse") {
+      opt.optimizer = "memory";
+      left.push("H3 Memory Opt + Sparse");
+    }
+  }
+  const note = left.length ? `${t("Not available on RunningHub, generating without")}: ${[...new Set(left)].join(", ")}` : "";
+  let askPoints = onRh && !resume?.confirmed;
   const pvCfg = await previewOf(c, "taeh3");
   const clips = resume?.clips ?? [];
   const plan = (i, promptId) => writePlan(c.node.id, { kind: "h3", promptSrc, seed0, runId, startAt, i, clips, first, prevCheckpoint, promptId, confirmed: !askPoints });
@@ -11724,7 +11759,8 @@ async function runH3Core(c, temp) {
     if (askPoints) {
       askPoints = false;
       const r = await postJson("/tj_studio_one/runninghub/check", { graph: built.graph });
-      if (!r.local) await confirmCloudH3(settings.video, prompts.length, seconds, num2(p.steps, 20), opt, ref);
+      if (!r.local) await confirmCloudH3(settings.video, prompts.length, seconds, num2(p.steps, 20), opt, ref, note);
+      else if (note) void notify(note);
       plan(i);
     }
     const base2 = i / prompts.length;
@@ -12220,7 +12256,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.50.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.50.1" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

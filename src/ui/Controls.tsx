@@ -1,5 +1,5 @@
-import { backendOf, BACKEND_PARAM } from '../backend/rh';
 import { optionLocal, optionNeed, useInstall } from '../backend/installNeed';
+import { useRhSide } from '../backend/rhSide';
 import { SearchSelect } from './SearchSelect';
 import { fieldFill, fieldStale } from '../backend/bilingual';
 import { koParams, protectWords, translateLlm, useTranslating, whileTranslating } from '../backend/translate';
@@ -140,8 +140,9 @@ function SelectControl({ def, value, onChange, bil }: Props) {
   const opts = useOptions(def.control.source, def.control.options);
   const list = opts.includes(String(value)) ? opts : [String(value), ...opts];
   useInstall((s) => s.missing);
+  const rh = useRhSide(bil?.id);
   // long lists (LoRAs, models) get a search field on top; short ones (aspect ratio ...) stay a plain list
-  return <SearchSelect value={String(value)} need={(o) => (/.gguf$/i.test(o) && !list.some((x) => /.safetensors$/i.test(String(x))) ? '' : optionNeed(def.id, o))} local={(o) => optionLocal(def.id, o, backendOf(bil?.params[BACKEND_PARAM]) === 'rh')} options={list} labels={def.control.labels} onChange={onChange} searchAt={def.control.source ? 0 : 8} onPeek={def.control.source ? () => void refreshOptions() : undefined} />;
+  return <SearchSelect value={String(value)} need={(o) => (/.gguf$/i.test(o) && !list.some((x) => /.safetensors$/i.test(String(x))) ? '' : optionNeed(def.id, o, rh))} local={(o) => optionLocal(def.id, o, rh)} options={list} labels={def.control.labels} onChange={onChange} searchAt={def.control.source ? 0 : 8} onPeek={def.control.source ? () => void refreshOptions() : undefined} />;
 }
 
 function TextInput({ value, onChange }: { value: string; onChange(v: string): void }) {

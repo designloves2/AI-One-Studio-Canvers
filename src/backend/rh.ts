@@ -113,7 +113,8 @@ export async function cancelRh(id: string): Promise<void> {
   const r = await postJson<{ ok?: boolean; error?: string }>(`${BASE}cancel`, { taskId }).catch((e) => ({ ok: false, error: (e as Error).message }));
   if (!r.ok && !String(r.error).includes('NOT_FOUND')) { cancelled.delete(taskId); void cancelRefused(r.error, taskId); }
 }
-export const cancelRefused = (reason: unknown, taskId: string) => notify(`${t('RunningHub cancel failed')}: ${reason || '?'}\n${t('If the task keeps running you are charged. Task number')} ${taskId}`);
+const warned = new Set<string>();   // one warning per task
+export const cancelRefused = (reason: unknown, taskId: string) => warned.has(taskId) ? Promise.resolve() : (warned.add(taskId), notify(`${t('RunningHub cancel failed')}: ${reason || '?'}\n${t('If the task keeps running you are charged. Task number')} ${taskId}`));
 
 /** follow a task that is already on RunningHub until it ends */
 export async function followRh(id: string, signal: AbortSignal | undefined, progress: (label: string) => void): Promise<Record<string, any>> {

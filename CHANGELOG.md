@@ -2,6 +2,20 @@
 
 형식: 버전 · 날짜 / 추가 · 변경 · 수정. 버전은 `package.json`, `mcp/server.ts`와 같습니다.
 
+## 2.50.1 — 2026-12-09
+
+### 변경
+- RunningHub에서 H3 생성에 끼워 넣을 수 없는 옵션(오디오 잠금, RefMod, One-Take, H3 Latent Upscale Tiled, FirstBlockCache, Memory Opt + Sparse)은 이제 내 PC로 넘기지 않고 흐리게 표시한 뒤 빼고 생성합니다. 저장한 값은 그대로라 로컬로 바꾸면 다시 적용됩니다.
+- Acc 8Step LoRA는 일반 LoRA로 취급합니다(흐림·거절·로컬 전환 없음). 예전 시험에서는 RunningHub에서 실패한 적이 있어, 실패하면 다른 터보 LoRA를 고르세요.
+- 영상 후처리(Skin Retouch, Film Grain, ReCaVSR, H3 Latent Upscale Tiled, Ratio 크기 조절)는 전처럼 내 PC에서 돌고 연두색 점이 붙습니다.
+
+### 수정
+- 취소가 거절될 때 경고가 작업당 한 번만 뜹니다.
+
+### 확인
+- 가짜 서버로 확인: 위 옵션을 모두 켠 채 생성하면 안내 후 RunningHub로 전송되고(내 PC 전용 노드 없음), 목록에서 흐리게 보이며, 로컬로 바꾸면 다시 고를 수 있음.
+- 확인하지 못함: 실제 RunningHub 생성(Acc LoRA 포함), ComfyUI가 없는 클라우드 모드 화면.
+
 ## 2.50.0 — 2026-12-08
 
 ### 추가

@@ -1,4 +1,4 @@
-import { CLOUD_TURBO_LORAS, LOCAL_TURBO_LORAS } from './cloudLimits';
+import { CLOUD_TURBO_LORAS } from './cloudLimits';
 import { isCloud } from './cloud';
 import { styleCatalog } from './promptStyle';
 // Dynamic option lists for `select` controls whose values come from the backend.
@@ -19,7 +19,7 @@ const combo = (o: any): string[] | undefined => (Array.isArray(o?.[0]) ? o[0] : 
 const memo = new Map<string, Promise<string[]>>();
 
 async function load(source: string): Promise<string[]> {
-  if (source === 'loras:h3turbo') return isCloud() ? ['none', ...new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref, LOCAL_TURBO_LORAS.fl, LOCAL_TURBO_LORAS.ref])] : load('loras:h3');
+  if (source === 'loras:h3turbo') return isCloud() ? ['none', ...new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref])] : load('loras:h3');
   if (source === 'samplers' || source === 'schedulers') {
     const info = await objectInfo('KSampler');
     const req = info?.KSampler?.input?.required;

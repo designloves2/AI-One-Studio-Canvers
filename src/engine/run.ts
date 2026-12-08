@@ -3,7 +3,7 @@ import { backendOf, BACKEND_PARAM, GPU_PARAM, isH3Card } from '../backend/rh';
 // Graph executor: walks the nodes upstream of a target and runs each one.
 // Generators/LLMs run on the backend (ComfyUI + STUDIO_ONE); edit nodes run in the browser.
 import type { H3Options } from '../backend/h3';
-import { askConfirm } from '../ui/dialog';
+import { askConfirm, notify } from '../ui/dialog';
 import { isCloud } from '../backend/cloud';
 import { postJson } from '../backend/http';
 import { resolveH3Models } from '../backend/h3';
@@ -320,13 +320,14 @@ async function runH3(c: Ctx): Promise<Asset[]> {
 }
 
 /** cloud video costs points, and no model is used that the user has not seen: show both and start only on "OK" */
-async function confirmCloudH3(saved: Record<string, string>, clips: number, seconds: number, cardSteps: number, opt: H3Options, ref: boolean): Promise<void> {
+async function confirmCloudH3(saved: Record<string, string>, clips: number, seconds: number, cardSteps: number, opt: H3Options, ref: boolean, note: string): Promise<void> {
   const m = await resolveH3Models(saved, ref ? 'reference' : 'firstlast');
   if (!m.unet || !m.clip || !m.vaeVideo || !m.vaeAudio) throw new Error(t('Choose the models first: Settings → Video models → MiniMax H3.'));
   const turbo = opt.turbo !== 'none' && !!opt.turboLora && opt.turboLora !== 'none';
   const steps = turbo && opt.hires ? '7+1' : turbo ? Math.max(1, Math.round(opt.turboSteps)) : cardSteps;
   const rows = [m.unet, m.clip, m.vaeVideo, m.vaeAudio, ...(turbo ? [`${opt.turboLora}  (turbo)`] : [])];
   const text = [
+    ...(note ? [note] : []),
     t('Make this video on RunningHub? It costs points, and video costs far more than an image.'),
     ...(turbo ? [t('Turbo steps: 8 for an 8-step LoRA, 4 for the 4-step LoRA, 7 for pika.')] : [t('Without a turbo LoRA it runs the full steps and costs the most.')]),
     `${t('Clips')} ${clips} · ${(h3Frames(seconds) / 24).toFixed(1)} s · ${t('Steps')} ${steps}`,
@@ -376,10 +377,18 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
   }
   let promptSrc = resume ? String(resume.promptSrc) : c.text('prompt');
   if (!resume) void recordPrompt('minimax_h3_video', promptSrc, ref ? 'Reference' : 'Video');   // the user's own text, before Auto Prompt
-  if (p.auto_prompt && !resume) promptSrc = await autoWrite(c, () => autoPromptH3({ prompt: promptSrc, seconds: num(p.seconds, 8), mode: ref ? 'reference' : (imgs[0] || lastA) ? 'firstlast' : 't2v', images: ref ? imgs : [imgs[0], lastA].filter((x): x is Asset => !!x), assetRef, tempImages, warn: (m) => c.progress(2, m), oneTake: !ref && str(p.continuity, 'lastframe') === 'onetake', clips: promptSrc.split(/\n\s*-{3,}\s*\n/).filter((x) => x.trim()).length }), promptSrc);
+  if (p.auto_prompt && !resume) promptSrc = await autoWrite(c, () => autoPromptH3({ prompt: promptSrc, seconds: num(p.seconds, 8), mode: ref ? 'reference' : (imgs[0] || lastA) ? 'firstlast' : 't2v', images: ref ? imgs : [imgs[0], lastA].filter((x): x is Asset => !!x), assetRef, tempImages, warn: (m) => c.progress(2, m), oneTake: !ref && str(p.continuity, 'lastframe') === 'onetake' && !(isCloud() || (!!c.signal && rhRuns.has(c.signal))), clips: promptSrc.split(/\n\s*-{3,}\s*\n/).filter((x) => x.trim()).length }), promptSrc);
   const prompts = promptSrc.split(/\n\s*-{3,}\s*\n/).map((x) => x.trim()).filter(Boolean);
   if (!prompts.length) throw new Error('Prompt is empty');
   const cards = h3Cards(c);
+  // RunningHub: options it cannot take are left out of this run (the cards keep their values)
+  const onRh = isCloud() || (!!c.signal && rhRuns.has(c.signal));
+  const left: string[] = [];
+  if (onRh) {
+    if (cards.lock) { cards.lock = undefined; left.push('Audio lock'); }
+    if (cards.refmod) { cards.refmod = undefined; left.push('RefMod'); }
+    if (cards.cont?.mode === 'latent') { cards.cont = { ...cards.cont, mode: 'lastframe' }; left.push('One-Take'); }
+  }
   let size: { width: number; height: number } | undefined;
   if (str(p.aspect) === 'auto' && imgs[0]) { const bm = await loadBitmap(imgs[0]); size = h3Size(`${bm.width}:${bm.height}`, num(p.megapixels, 0.9)); }
   const refFiles: string[] = []; if (ref) for (const a of imgs.slice(0, 9)) refFiles.push(await ensureInput(a));
@@ -391,9 +400,11 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
   // when this card's Video output feeds a Continuity card set to Latent, the latent of its last clip is saved automatically (= One-Take)
   const { useGraph: ug } = await import('../store/graph');
   const gs0 = ug.getState();
-  const feedsLatent = gs0.edges.some((e) => e.source === c.node.id && e.sourceHandle === 'video' && gs0.nodes.some((n) => n.id === e.target && n.defId === 'clip-continuity' && n.params.mode === 'latent'));
+  const feedsLatent = !onRh && gs0.edges.some((e) => e.source === c.node.id && e.sourceHandle === 'video' && gs0.nodes.some((n) => n.id === e.target && n.defId === 'clip-continuity' && n.params.mode === 'latent'));
   const chosen = cont ? (cont.mode === 'latent' ? 'onetake' : 'lastframe') : str(p.continuity, 'lastframe');
-  const continuity: string = feedsLatent ? 'onetake' : ref && chosen === 'lastframe' ? 'none' : chosen;
+  const kept = onRh && chosen === 'onetake' ? 'lastframe' : chosen;
+  if (kept !== chosen && prompts.length > 1) left.push('One-Take');
+  const continuity: string = feedsLatent ? 'onetake' : ref && kept === 'lastframe' ? 'none' : kept;
   let prevCheckpoint: string | undefined;
   if (cont?.mode === 'latent') { if (!cont.checkpoint) throw new Error('Continuity (latent): the previous card has no saved latent. Run it first in this session, or pick "Last frame"'); prevCheckpoint = cont.checkpoint; }
   else if (cont) { const lf = await clipLastFrame(cont.filename, cont.subfolder); if (!lf.ok || !lf.filename) throw new Error(`Continuity: could not take the last frame (${lf.error ?? 'unknown'})`); first = lf.filename; }
@@ -403,7 +414,13 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
   const seconds = num(p.seconds, 8);
   const runId = resume ? String(resume.runId) : uid('ot').slice(0, 10);
   const opt = await h3Opt(cards, ref);
-  let askPoints = (isCloud() || (!!c.signal && rhRuns.has(c.signal))) && !resume?.confirmed;
+  if (onRh) {
+    if (opt.hires && opt.hiresUpscaler === 'tiled') { opt.hiresUpscaler = 'h3'; left.push('H3 Latent Upscale Tiled (TJ)'); }
+    if (opt.blockCache === 'fbcache') { opt.blockCache = 'none'; left.push('H3 FirstBlockCache'); }
+    if (opt.optimizer === 'memory_sparse') { opt.optimizer = 'memory'; left.push('H3 Memory Opt + Sparse'); }
+  }
+  const note = left.length ? `${t('Not available on RunningHub, generating without')}: ${[...new Set(left)].join(', ')}` : '';
+  let askPoints = onRh && !resume?.confirmed;
   const pvCfg = await previewOf(c, 'taeh3');
   const clips: { filename: string; subfolder: string }[] = resume?.clips ?? [];
   const plan = (i: number, promptId?: string) => writePlan(c.node.id, { kind: 'h3', promptSrc, seed0, runId, startAt, i, clips, first, prevCheckpoint, promptId, confirmed: !askPoints });
@@ -428,7 +445,8 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
     if (askPoints) {   // a job only this computer can run costs no points: ask only when it goes to RunningHub
       askPoints = false;
       const r = await postJson<{ local?: string }>('/tj_studio_one/runninghub/check', { graph: built.graph });
-      if (!r.local) await confirmCloudH3(settings.video, prompts.length, seconds, num(p.steps, 20), opt, ref);
+      if (!r.local) await confirmCloudH3(settings.video, prompts.length, seconds, num(p.steps, 20), opt, ref, note);
+      else if (note) void notify(note);
       plan(i);
     }
     const base = i / prompts.length;
