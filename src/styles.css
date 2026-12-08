@@ -705,7 +705,9 @@ button.save-state.dirty { cursor: pointer; } button.save-state.dirty:hover { bac
 
 /* right-click "Register as asset" */
 .reg-menu { z-index: 2500; min-width: 190px; }
-.regdlg { min-width: 340px; max-width: 460px; } .regdlg h3 { margin: 0 0 12px; }
+.regdlg { width: min(820px, 96vw); max-width: none; max-height: 92vh; overflow-y: auto; }
+.reg-cols { display: flex; flex-wrap: wrap; gap: 14px; } .reg-left { flex: 1 1 340px; min-width: 0; } .reg-right { flex: 1 1 300px; min-width: 0; } .reg-left .reg-preview img, .reg-left .reg-preview video { max-height: min(520px, 62vh); }
+.regdlg .reg-row input, .regdlg .reg-row textarea { background: var(--bg); border: 1px solid var(--line2); border-radius: 8px; padding: 7px 8px; color: var(--fg); margin: 0; resize: vertical; } .regdlg .reg-name.bad { border-color: var(--warn); } .to-asset { align-self: flex-end; margin-top: 4px; } .regdlg h3 { margin: 0 0 12px; }
 .reg-preview { display: grid; place-items: center; background: var(--bg); border-radius: 10px; padding: 6px; margin-bottom: 12px; } .reg-preview img, .reg-preview video { max-width: 100%; max-height: 220px; border-radius: 8px; } .reg-preview audio { width: 100%; }
 .reg-row { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; } .reg-row > span { color: var(--muted); font-size: 12px; }
 .reg-name { display: flex; align-items: center; gap: 4px; background: var(--bg); border: 1px solid var(--line2); border-radius: 8px; padding: 0 8px; } .reg-name em { font-style: normal; color: var(--acc); font-weight: 700; }

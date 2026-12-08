@@ -14,6 +14,8 @@ import { byId, engineFor, paramsFor } from '../registry';
 import { PORT_COLORS, type Asset, type GraphNode, type PortDef } from '../types';
 import { Field, AutoText, ImeTextarea } from '../ui/Controls';
 import { AssetView } from './AssetView';
+import { ToAssetButton } from '../ui/RegisterAsset';
+import { AssetImageButton } from '../ui/AssetImagePick';
 import { activeAsset, portAssets, shownAsset, useUpstream } from './helpers';
 import { runNode, stopNode, addImports, download } from '../engine/actions';
 import { importFile, enhanceInstruction } from '../engine/run';
@@ -153,6 +155,7 @@ function Results({ id }: { id: string }) {
           )}
         </div>
       )}
+      {def.kind === 'generate' && cur?.type === 'image' && <ToAssetButton asset={cur} />}
       {stitchLinked && main.length > 1 && main[0]?.type === 'video' && <ClipPicker node={node} clips={main} />}
       {others.length > 0 && <div className="mini-results">{others.map(({ o, a }) => <figure key={o.id}><AssetView asset={a!} controls={false} /><figcaption>{t(o.label)}</figcaption></figure>)}</div>}
     </div>
@@ -167,6 +170,7 @@ function ImportBody({ id }: { id: string }) {
     <div className="import-body">
       <input ref={ref} type="file" accept={node.defId === 'import-audio' ? 'audio/*' : node.defId === 'import-video' ? 'video/*' : 'image/*'} multiple hidden onChange={(e) => { void addImports([...(e.target.files ?? [])].slice(1), { x: node.x + 340, y: node.y }); const f = e.target.files?.[0]; if (f) void replaceImport(id, f); e.target.value = ''; }} />
       <button className="btn nodrag" onClick={() => ref.current?.click()}>{node.results.length ? T('Replace…') : T('Choose file…')}</button>
+      {node.defId === 'import' && <AssetImageButton onPick={(a) => useGraph.getState().setResults(id, [a])} />}
       <span className="muted">{T('or drop a file on the canvas')}</span>
     </div>
   );

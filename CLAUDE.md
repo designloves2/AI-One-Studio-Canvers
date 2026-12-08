@@ -88,6 +88,8 @@
 - 2.48.0(노드 v1.76.0): `cloud/local.mjs`(웹 v0.38.0 복사) — 클라우드 모드에서 RunningHub 가 못 하는 그래프는 서버가 로컬 ComfyUI 로 돌리고, 에셋 참조는 `/tj_studio_one/runninghub/expand` 로 바꿔 보냄. serve.mjs·vite.config.ts 가 `setLocalComfy` 를 부른다. 로컬 전용 항목 표 = `src/backend/installNeed.ts` 의 `CLOUD_*`, 표시는 `.ldot` 점만(글자·이모지 금지). 2.48.1: 에셋 등록·디렉터 에셋 선택은 `assetsNeed()`(로컬 ComfyUI 유무)로만 잠금. 2.49.0: 카드별 [로컬|RunningHub] = `src/backend/rh.ts`(웹 `rhScreen.ts` 와 같게; 노드 팩 `check/submit/poll/cancel/config`, 카드 파라미터 `__backend`, 서버에 요청별 지정은 없음), 실행은 `comfy.runPrompt` 의 `rhRuns`. ComfyUI 가 있으면 앱 스위치는 카드의 처음 값일 뿐이고 서버 cloud 모드는 ComfyUI 가 없을 때용.
 - 2.50.0(노드 v1.76.3, `SPEC_RELAY_V1_76_3.md`): RunningHub 작업 id(`rh:…`)를 큐 id 처럼 저장해 새로고침 뒤 poll 로만 이어받음, Stop 즉시 취소·거절 알림·807 종료, H3 카드만 `__gpu` 24/48GB(`instanceType:"plus"` 명시 때만), Z-Image VAE 이름 자동 치환. server-lib/cloud 는 웹 v0.38.2, Canvers 차이에 `/interrupt` 가 취소 거절 이유를 돌려주는 것 추가. ComfyUI 목록은 `[[..]]` 와 `["COMBO",{options}]` 두 형식(`options.ts` `combo`). 카드 컴포넌트의 hook 은 early return 위에 둘 것(카드 삭제 때 화면이 멈췄음).
 
+- 2.51.0(`SPEC_RELAY_ASSET_IO.md`): 에셋 불러오기 = `ui/AssetImagePick.tsx`(Load Image 카드·심플), 등록 창 = `ui/RegisterAsset.tsx`(우클릭 + `ToAssetButton`).
+
 ### 노드 v1.52.0 · v1.53.0 이식 2026-11-13 (릴리즈 2.32.0 · 2.33.0)
 - `SPEC_RELAY_H3_IMAGE_OFFICIAL.md`(1·2절 = `backend/h3Image.ts` 공식 노드 그래프 + `promptStyle.formatFor(…, hasRefs)` T2I/R2I 포맷, 이미지 전용 모델은 `settings.video.h3_img_*`, 3절 = `backend/nativeOpts.ts` + 설정 블록 + `llm.ts common()`), `SPEC_RELAY_VSR_UPSCALERS.md`(= `backend/post.ts` `addReCaVSR/addRelayVSR`, `pp-upscale` 엔진 recavsr/relayvsr, `options.ts` recavsr·relayvsr_unets·relayvsr_vaes·vaes). 해당 없음: 인라인(클립별) Upscale·설치 배치·가용성 목록(Canvers는 objectInfo 로 확인)·클라이언트 TextGenerateV2 그래프(서버 라우트가 LLM 을 부름)..
 

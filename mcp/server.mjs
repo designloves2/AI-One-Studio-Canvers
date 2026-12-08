@@ -4080,6 +4080,18 @@ var init_i18n_director = __esm({
       "Or make one entry at a time on its card, choose an image from the Asset Library or the Gallery, or make one again for a different take.": "\uB610\uB294 \uCE74\uB4DC\uC5D0\uC11C \uD56D\uBAA9\uC744 \uD558\uB098\uC529 \uC0DD\uC131\uD558\uAC70\uB098, \uC5D0\uC14B \uB77C\uC774\uBE0C\uB7EC\uB9AC/\uAC24\uB7EC\uB9AC\uC5D0\uC11C \uC774\uBBF8\uC9C0\uB97C \uACE0\uB974\uAC70\uB098, \uB2E4\uB978 \uACB0\uACFC\uAC00 \uD544\uC694\uD558\uBA74 \uB2E4\uC2DC \uC0DD\uC131\uD558\uC138\uC694.",
       "Other takes: click one to use it": "\uB2E4\uB978 \uACB0\uACFC: \uB20C\uB7EC\uC11C \uC0AC\uC6A9",
       // register a result as an asset (right-click)
+      "Register in the Asset Library": "\uC5D0\uC14B \uB77C\uC774\uBE0C\uB7EC\uB9AC\uC5D0 \uB4F1\uB85D",
+      "To Asset": "\uC5D0\uC14B \uB4F1\uB85D",
+      "Register this result in the Asset Library": "\uC774 \uACB0\uACFC\uB97C \uC5D0\uC14B \uB77C\uC774\uBE0C\uB7EC\uB9AC\uC5D0 \uB4F1\uB85D\uD569\uB2C8\uB2E4",
+      "In a prompt:": "\uD504\uB86C\uD504\uD2B8\uC5D0\uB294:",
+      "Sub-category": "\uD558\uC704 \uCE74\uD14C\uACE0\uB9AC",
+      "sub-category (folder, optional)": "\uD558\uC704 \uCE74\uD14C\uACE0\uB9AC(\uD3F4\uB354, \uC120\uD0DD)",
+      "memo (optional)": "\uBA54\uBAA8(\uC120\uD0DD)",
+      "The name is already used": "\uC774\uBBF8 \uC0AC\uC6A9 \uC911\uC778 \uC774\uB984\uC785\uB2C8\uB2E4",
+      "Try": "\uCD94\uCC9C",
+      "Registered as": "\uB4F1\uB85D\uD588\uC2B5\uB2C8\uB2E4",
+      "Pick an image asset": "\uC774\uBBF8\uC9C0 \uC5D0\uC14B \uACE0\uB974\uAE30",
+      "Could not load the asset": "\uC5D0\uC14B\uC744 \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4",
       "Register as asset": "\uC5D0\uC14B\uC73C\uB85C \uB4F1\uB85D",
       "Asset name": "\uC5D0\uC14B \uC774\uB984",
       "Write it in a prompt as": "\uD504\uB86C\uD504\uD2B8\uC5D0\uB294 \uC774\uB807\uAC8C \uC501\uB2C8\uB2E4",
@@ -12256,7 +12268,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.50.1" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.51.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);
