@@ -1,4 +1,3 @@
-import { NA_TEXT } from './backend/cloudLimits';
 import { useEffect, useState } from 'react';
 import { tidyCanvas } from './backend/liveCanvas';
 import { useReactFlow, useViewport } from '@xyflow/react';
@@ -142,7 +141,7 @@ function Rail() {
   return (
     <div className="rail">
       {visible.map(([id, label, d]) => (
-        <button key={id} className={panel === id ? 'active' : ''} disabled={cloud && id === 'library'} title={cloud && id === 'library' ? T(NA_TEXT) : T(label)} onClick={() => setPanel(panel === id ? null : id)}><Icon d={d} /><span>{T(label).split(' ').map((w, i) => <span key={i}>{i > 0 && <br />}{w}</span>)}</span></button>
+        <button key={id} className={panel === id ? 'active' : ''} title={T(label)} onClick={() => setPanel(panel === id ? null : id)}><Icon d={d} /><span>{T(label).split(' ').map((w, i) => <span key={i}>{i > 0 && <br />}{w}</span>)}</span></button>
       ))}
     </div>
   );
@@ -196,7 +195,6 @@ const sameSession = (() => { try { const v = sessionStorage.getItem('canvers.ses
 export function App() {
   const mode = useGraph((s) => s.mode);
   const panel = useGraph((s) => s.panel);
-  const cloudNow = useCloud((s) => s.cloud);
   const [tool, setTool] = useState<'select' | 'hand'>('select');
   const [menu, setMenu] = useState<{ x: number; y: number; flow: { x: number; y: number }; pending?: import('./canvas/NodeMenu').Pending } | null>(null);
   const { screenToFlowPosition } = useReactFlow();
@@ -281,7 +279,7 @@ export function App() {
             {panel === 'decks' && <DecksPanel />}
             {panel === 'nodes' && <NodesPanel />}
             {panel === 'assets' && <AssetsPanel />}
-            {panel === 'library' && (cloudNow ? <p className="panel-body muted">{T(NA_TEXT)}</p> : <LibraryPanel />)}
+            {panel === 'library' && <LibraryPanel />}
             {panel === 'live' && <LivePanel />}
             {panel === 'settings' && <SettingsPanel />}
             {panel === 'models' && <StatusPanel />}

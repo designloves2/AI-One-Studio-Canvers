@@ -12,7 +12,7 @@ import { handleCanvases } from './server-lib/canvases.mjs';
 import { handleDirector } from './server-lib/director.mjs';
 import { handleProjects } from './server-lib/projects.mjs';
 import { handleConnection, applySaved, saveTarget } from './server-lib/connection.mjs';
-import { handleCloud, handleCloudUpgrade } from './server-lib/cloud/index.mjs';
+import { handleCloud, handleCloudUpgrade, setLocalComfy } from './server-lib/cloud/index.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), 'dist');
 const defaultTarget = new URL(process.env.COMFY_URL ?? 'http://127.0.0.1:8188');
@@ -23,6 +23,7 @@ const targetPort = () => Number(target.port || (secure() ? 443 : 80));
 const upstream = (req) => ({ ...req.headers, ...targetHeaders, host: target.host, ...(req.headers.origin ? { origin: target.origin } : {}), ...(req.headers.referer ? { referer: target.origin + '/' } : {}) });
 const connApi = { getTarget: () => target, setTarget(url, headers) { target = url ? new URL(/^https?:\/\//.test(url) ? url : `http://${url}`) : defaultTarget; targetHeaders = headers ?? {}; } };
 applySaved(connApi);
+setLocalComfy(() => ({ url: target.origin, headers: targetHeaders }));
 const port = Number(process.env.PORT ?? 8765);
 
 const PROXIED = ['/prompt', '/history', '/queue', '/upload', '/view', '/object_info', '/system_stats', '/interrupt', '/free', '/ws',

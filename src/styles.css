@@ -869,3 +869,7 @@ button.save-state.dirty { cursor: pointer; } button.save-state.dirty:hover { bac
 .acc-head:disabled, .dx-seg button:disabled { opacity: .35; cursor: not-allowed; }
 .composer-bar select { max-width: 230px; }
 .dlg p { white-space: pre-line; }
+/* RunningHub backend: runs on this computer (node SPEC_RELAY_V1_76_0 - flat dot, text keeps its colour) */
+.ldot { display: inline-block; flex-shrink: 0; width: .6em; height: .6em; margin-left: 8px; border-radius: 50%; background: #9be15d; }
+.cnode-head > .ldot { width: 8px; height: 8px; margin-right: 6px; }
+.ssel-btn.engine { margin: 4px 10px; width: calc(100% - 20px); }

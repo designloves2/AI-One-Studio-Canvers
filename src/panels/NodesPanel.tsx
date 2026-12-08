@@ -1,4 +1,4 @@
-import { cardNeed, useInstall } from '../backend/installNeed';
+import { cardNeed, cardLocal, useInstall } from '../backend/installNeed';
 import { cardOff, NA_TEXT } from '../backend/cloudLimits';
 import { useCloud } from '../backend/cloud';
 import { useState } from 'react';
@@ -24,7 +24,7 @@ export function NodesPanel() {
             <h4>{T(cat)}</h4>
             {rows.map((d) => (
               <button key={d.id} className="tile" draggable={!cardOff(d.id, cloud) && !cardNeed(d.id)} disabled={cardOff(d.id, cloud) || !!cardNeed(d.id)} onDragStart={(e) => e.dataTransfer.setData('application/x-canvers-node', d.id)} onClick={() => add(d.id)} title={cardOff(d.id, cloud) ? T(NA_TEXT) : cardNeed(d.id) || d.description}>
-                <b>{T(d.title)}</b><small>{cardOff(d.id, cloud) ? T(NA_TEXT) : cardNeed(d.id) || d.description}</small>
+                <b>{T(d.title)}{cardLocal(d.id) && <i className="ldot" title="Local Backend" />}</b><small>{cardOff(d.id, cloud) ? T(NA_TEXT) : cardNeed(d.id) || d.description}</small>
               </button>
             ))}
           </section>

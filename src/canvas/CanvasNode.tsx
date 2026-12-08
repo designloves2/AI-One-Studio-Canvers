@@ -1,4 +1,5 @@
-import { cardNeed, engineNeed, useInstall } from '../backend/installNeed';
+import { SearchSelect } from '../ui/SearchSelect';
+import { cardNeed, engineNeed, engineLocal, cardLocal, useInstall } from '../backend/installNeed';
 import { cardOff, engineOff, NA_TEXT } from '../backend/cloudLimits';
 import { useCloud } from '../backend/cloud';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
@@ -393,13 +394,18 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
         {def.id === 'llm-tj' && <span className="chip" title="Change in Settings → LLM">{llmBackend}</span>}
         {def.planned && <span className="chip warn">{T('planned')}</span>}
         <span className="spacer" />
+        {cardLocal(def.id) && <i className="ldot" title="Local Backend" />}
         {runnable && (running
           ? <button className="run stop nodrag" title={T('Stop')} onClick={() => stopNode(id)}>■</button>
           : <button className="run nodrag" disabled={off || !!need} title={off ? T(NA_TEXT) : need || T('Run')} onClick={() => void runNode(id)}>▶</button>)}
       </div>
 
       {(off || need) && <div className="na-note">{off ? T(NA_TEXT) : need}</div>}
-      {def.engines && def.engines.length > 1 && (
+      {def.engines && def.engines.length > 1 && def.engines.some((e) => engineLocal(e.id)) && (
+        <SearchSelect className="engine" value={engine?.id ?? ''} options={def.engines.map((e) => e.id)} labels={Object.fromEntries(def.engines.map((e) => [e.id, e.label]))} onChange={(v) => setEngine(id, v)}
+          need={(v) => (engineOff(v, cloud) ? T(NA_TEXT) : engineNeed(def.id, v))} local={engineLocal} />
+      )}
+      {def.engines && def.engines.length > 1 && !def.engines.some((e) => engineLocal(e.id)) && (
         <select className="engine nodrag" value={engine?.id} onChange={(e) => setEngine(id, e.target.value)}>
           {def.engines.map((e) => <option key={e.id} value={e.id} disabled={engineOff(e.id, cloud) || !!engineNeed(def.id, e.id)}>{e.label}{engineOff(e.id, cloud) ? ` — ${T(NA_TEXT)}` : engineNeed(def.id, e.id) ? ` — ${engineNeed(def.id, e.id)}` : ''}</option>)}
         </select>

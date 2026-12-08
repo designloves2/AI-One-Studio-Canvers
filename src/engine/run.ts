@@ -3,6 +3,7 @@
 import type { H3Options } from '../backend/h3';
 import { askConfirm } from '../ui/dialog';
 import { isCloud } from '../backend/cloud';
+import { postJson } from '../backend/http';
 import { resolveH3Models } from '../backend/h3';
 import { t } from '../i18n';
 import { cardOff, engineOff, NA_TEXT } from '../backend/cloudLimits';
@@ -396,7 +397,7 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
   const seconds = num(p.seconds, 8);
   const runId = resume ? String(resume.runId) : uid('ot').slice(0, 10);
   const opt = await h3Opt(cards, ref);
-  if (isCloud() && !resume) await confirmCloudH3(settings.video, prompts.length, seconds, num(p.steps, 20), opt, ref);
+  let askPoints = isCloud() && !resume;
   const pvCfg = await previewOf(c, 'taeh3');
   const clips: { filename: string; subfolder: string }[] = resume?.clips ?? [];
   const plan = (i: number, promptId?: string) => writePlan(c.node.id, { kind: 'h3', promptSrc, seed0, runId, startAt, i, clips, first, prevCheckpoint, promptId });
@@ -418,6 +419,11 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
       models: settings.video, saveSubfolder: settings.saveSubfolder, size, upscaleModel: str(p.upscale_model, 'none'),
       clipIndex: i + startAt, prevCheckpoint, checkpoint, saveLastFrame: continuity === 'lastframe' && i < prompts.length - 1, stem: 'MMH3', preview: pvCfg,
     });
+    if (askPoints) {   // a job only this computer can run costs no points: ask only when it goes to RunningHub
+      askPoints = false;
+      const r = await postJson<{ local?: string }>('/tj_studio_one/runninghub/check', { graph: built.graph });
+      if (!r.local) await confirmCloudH3(settings.video, prompts.length, seconds, num(p.steps, 20), opt, ref);
+    }
     const base = i / prompts.length;
     const res = await runPrompt(built.graph, { onProgress: (pct, label) => c.progress(Math.round((base + pct / 100 / prompts.length) * 100), `clip ${i + 1}/${prompts.length} ${label ?? ''}`), signal: c.signal, previewKey: pvCfg?.key, onPreview: c.preview, attach, onQueued: (pid) => plan(i, pid) }).catch((e) => {
       const msg = e instanceof Error ? e.message : String(e);

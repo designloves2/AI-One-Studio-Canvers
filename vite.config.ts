@@ -7,7 +7,8 @@ import { handleCanvases } from './server-lib/canvases.mjs';
 import { handleDirector } from './server-lib/director.mjs';
 import { handleProjects } from './server-lib/projects.mjs';
 // @ts-ignore plain JS helper shared with serve.mjs
-import { handleCloud } from './server-lib/cloud/index.mjs';
+import { handleCloud, setLocalComfy } from './server-lib/cloud/index.mjs';
+setLocalComfy(() => ({ url: process.env.COMFY_URL ?? 'http://127.0.0.1:8188', headers: {} }));
 
 // Dev: the browser talks to this server only; ComfyUI (+ the STUDIO_ONE routes) is proxied,
 // so there are no CORS problems. Override the target with COMFY_URL.

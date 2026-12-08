@@ -1,4 +1,4 @@
-import { cardNeed, useInstall } from '../backend/installNeed';
+import { cardNeed, cardLocal, useInstall } from '../backend/installNeed';
 import { cardOff, NA_TEXT } from '../backend/cloudLimits';
 import { useCloud } from '../backend/cloud';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -71,7 +71,7 @@ export function NodeMenu({ at, flow, pending, onClose }: { at: { x: number; y: n
                 <div className="menu-cat">{T(cat)}</div>
                 {rows.map((d) => (
                   <button key={d.id} className={items[idx]?.id === d.id ? 'active' : ''} onMouseEnter={() => setIdx(items.indexOf(d))} disabled={cardOff(d.id, cloud) || !!cardNeed(d.id)} title={cardOff(d.id, cloud) ? T(NA_TEXT) : cardNeed(d.id) || undefined} onClick={() => add(d.id)}>
-                    <span>{T(d.title)}</span>{d.planned && <em>{T('planned')}</em>}
+                    <span>{T(d.title)}{cardLocal(d.id) && <i className="ldot" title="Local Backend" />}</span>{d.planned && <em>{T('planned')}</em>}
                   </button>
                 ))}
               </div>

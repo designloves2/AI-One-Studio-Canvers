@@ -6670,6 +6670,7 @@ var notify = (message) => new Promise((resolve) => useDialog.getState().open({ k
 
 // src/engine/run.ts
 init_cloud();
+init_http();
 
 // src/backend/h3.ts
 init_cloud();
@@ -6686,20 +6687,13 @@ var CATEGORIES_OFF = /* @__PURE__ */ new Set(["Workflow", "STUDIO ONE", "TJ NODE
 var VIDEO_ON = /* @__PURE__ */ new Set(["video-generate", "video-stitch"]);
 var CARDS_OFF = /* @__PURE__ */ new Set([
   "face-refine",
-  "pp-skin",
-  "pp-grain",
-  // post: no Skin Retouch node there; Film Grain speckles the picture
   "beat-detect",
   // local node
   "character-sheet",
   // MiniMax H3 video pipeline
   "h3-speed",
-  "h3-refmod",
-  "h3-audiolock",
-  "clip-continuity",
   "video-preview",
-  "asset-library",
-  // H3 option cards, Asset Library
+  // H3 option cards (Skin Retouch, Film Grain, RefMod, Audio Lock run on this computer: installNeed.ts)
   "upscale",
   "controlnet",
   "krea2-control",
@@ -6708,17 +6702,18 @@ var CARDS_OFF = /* @__PURE__ */ new Set([
   "camera-angle"
   // their model / LoRA / preprocessor lists are not on RunningHub
 ]);
-var ENGINES_OFF = /* @__PURE__ */ new Set(["moss-depth", "ltx25", "h3lat", "ltx", "recavsr"]);
+var ENGINES_OFF = /* @__PURE__ */ new Set(["moss-depth", "ltx25", "h3lat", "ltx"]);
 var cardOff = (defId, cloud = isCloud()) => {
   const cat = byId.get(defId)?.category ?? "";
   return cloud && (CARDS_OFF.has(defId) || CATEGORIES_OFF.has(cat) || cat === "Video" && !VIDEO_ON.has(defId));
 };
 var engineOff = (engineId, cloud = isCloud()) => cloud && ENGINES_OFF.has(engineId ?? "");
+var LOCAL_TURBO_LORAS = { fl: "MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors", ref: "MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors" };
 var CLOUD_TURBO_LORAS = {
   fl: ["minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "pika_h3_flex_fl2va_v1_bf16.safetensors"],
   ref: ["minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "pika_h3_flex_ref2va_v1_bf16.safetensors", "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors"]
 };
-var optionOff = (value, cloud = isCloud()) => cloud && (/\.gguf$/i.test(value) || /Acc-8Step/i.test(value) || ["jkass_quality", "larryvrh", "lightx2v"].includes(value));
+var optionOff = (value, cloud = isCloud()) => cloud && (/\.gguf$/i.test(value) || ["jkass_quality", "larryvrh", "lightx2v"].includes(value));
 
 // src/backend/options.ts
 init_cloud();
@@ -6948,7 +6943,7 @@ var FALLBACK = {
 };
 var memo2 = /* @__PURE__ */ new Map();
 async function load2(source) {
-  if (source === "loras:h3turbo") return isCloud() ? ["none", .../* @__PURE__ */ new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref])] : load2("loras:h3");
+  if (source === "loras:h3turbo") return isCloud() ? ["none", .../* @__PURE__ */ new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref, LOCAL_TURBO_LORAS.fl, LOCAL_TURBO_LORAS.ref])] : load2("loras:h3");
   if (source === "samplers" || source === "schedulers") {
     const info = await objectInfo("KSampler");
     const req = info?.KSampler?.input?.required;
@@ -10401,9 +10396,8 @@ async function h3Opt(cards, ref = false) {
   if (isCloud()) {
     if (o.turbo === "none") return { ...o, hires: false };
     const picked = String((ref ? cards.turbo.turbo_lora_ref : cards.turbo.turbo_lora) ?? "");
-    const ok = CLOUD_TURBO_LORAS[ref ? "ref" : "fl"];
+    const ok = [...CLOUD_TURBO_LORAS[ref ? "ref" : "fl"], LOCAL_TURBO_LORAS[ref ? "ref" : "fl"]];
     if (o.turbo !== "pdd" || !ok.includes(picked)) throw new Error(`${t(ref ? "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)" : "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, first/last)")}: ${ok.join(" / ")}`);
-    if (o.hires && o.hiresUpscaler === "tiled") throw new Error(t("Tiled upscaler is not available on RunningHub \u2014 choose the H3 upscaler"));
     return { ...o, turboLora: picked };
   }
   const cfg = await getJson("/minimax_h3_one/config").catch(() => ({}));
@@ -11408,7 +11402,7 @@ async function runH3Core(c, temp) {
   const seconds = num2(p.seconds, 8);
   const runId = resume ? String(resume.runId) : uid("ot").slice(0, 10);
   const opt = await h3Opt(cards, ref);
-  if (isCloud() && !resume) await confirmCloudH3(settings.video, prompts.length, seconds, num2(p.steps, 20), opt, ref);
+  let askPoints = isCloud() && !resume;
   const pvCfg = await previewOf(c, "taeh3");
   const clips = resume?.clips ?? [];
   const plan = (i, promptId) => writePlan(c.node.id, { kind: "h3", promptSrc, seed0, runId, startAt, i, clips, first, prevCheckpoint, promptId });
@@ -11450,6 +11444,11 @@ async function runH3Core(c, temp) {
       stem: "MMH3",
       preview: pvCfg
     });
+    if (askPoints) {
+      askPoints = false;
+      const r = await postJson("/tj_studio_one/runninghub/check", { graph: built.graph });
+      if (!r.local) await confirmCloudH3(settings.video, prompts.length, seconds, num2(p.steps, 20), opt, ref);
+    }
     const base2 = i / prompts.length;
     const res = await runPrompt(built.graph, { onProgress: (pct, label) => c.progress(Math.round((base2 + pct / 100 / prompts.length) * 100), `clip ${i + 1}/${prompts.length} ${label ?? ""}`), signal: c.signal, previewKey: pvCfg?.key, onPreview: c.preview, attach, onQueued: (pid) => plan(i, pid) }).catch((e) => {
       const msg = e instanceof Error ? e.message : String(e);
@@ -11943,7 +11942,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.47.1" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.48.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

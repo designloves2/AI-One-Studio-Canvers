@@ -9,23 +9,24 @@ const CATEGORIES_OFF = new Set(['Workflow', 'STUDIO ONE', 'TJ NODE']);   // save
 // of the video cards only Video Generate (H3 multi-reference) and Video Stitch are connected
 const VIDEO_ON = new Set(['video-generate', 'video-stitch']);
 const CARDS_OFF = new Set([
-  'face-refine', 'pp-skin', 'pp-grain',   // post: no Skin Retouch node there; Film Grain speckles the picture
+  'face-refine',
   'beat-detect',   // local node
   'character-sheet',   // MiniMax H3 video pipeline
-  'h3-speed', 'h3-refmod', 'h3-audiolock', 'clip-continuity', 'video-preview', 'asset-library',   // H3 option cards, Asset Library
+  'h3-speed', 'video-preview',   // H3 option cards (Skin Retouch, Film Grain, RefMod, Audio Lock run on this computer: installNeed.ts)
   'upscale', 'controlnet', 'krea2-control', 'face-redraw', 'anima-control', 'camera-angle',   // their model / LoRA / preprocessor lists are not on RunningHub
 ]);
-const ENGINES_OFF = new Set(['moss-depth', 'ltx25', 'h3lat', 'ltx', 'recavsr']);   // MoGe; LTX and latent upscales stay local; no ReCaVSR files there
+const ENGINES_OFF = new Set(['moss-depth', 'ltx25', 'h3lat', 'ltx']);   // MoGe; LTX and latent upscales stay off
 
 export const cardOff = (defId: string, cloud = isCloud()): boolean => {
   const cat = byId.get(defId)?.category ?? '';
   return cloud && (CARDS_OFF.has(defId) || CATEGORIES_OFF.has(cat) || (cat === 'Video' && !VIDEO_ON.has(defId)));
 };
 export const engineOff = (engineId: string | undefined, cloud = isCloud()): boolean => cloud && ENGINES_OFF.has(engineId ?? '');
-/** the H3 turbo LoRAs that work on RunningHub (the user picks one; the Acc 8-step LoRA fails there) */
+/** the H3 turbo LoRAs that work on RunningHub (the user picks one; the Acc 8-step LoRA runs on this computer) */
+export const LOCAL_TURBO_LORAS = { fl: 'MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors', ref: 'MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors' };
 export const CLOUD_TURBO_LORAS = {
   fl: ['minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors', 'pika_h3_flex_fl2va_v1_bf16.safetensors'],
   ref: ['minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors', 'pika_h3_flex_ref2va_v1_bf16.safetensors', 'minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors'],
 };
 /** GGUF files need TJ loader nodes, jkass_quality is a custom sampler, the other two turbo types need local nodes */
-export const optionOff = (value: string, cloud = isCloud()): boolean => cloud && (/\.gguf$/i.test(value) || /Acc-8Step/i.test(value) || ['jkass_quality', 'larryvrh', 'lightx2v'].includes(value));
+export const optionOff = (value: string, cloud = isCloud()): boolean => cloud && (/\.gguf$/i.test(value) || ['jkass_quality', 'larryvrh', 'lightx2v'].includes(value));
