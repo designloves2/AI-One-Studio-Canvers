@@ -403,7 +403,7 @@ dependencies = [
 
 [[package]]
 name = "canvers"
-version = "2.50.0"
+version = "2.50.1"
 dependencies = [
  "serde_json",
  "sys-locale",
