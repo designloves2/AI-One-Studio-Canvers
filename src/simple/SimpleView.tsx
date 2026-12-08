@@ -81,7 +81,7 @@ export function SimpleView() {
   };
   const go = () => {
     if (!runs.length && !refs.length) { const to = routeFirstMessage(prompt); if (to) { void handOff(to, prompt.trim()); return; } }
-    const cards = isH3 && turbo.on ? [{ def: 'h3-turbo', params: (cloud ? { turbo: 'pdd', turbo_lora_ref: turbo.lora, turbo_steps: steps, hires: false } : { turbo: 'pdd', turbo_lora: turbo.lora, hires: turbo.hires }) as Record<string, string | number | boolean> }] : [];
+    const cards = isH3 && turbo.on ? [{ def: 'h3-turbo', params: (cloud ? { turbo: 'pdd', [engineId === 'h3-ref' ? 'turbo_lora_ref' : 'turbo_lora']: turbo.lora, turbo_steps: steps, hires: turbo.hires } : { turbo: 'pdd', turbo_lora: turbo.lora, hires: turbo.hires }) as Record<string, string | number | boolean> }] : [];
     void runComposer({ defId, engineId, prompt, params, refs, cards });
   };
 
@@ -124,9 +124,9 @@ export function SimpleView() {
         {open && isH3 && (
           <div className="composer-opts turbo-opts">
             <label className="field"><span className="field-label">{T('Turbo (faster)')}</span><input type="checkbox" checked={turbo.on} onChange={(e) => setTurbo({ ...turbo, on: e.target.checked })} /></label>
-            {turbo.on && <label className="field"><span className="field-label">{T('Turbo LoRA')}</span><select className="nodrag" value={turbo.lora} onChange={(e) => setTurbo({ ...turbo, lora: e.target.value })}>{(cloud ? ['none', ...CLOUD_TURBO_LORAS] : loras).map((o) => <option key={o}>{o}</option>)}</select></label>}
+            {turbo.on && <label className="field"><span className="field-label">{T('Turbo LoRA')}</span><select className="nodrag" value={turbo.lora} onChange={(e) => setTurbo({ ...turbo, lora: e.target.value })}>{(cloud ? ['none', ...CLOUD_TURBO_LORAS[engineId === 'h3-ref' ? 'ref' : 'fl']] : loras).map((o) => <option key={o}>{o}</option>)}</select></label>}
             {turbo.on && cloud && <label className="field"><span className="field-label">{T('Turbo steps')}</span><input type="number" min={1} max={16} value={steps} onChange={(e) => setSteps(Number(e.target.value) || 1)} /></label>}
-            {turbo.on && !cloud && <label className="field"><span className="field-label">{T('Split Sigma')}</span><input type="checkbox" checked={turbo.hires} onChange={(e) => setTurbo({ ...turbo, hires: e.target.checked })} /></label>}
+            {turbo.on && <label className="field"><span className="field-label">{T('Split Sigma')}</span><input type="checkbox" checked={turbo.hires} onChange={(e) => setTurbo({ ...turbo, hires: e.target.checked })} /></label>}
           </div>
         )}
         {open && <div className="composer-opts">{shown.map((p) => <Field key={p.id} def={p} value={params[p.id] ?? p.default} onChange={(v) => setParams({ ...params, [p.id]: v })} />)}</div>}

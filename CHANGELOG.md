@@ -2,6 +2,27 @@
 
 형식: 버전 · 날짜 / 추가 · 변경 · 수정. 버전은 `package.json`, `mcp/server.ts`와 같습니다.
 
+## 2.47.0 — 2026-12-08
+
+노드 v1.75.0 이식: RunningHub 영상 후처리 · 7+1 · H3 이미지 16MP · Qwen 2.1 수정
+
+### 추가
+- 클라우드(RunningHub)에서 **영상 후처리**: Deblur, Denoise, Video Upscale(FlashVSR · RelayVSR · RTX VSR · 업스케일 모델), 프레임 보간, 크기 변경(Ratio 방식 제외).
+- 클라우드에서 **H3 영상 글→영상 / 첫·끝 프레임**과 **Split Sigma(7+1)**. 터보 LoRA는 8-step(첫·끝 / 참조), pika, 참조용 4-step 중에서 직접 고릅니다. Tiled 업스케일러는 쓸 수 없습니다.
+
+### 변경
+- H3 이미지 카드의 크기 기본값이 **16MP**(최대 16)입니다. 로컬 GPU에서는 오래 걸리거나 메모리가 모자랄 수 있으니 필요하면 줄이세요.
+- 클라우드에서 못 쓰는 것: Skin Retouch, Film Grain, ReCaVSR, LTX·H3 latent 업스케일, Face Refine, Acc 8Step LoRA.
+
+### 수정
+- Qwen Image 2.1 이미지→이미지가 원본 그림에서 시작합니다(깨진 결과 수정).
+- RelayVSR: 모델 배율(x2/x4)에 맞는 디코더를 자동으로 씁니다.
+- LLM GGUF 파일만 있는 목록은 "설치 필요"로 막지 않습니다.
+
+### 확인
+- 실제 RunningHub: RTX Denoise 1건, 7+1 영상(5초, 1696×960, 소리 포함) 1건 성공(합계 약 20포인트). 결과는 갤러리 폴더에 있습니다.
+- 변환만 확인: Deblur, RTX VSR, FlashVSR, RelayVSR, 보간, 크기 변경. 실제 생성 안 함: H3 이미지 16MP, Qwen 2.1 I2I, 화면에서 누르는 흐름.
+
 ## 2.46.0 — 2026-12-08
 
 클라우드 백엔드(RunningHub): 프롬프트 AI · 번역 · 이미지 · H3 영상 · 음악

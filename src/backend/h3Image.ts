@@ -50,7 +50,7 @@ export async function buildH3ImageGraph(j: H3ImageJob): Promise<{ graph: Record<
   const has = async (n: string) => isCloud() || hasNode(n);   // RunningHub gives no node list; these are official ComfyUI nodes
   for (const n of ['MiniMaxH3ImageConditioning', 'ConditioningZeroOut']) if (!(await has(n))) throw new Error(`${n} is not available — update ComfyUI to a version with the official MiniMax H3 Image nodes, then restart.`);
   if (ref && !(await has('ResizeImageMaskNode'))) throw new Error('ResizeImageMaskNode is not available — update ComfyUI.');
-  const size = h3Size(j.aspect, j.megapixels);   // multiples of 32
+  const size = h3Size(j.aspect, j.megapixels * 1.048576);   // 1 MP = 1024x1024, like the official template   // multiples of 32
   const previewNodeKnown = j.preview ? await hasNode('ModelPreviewOverrideKJ') : false;
   const g: Record<string, any> = {};
   g.unet = { class_type: 'UNETLoader', inputs: { unet_name: m.unet, weight_dtype: 'default' } };

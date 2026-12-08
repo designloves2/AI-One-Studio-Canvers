@@ -405,7 +405,7 @@ export const REGISTRY: NodeDef[] = [
       { id: 'h3-image', title: 'Image Generate (H3)', category: 'Image', kind: 'generate',
     inputs: [P.textIn(), P.imgIn('image', 'Reference images (optional)', true, true), { id: 'assets', label: 'Asset Library', type: 'pipe', optional: true }, P.loraIn(), P.seedIn()], outputs: [P.imgOut(), { id: 'preview', label: 'Live preview', type: 'pipe' }],
     params: [
-      sel('aspect', 'Aspect ratio', ASPECTS, '1:1'), slider('final_mp', 'Size (MP, multiples of 32)', 0.25, 4, 0.25, 1.5), slider('steps', 'Steps', 1, 30, 1, 6), autoEnhance,
+      sel('aspect', 'Aspect ratio', ASPECTS, '1:1'), slider('official_mp', 'Size (MP, multiples of 32)', 0.25, 16, 0.25, 16), slider('steps', 'Steps', 1, 30, 1, 6), autoEnhance,
       dyn('sampler', 'Sampler', 'samplers', 'euler', { advanced: true }), dyn('scheduler', 'Scheduler', 'schedulers', 'simple', { advanced: true }), slider('cfg', 'CFG', 0, 10, 0.1, 1, { advanced: true }),
       toggle('shift_on', 'Use Shift', false, { note: 'H3 Sigma Shift (off = the model own shift)', advanced: true }), slider('shift', 'Shift', 0.01, 12, 0.01, 3, { advanced: true, when: (p) => !!p.shift_on }),
       toggle('prompt_weight', 'H3 prompt weight', true, { note: 'Text to Image: a black 1024x1024 reference image 0 makes the prompt work better', advanced: true }),

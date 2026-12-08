@@ -66,12 +66,14 @@ export function optFromCards(cards: H3Cards): H3Options {
 export async function h3Opt(cards: H3Cards, ref = false): Promise<H3Options> {
   const o = optFromCards(cards);
   if (!cards.turbo) return o;
-  // cloud: only the LoRA picked on the card, never a saved or default one; Split Sigma needs local nodes
+  // cloud: only the LoRA picked on the card, never a saved or default one. 7+1 works with the H3 upscaler (Tiled is a local node)
   if (isCloud()) {
     if (o.turbo === 'none') return { ...o, hires: false };
-    const picked = String(cards.turbo.turbo_lora_ref ?? '');
-    if (o.turbo !== 'pdd' || !CLOUD_TURBO_LORAS.includes(picked)) throw new Error(`${t('Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)')}: ${CLOUD_TURBO_LORAS.join(' / ')}`);
-    return { ...o, turboLora: picked, hires: false };
+    const picked = String((ref ? cards.turbo.turbo_lora_ref : cards.turbo.turbo_lora) ?? '');
+    const ok = CLOUD_TURBO_LORAS[ref ? 'ref' : 'fl'];
+    if (o.turbo !== 'pdd' || !ok.includes(picked)) throw new Error(`${t(ref ? 'Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)' : 'Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, first/last)')}: ${ok.join(' / ')}`);
+    if (o.hires && o.hiresUpscaler === 'tiled') throw new Error(t('Tiled upscaler is not available on RunningHub — choose the H3 upscaler'));
+    return { ...o, turboLora: picked };
   }
   const cfg = await getJson<Record<string, any>>('/minimax_h3_one/config').catch(() => ({} as Record<string, any>));
   // "Fixed model" with no file picked on the card: use the 7+1 last-step model saved in One Studio's settings
@@ -265,7 +267,7 @@ export const EXTRA_RUNNERS: Record<string, Runner> = {
     prompt = cam.prompt;
     const pvCfg = await previewFor(c.node.id, 'taeh3', true);   // the Model Preview card on this card's Live preview output (one still frame)
     const g = await buildH3ImageGraph({
-      refs, prompt, aspect: str(p.aspect, '1:1'), megapixels: num(p.final_mp, 1.5), refMp: num(p.ref_mp, 1), steps: num(p.steps, 6),
+      refs, prompt, aspect: str(p.aspect, '1:1'), megapixels: num(p.official_mp, 16), refMp: num(p.ref_mp, 1), steps: num(p.steps, 6),
       sampler: str(p.sampler, 'euler'), scheduler: str(p.scheduler, 'simple'), cfg: num(p.cfg, 1), shiftOn: !!p.shift_on, shift: num(p.shift, 3), promptWeight: p.prompt_weight !== false,
       loras: cardLoras(c), seed: withLegacySeed(c), models: s.video, saveSubfolder: s.saveSubfolder, stem: 'MMH3', preview: pvCfg,
     });

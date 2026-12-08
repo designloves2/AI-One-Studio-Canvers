@@ -16,7 +16,7 @@ const FALLBACK: Record<string, string[]> = {
 const memo = new Map<string, Promise<string[]>>();
 
 async function load(source: string): Promise<string[]> {
-  if (source === 'loras:h3turbo') return isCloud() ? ['none', ...CLOUD_TURBO_LORAS] : load('loras:h3');
+  if (source === 'loras:h3turbo') return isCloud() ? ['none', ...new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref])] : load('loras:h3');
   if (source === 'samplers' || source === 'schedulers') {
     const info = await objectInfo('KSampler');
     const req = info?.KSampler?.input?.required;

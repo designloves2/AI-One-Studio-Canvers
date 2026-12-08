@@ -465,6 +465,15 @@ function buildQwen21(job: ImageJob, m: { model: string; textEncoder: string; vae
   g['Q21:enc'] = { class_type: 'TextEncodeQwenImage21', inputs: enc };
   let latent: [string, number] = ['Q21:enc', 2], denoise = job.mode === 'i2i' ? job.denoise : 1;
   if (job.mode === 't2i') { g['Q21:latent'] = { class_type: 'EmptyLatentImage', inputs: { width: w, height: h, batch_size: job.batch } }; latent = ['Q21:latent', 0]; }
+  if (job.mode === 'i2i') {
+    // the encoder's latent output is empty: a denoise below 1 starts from the source picture (sizes must be multiples of 16)
+    const snap = (v: number) => Math.max(16, Math.round(v / 16) * 16);
+    g['Q21:scale'] = job.width > 0 && job.height > 0
+      ? { class_type: 'ImageScale', inputs: { image: ['Q21:img0', 0], width: snap(w), height: snap(h), upscale_method: 'lanczos', crop: 'disabled' } }
+      : { class_type: 'ImageScaleToTotalPixels', inputs: { image: ['Q21:img0', 0], upscale_method: 'lanczos', megapixels: 1, resolution_steps: 16 } };
+    g['Q21:start'] = { class_type: 'VAEEncode', inputs: { pixels: ['Q21:scale', 0], vae: ['Q21:vae', 0] } };
+    latent = ['Q21:start', 0];
+  }
   g['Q21:sampler'] = { class_type: 'KSampler', inputs: { model: ['Q21:cache', 0], positive: ['Q21:enc', 0], negative: ['Q21:enc', 1], latent_image: latent, seed: job.seed, steps: job.steps, cfg: job.cfg, sampler_name: job.sampler, scheduler: job.scheduler, denoise } };
   g['Q21:decode'] = { class_type: 'VAEDecode', inputs: { samples: ['Q21:sampler', 0], vae: ['Q21:vae', 0] } };
   g['Q21:save'] = saveNode(job, ['Q21:decode', 0], 'Q21');

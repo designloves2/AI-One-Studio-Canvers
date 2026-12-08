@@ -1,13 +1,16 @@
 // Postprocess steps for a finished video (STUDIO_ONE "Postprocess" chain, one card per step):
 // Deblur · Denoise · Upscale (FlashVSR / RTX VSR / model, optional 2nd RTX pass) · Skin Retouch · Film Grain ·
 // Frame Interpolation · Resize.  Every card runs the same small graph: load video -> one step -> save video.
+import { isCloud } from './cloud';
 import { objectInfo } from './comfy';
+import { getJson } from './http';
 import { FPS } from './ltx';
 
 const nodeCache = new Map<string, Promise<boolean>>();
 /** Is this ComfyUI class installed? (cached) */
 export function hasNode(cls: string): Promise<boolean> {
-  if (!nodeCache.has(cls)) nodeCache.set(cls, objectInfo(cls).then((r) => !!r?.[cls]).catch(() => false));
+  // cloud has no object_info: the server lists the nodes it can send to RunningHub
+  if (!nodeCache.has(cls)) nodeCache.set(cls, (isCloud() ? getJson<{ available?: Record<string, boolean> }>('/minimax_h3_one/node_availability').then((r) => !!r.available?.[cls]) : objectInfo(cls).then((r) => !!r?.[cls])).catch(() => false));
   return nodeCache.get(cls)!;
 }
 async function need(cls: string, label: string, pack?: string) {
@@ -59,7 +62,10 @@ async function addRelayVSR(g: Record<string, any>, p: RelayVsrParams, images: L)
   g['P:rl_unet'] = { class_type: 'UNETLoader', inputs: { unet_name: p.unet, weight_dtype: 'default' } };
   g['P:rl_cond'] = { class_type: 'RelayVSRConditioning', inputs: { model: ['P:rl_unet', 0], images } };
   g['P:rl_samp'] = { class_type: 'KSampler', inputs: { model: ['P:rl_unet', 0], positive: ['P:rl_cond', 0], negative: ['P:rl_cond', 0], latent_image: ['P:rl_cond', 1], seed: p.seed, steps: 1, cfg: 1, sampler_name: 'euler', scheduler: 'simple', denoise: 1 } };
-  g['P:rl_vae'] = { class_type: 'VAELoader', inputs: { vae_name: p.vae } };
+  // the Flash decoder must have the model's factor: picking the x4 model is enough, its decoder follows
+  const factor = p.unet.match(/relayvsr_x([24])_/i)?.[1];
+  const vae = factor ? p.vae.replace(/(relayvsr_flash_vae_x)[24]/i, `$1${factor}`) : p.vae;
+  g['P:rl_vae'] = { class_type: 'VAELoader', inputs: { vae_name: vae } };
   g['P:rl_dec'] = { class_type: 'VSRDecode', inputs: { vae: ['P:rl_vae', 0], samples: ['P:rl_samp', 0], images, detail: 1 } };
   return ['P:rl_dec', 0];
 }

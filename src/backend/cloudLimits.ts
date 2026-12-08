@@ -5,16 +5,17 @@ import { isCloud } from './cloud';
 
 export const NA_TEXT = 'Not available on RunningHub';
 
-const CATEGORIES_OFF = new Set(['Postprocess', 'Workflow', 'STUDIO ONE', 'TJ NODE']);   // saved workflows live on the local server
+const CATEGORIES_OFF = new Set(['Workflow', 'STUDIO ONE', 'TJ NODE']);   // saved workflows live on the local server
 // of the video cards only Video Generate (H3 multi-reference) and Video Stitch are connected
 const VIDEO_ON = new Set(['video-generate', 'video-stitch']);
 const CARDS_OFF = new Set([
+  'face-refine', 'pp-skin', 'pp-grain',   // post: no Skin Retouch node there; Film Grain speckles the picture
   'beat-detect',   // local node
   'character-sheet',   // MiniMax H3 video pipeline
   'h3-speed', 'h3-refmod', 'h3-audiolock', 'clip-continuity', 'video-preview', 'asset-library',   // H3 option cards, Asset Library
   'upscale', 'controlnet', 'krea2-control', 'face-redraw', 'anima-control', 'camera-angle',   // their model / LoRA / preprocessor lists are not on RunningHub
 ]);
-const ENGINES_OFF = new Set(['moss-depth', 'h3', 'ltx25']);   // MoGe; only the H3 reference model is on RunningHub
+const ENGINES_OFF = new Set(['moss-depth', 'ltx25', 'h3lat', 'ltx', 'recavsr']);   // MoGe; LTX and latent upscales stay local; no ReCaVSR files there
 
 export const cardOff = (defId: string, cloud = isCloud()): boolean => {
   const cat = byId.get(defId)?.category ?? '';
@@ -22,6 +23,9 @@ export const cardOff = (defId: string, cloud = isCloud()): boolean => {
 };
 export const engineOff = (engineId: string | undefined, cloud = isCloud()): boolean => cloud && ENGINES_OFF.has(engineId ?? '');
 /** the H3 turbo LoRAs that work on RunningHub (the user picks one; the Acc 8-step LoRA fails there) */
-export const CLOUD_TURBO_LORAS = ['pika_h3_flex_ref2va_v1_bf16.safetensors', 'minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors'];
+export const CLOUD_TURBO_LORAS = {
+  fl: ['minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors', 'pika_h3_flex_fl2va_v1_bf16.safetensors'],
+  ref: ['minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors', 'pika_h3_flex_ref2va_v1_bf16.safetensors', 'minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors'],
+};
 /** GGUF files need TJ loader nodes, jkass_quality is a custom sampler, the other two turbo types need local nodes */
-export const optionOff = (value: string, cloud = isCloud()): boolean => cloud && (/\.gguf$/i.test(value) || ['jkass_quality', 'larryvrh', 'lightx2v'].includes(value));
+export const optionOff = (value: string, cloud = isCloud()): boolean => cloud && (/\.gguf$/i.test(value) || /Acc-8Step/i.test(value) || ['jkass_quality', 'larryvrh', 'lightx2v'].includes(value));

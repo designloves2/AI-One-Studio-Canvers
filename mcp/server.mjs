@@ -4147,7 +4147,7 @@ var init_registry = __esm({
             outputs: [P.imgOut(), { id: "preview", label: "Live preview", type: "pipe" }],
             params: [
               sel("aspect", "Aspect ratio", ASPECTS, "1:1"),
-              slider("final_mp", "Size (MP, multiples of 32)", 0.25, 4, 0.25, 1.5),
+              slider("official_mp", "Size (MP, multiples of 32)", 0.25, 16, 0.25, 16),
               slider("steps", "Steps", 1, 30, 1, 6),
               autoEnhance,
               dyn("sampler", "Sampler", "samplers", "euler", { advanced: true }),
@@ -5509,10 +5509,12 @@ var init_i18n = __esm({
       "Make this video on RunningHub? It costs points, and video costs far more than an image (7+1 cannot be used).": "RunningHub\uC5D0\uC11C \uC601\uC0C1\uC744 \uB9CC\uB4E4\uAE4C\uC694? \uD3EC\uC778\uD2B8\uAC00 \uB4E4\uBA70, \uC601\uC0C1\uC740 \uADF8\uB9BC\uBCF4\uB2E4 \uD6E8\uC52C \uB9CE\uC774 \uB4ED\uB2C8\uB2E4 (7+1\uC740 \uC4F8 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4).",
       "saved model not on RunningHub": "\uC800\uC7A5\uD55C \uBAA8\uB378\uC740 RunningHub\uC5D0 \uC5C6\uC74C",
       "Models used": "\uC0AC\uC6A9\uD558\uB294 \uBAA8\uB378",
-      "Make this video on RunningHub? It costs points, and video costs far more than an image. Split Sigma (7+1) is not used there.": "RunningHub\uC5D0\uC11C \uC601\uC0C1\uC744 \uB9CC\uB4E4\uAE4C\uC694? \uD3EC\uC778\uD2B8\uAC00 \uB4E4\uBA70, \uC601\uC0C1\uC740 \uADF8\uB9BC\uBCF4\uB2E4 \uD6E8\uC52C \uB9CE\uC774 \uB4ED\uB2C8\uB2E4. Split Sigma(7+1)\uB294 \uC4F0\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
-      "Turbo steps: 4 for the 4-step LoRA, 7 for pika.": "\uD130\uBCF4 \uC2A4\uD15D: 4-step LoRA\uB294 4, pika\uB294 7.",
+      "Make this video on RunningHub? It costs points, and video costs far more than an image.": "RunningHub\uC5D0\uC11C \uC601\uC0C1\uC744 \uB9CC\uB4E4\uAE4C\uC694? \uD3EC\uC778\uD2B8\uAC00 \uB4E4\uBA70, \uC601\uC0C1\uC740 \uADF8\uB9BC\uBCF4\uB2E4 \uD6E8\uC52C \uB9CE\uC774 \uB4ED\uB2C8\uB2E4.",
+      "Turbo steps: 8 for an 8-step LoRA, 4 for the 4-step LoRA, 7 for pika.": "\uD130\uBCF4 \uC2A4\uD15D: 8-step LoRA\uB294 8, 4-step LoRA\uB294 4, pika\uB294 7.",
       "Without a turbo LoRA it runs the full steps and costs the most.": "\uD130\uBCF4 LoRA\uAC00 \uC5C6\uC73C\uBA74 \uC804\uCCB4 \uC2A4\uD15D\uC73C\uB85C \uB3CC\uC544 \uAC00\uC7A5 \uB9CE\uC774 \uB4ED\uB2C8\uB2E4.",
       "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)": "H3 \uD130\uBCF4 \uCE74\uB4DC\uC758 \uD130\uBCF4 LoRA(\uCC38\uC870)\uB97C \uACE0\uB974\uC138\uC694",
+      "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, first/last)": "H3 \uD130\uBCF4 \uCE74\uB4DC\uC758 \uD130\uBCF4 LoRA(\uCCAB/\uB05D)\uB97C \uACE0\uB974\uC138\uC694",
+      "Tiled upscaler is not available on RunningHub \u2014 choose the H3 upscaler": "Tiled \uC5C5\uC2A4\uCF00\uC77C\uB7EC\uB294 RunningHub\uC5D0\uC11C \uC4F8 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4 \u2014 H3 \uC5C5\uC2A4\uCF00\uC77C\uB7EC\uB97C \uACE0\uB974\uC138\uC694",
       "Choose the models first: Settings \u2192 Video models \u2192 MiniMax H3.": "\uBAA8\uB378\uC744 \uC120\uD0DD\uD558\uC138\uC694: \uC124\uC815 \u2192 \uBE44\uB514\uC624 \uBAA8\uB378 \u2192 MiniMax H3.",
       "Choose the models first: Settings \u2192 Image models": "\uBAA8\uB378\uC744 \uC120\uD0DD\uD558\uC138\uC694: \uC124\uC815 \u2192 \uC774\uBBF8\uC9C0 \uBAA8\uB378",
       "(choose a model)": "(\uBAA8\uB378 \uC120\uD0DD)",
@@ -6680,9 +6682,13 @@ init_http();
 init_registry();
 init_cloud();
 var NA_TEXT = "Not available on RunningHub";
-var CATEGORIES_OFF = /* @__PURE__ */ new Set(["Postprocess", "Workflow", "STUDIO ONE", "TJ NODE"]);
+var CATEGORIES_OFF = /* @__PURE__ */ new Set(["Workflow", "STUDIO ONE", "TJ NODE"]);
 var VIDEO_ON = /* @__PURE__ */ new Set(["video-generate", "video-stitch"]);
 var CARDS_OFF = /* @__PURE__ */ new Set([
+  "face-refine",
+  "pp-skin",
+  "pp-grain",
+  // post: no Skin Retouch node there; Film Grain speckles the picture
   "beat-detect",
   // local node
   "character-sheet",
@@ -6702,14 +6708,17 @@ var CARDS_OFF = /* @__PURE__ */ new Set([
   "camera-angle"
   // their model / LoRA / preprocessor lists are not on RunningHub
 ]);
-var ENGINES_OFF = /* @__PURE__ */ new Set(["moss-depth", "h3", "ltx25"]);
+var ENGINES_OFF = /* @__PURE__ */ new Set(["moss-depth", "ltx25", "h3lat", "ltx", "recavsr"]);
 var cardOff = (defId, cloud = isCloud()) => {
   const cat = byId.get(defId)?.category ?? "";
   return cloud && (CARDS_OFF.has(defId) || CATEGORIES_OFF.has(cat) || cat === "Video" && !VIDEO_ON.has(defId));
 };
 var engineOff = (engineId, cloud = isCloud()) => cloud && ENGINES_OFF.has(engineId ?? "");
-var CLOUD_TURBO_LORAS = ["pika_h3_flex_ref2va_v1_bf16.safetensors", "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors"];
-var optionOff = (value, cloud = isCloud()) => cloud && (/\.gguf$/i.test(value) || ["jkass_quality", "larryvrh", "lightx2v"].includes(value));
+var CLOUD_TURBO_LORAS = {
+  fl: ["minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "pika_h3_flex_fl2va_v1_bf16.safetensors"],
+  ref: ["minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "pika_h3_flex_ref2va_v1_bf16.safetensors", "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors"]
+};
+var optionOff = (value, cloud = isCloud()) => cloud && (/\.gguf$/i.test(value) || /Acc-8Step/i.test(value) || ["jkass_quality", "larryvrh", "lightx2v"].includes(value));
 
 // src/backend/options.ts
 init_cloud();
@@ -6939,7 +6948,7 @@ var FALLBACK = {
 };
 var memo2 = /* @__PURE__ */ new Map();
 async function load2(source) {
-  if (source === "loras:h3turbo") return isCloud() ? ["none", ...CLOUD_TURBO_LORAS] : load2("loras:h3");
+  if (source === "loras:h3turbo") return isCloud() ? ["none", .../* @__PURE__ */ new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref])] : load2("loras:h3");
   if (source === "samplers" || source === "schedulers") {
     const info = await objectInfo("KSampler");
     const req = info?.KSampler?.input?.required;
@@ -8217,6 +8226,12 @@ function buildQwen21(job, m) {
     g["Q21:latent"] = { class_type: "EmptyLatentImage", inputs: { width: w, height: h, batch_size: job.batch } };
     latent = ["Q21:latent", 0];
   }
+  if (job.mode === "i2i") {
+    const snap = (v) => Math.max(16, Math.round(v / 16) * 16);
+    g["Q21:scale"] = job.width > 0 && job.height > 0 ? { class_type: "ImageScale", inputs: { image: ["Q21:img0", 0], width: snap(w), height: snap(h), upscale_method: "lanczos", crop: "disabled" } } : { class_type: "ImageScaleToTotalPixels", inputs: { image: ["Q21:img0", 0], upscale_method: "lanczos", megapixels: 1, resolution_steps: 16 } };
+    g["Q21:start"] = { class_type: "VAEEncode", inputs: { pixels: ["Q21:scale", 0], vae: ["Q21:vae", 0] } };
+    latent = ["Q21:start", 0];
+  }
   g["Q21:sampler"] = { class_type: "KSampler", inputs: { model: ["Q21:cache", 0], positive: ["Q21:enc", 0], negative: ["Q21:enc", 1], latent_image: latent, seed: job.seed, steps: job.steps, cfg: job.cfg, sampler_name: job.sampler, scheduler: job.scheduler, denoise } };
   g["Q21:decode"] = { class_type: "VAEDecode", inputs: { samples: ["Q21:sampler", 0], vae: ["Q21:vae", 0] } };
   g["Q21:save"] = saveNode(job, ["Q21:decode", 0], "Q21");
@@ -9112,10 +9127,12 @@ init_comfy();
 init_http();
 
 // src/backend/post.ts
+init_cloud();
 init_comfy();
+init_http();
 var nodeCache = /* @__PURE__ */ new Map();
 function hasNode(cls) {
-  if (!nodeCache.has(cls)) nodeCache.set(cls, objectInfo(cls).then((r) => !!r?.[cls]).catch(() => false));
+  if (!nodeCache.has(cls)) nodeCache.set(cls, (isCloud() ? getJson("/minimax_h3_one/node_availability").then((r) => !!r.available?.[cls]) : objectInfo(cls).then((r) => !!r?.[cls])).catch(() => false));
   return nodeCache.get(cls);
 }
 async function need2(cls, label, pack) {
@@ -9157,7 +9174,9 @@ async function addRelayVSR(g, p, images) {
   g["P:rl_unet"] = { class_type: "UNETLoader", inputs: { unet_name: p.unet, weight_dtype: "default" } };
   g["P:rl_cond"] = { class_type: "RelayVSRConditioning", inputs: { model: ["P:rl_unet", 0], images } };
   g["P:rl_samp"] = { class_type: "KSampler", inputs: { model: ["P:rl_unet", 0], positive: ["P:rl_cond", 0], negative: ["P:rl_cond", 0], latent_image: ["P:rl_cond", 1], seed: p.seed, steps: 1, cfg: 1, sampler_name: "euler", scheduler: "simple", denoise: 1 } };
-  g["P:rl_vae"] = { class_type: "VAELoader", inputs: { vae_name: p.vae } };
+  const factor = p.unet.match(/relayvsr_x([24])_/i)?.[1];
+  const vae = factor ? p.vae.replace(/(relayvsr_flash_vae_x)[24]/i, `$1${factor}`) : p.vae;
+  g["P:rl_vae"] = { class_type: "VAELoader", inputs: { vae_name: vae } };
   g["P:rl_dec"] = { class_type: "VSRDecode", inputs: { vae: ["P:rl_vae", 0], samples: ["P:rl_samp", 0], images, detail: 1 } };
   return ["P:rl_dec", 0];
 }
@@ -9351,7 +9370,7 @@ async function buildH3ImageGraph(j) {
   const has = async (n2) => isCloud() || hasNode(n2);
   for (const n2 of ["MiniMaxH3ImageConditioning", "ConditioningZeroOut"]) if (!await has(n2)) throw new Error(`${n2} is not available \u2014 update ComfyUI to a version with the official MiniMax H3 Image nodes, then restart.`);
   if (ref && !await has("ResizeImageMaskNode")) throw new Error("ResizeImageMaskNode is not available \u2014 update ComfyUI.");
-  const size = h3Size(j.aspect, j.megapixels);
+  const size = h3Size(j.aspect, j.megapixels * 1.048576);
   const previewNodeKnown = j.preview ? await hasNode("ModelPreviewOverrideKJ") : false;
   const g = {};
   g.unet = { class_type: "UNETLoader", inputs: { unet_name: m.unet, weight_dtype: "default" } };
@@ -10381,9 +10400,11 @@ async function h3Opt(cards, ref = false) {
   if (!cards.turbo) return o;
   if (isCloud()) {
     if (o.turbo === "none") return { ...o, hires: false };
-    const picked = String(cards.turbo.turbo_lora_ref ?? "");
-    if (o.turbo !== "pdd" || !CLOUD_TURBO_LORAS.includes(picked)) throw new Error(`${t("Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)")}: ${CLOUD_TURBO_LORAS.join(" / ")}`);
-    return { ...o, turboLora: picked, hires: false };
+    const picked = String((ref ? cards.turbo.turbo_lora_ref : cards.turbo.turbo_lora) ?? "");
+    const ok = CLOUD_TURBO_LORAS[ref ? "ref" : "fl"];
+    if (o.turbo !== "pdd" || !ok.includes(picked)) throw new Error(`${t(ref ? "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)" : "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, first/last)")}: ${ok.join(" / ")}`);
+    if (o.hires && o.hiresUpscaler === "tiled") throw new Error(t("Tiled upscaler is not available on RunningHub \u2014 choose the H3 upscaler"));
+    return { ...o, turboLora: picked };
   }
   const cfg = await getJson("/minimax_h3_one/config").catch(() => ({}));
   const last = o.hiresLastFixed && (!o.hiresLastModel || o.hiresLastModel === "none") && cfg.hires_last_model ? { hiresLastModel: String(cfg.hires_last_model) } : {};
@@ -10616,7 +10637,7 @@ var EXTRA_RUNNERS = {
       refs,
       prompt,
       aspect: str(p.aspect, "1:1"),
-      megapixels: num2(p.final_mp, 1.5),
+      megapixels: num2(p.official_mp, 16),
       refMp: num2(p.ref_mp, 1),
       steps: num2(p.steps, 6),
       sampler: str(p.sampler, "euler"),
@@ -11278,15 +11299,15 @@ async function runH3(c) {
     }
   }
 }
-async function confirmCloudH3(saved, clips, seconds, cardSteps, opt) {
-  const m = await resolveH3Models(saved, "reference");
+async function confirmCloudH3(saved, clips, seconds, cardSteps, opt, ref) {
+  const m = await resolveH3Models(saved, ref ? "reference" : "firstlast");
   if (!m.unet || !m.clip || !m.vaeVideo || !m.vaeAudio) throw new Error(t("Choose the models first: Settings \u2192 Video models \u2192 MiniMax H3."));
   const turbo = opt.turbo !== "none" && !!opt.turboLora && opt.turboLora !== "none";
-  const steps = turbo ? Math.max(1, Math.round(opt.turboSteps)) : cardSteps;
+  const steps = turbo && opt.hires ? "7+1" : turbo ? Math.max(1, Math.round(opt.turboSteps)) : cardSteps;
   const rows = [m.unet, m.clip, m.vaeVideo, m.vaeAudio, ...turbo ? [`${opt.turboLora}  (turbo)`] : []];
   const text3 = [
-    t("Make this video on RunningHub? It costs points, and video costs far more than an image. Split Sigma (7+1) is not used there."),
-    ...turbo ? [t("Turbo steps: 4 for the 4-step LoRA, 7 for pika.")] : [t("Without a turbo LoRA it runs the full steps and costs the most.")],
+    t("Make this video on RunningHub? It costs points, and video costs far more than an image."),
+    ...turbo ? [t("Turbo steps: 8 for an 8-step LoRA, 4 for the 4-step LoRA, 7 for pika.")] : [t("Without a turbo LoRA it runs the full steps and costs the most.")],
     `${t("Clips")} ${clips} \xB7 ${(h3Frames(seconds) / 24).toFixed(1)} s \xB7 ${t("Steps")} ${steps}`,
     `${t("Models used")}:`,
     ...rows
@@ -11387,7 +11408,7 @@ async function runH3Core(c, temp) {
   const seconds = num2(p.seconds, 8);
   const runId = resume ? String(resume.runId) : uid("ot").slice(0, 10);
   const opt = await h3Opt(cards, ref);
-  if (isCloud() && !resume) await confirmCloudH3(settings.video, prompts.length, seconds, num2(p.steps, 20), opt);
+  if (isCloud() && !resume) await confirmCloudH3(settings.video, prompts.length, seconds, num2(p.steps, 20), opt, ref);
   const pvCfg = await previewOf(c, "taeh3");
   const clips = resume?.clips ?? [];
   const plan = (i, promptId) => writePlan(c.node.id, { kind: "h3", promptSrc, seed0, runId, startAt, i, clips, first, prevCheckpoint, promptId });
@@ -11922,7 +11943,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.46.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.47.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);
