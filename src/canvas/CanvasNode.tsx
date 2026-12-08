@@ -1,3 +1,5 @@
+import { backendOf, BACKEND_PARAM, useRh } from '../backend/rh';
+import { BackendSwitch } from '../ui/BackendSwitch';
 import { SearchSelect } from '../ui/SearchSelect';
 import { cardNeed, engineNeed, engineLocal, cardLocal, useInstall } from '../backend/installNeed';
 import { cardOff, engineOff, NA_TEXT } from '../backend/cloudLimits';
@@ -368,6 +370,8 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
   const engine = engineFor(def, node.engineId);
   const off = cardOff(def.id, cloud) || engineOff(engine?.id, cloud);
   useInstall((s) => s.missing);   // redraw when the installed node list arrives
+  useRh((s) => s.def);
+  const rh = backendOf(node.params[BACKEND_PARAM]) === 'rh';
   const need = cardNeed(def.id) || engineNeed(def.id, engine?.id);
   // result cards can be made as big or as small as you like
   const viewerCard = def.id === 'preview' || def.id === 'compare' || def.id === 'export' || def.id === 'prompt';
@@ -394,18 +398,19 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
         {def.id === 'llm-tj' && <span className="chip" title="Change in Settings → LLM">{llmBackend}</span>}
         {def.planned && <span className="chip warn">{T('planned')}</span>}
         <span className="spacer" />
-        {cardLocal(def.id) && <i className="ldot" title="Local Backend" />}
+        {cardLocal(def.id, rh) && <i className="ldot" title="Local Backend" />}
         {runnable && (running
           ? <button className="run stop nodrag" title={T('Stop')} onClick={() => stopNode(id)}>■</button>
           : <button className="run nodrag" disabled={off || !!need} title={off ? T(NA_TEXT) : need || T('Run')} onClick={() => void runNode(id)}>▶</button>)}
       </div>
 
+      {def.kind === 'generate' && !def.planned && <BackendSwitch value={node.params[BACKEND_PARAM]} onChange={(v) => setParam(id, BACKEND_PARAM, v)} />}
       {(off || need) && <div className="na-note">{off ? T(NA_TEXT) : need}</div>}
-      {def.engines && def.engines.length > 1 && def.engines.some((e) => engineLocal(e.id)) && (
+      {def.engines && def.engines.length > 1 && def.engines.some((e) => engineLocal(e.id, rh)) && (
         <SearchSelect className="engine" value={engine?.id ?? ''} options={def.engines.map((e) => e.id)} labels={Object.fromEntries(def.engines.map((e) => [e.id, e.label]))} onChange={(v) => setEngine(id, v)}
-          need={(v) => (engineOff(v, cloud) ? T(NA_TEXT) : engineNeed(def.id, v))} local={engineLocal} />
+          need={(v) => (engineOff(v, cloud) ? T(NA_TEXT) : engineNeed(def.id, v))} local={(v) => engineLocal(v, rh)} />
       )}
-      {def.engines && def.engines.length > 1 && !def.engines.some((e) => engineLocal(e.id)) && (
+      {def.engines && def.engines.length > 1 && !def.engines.some((e) => engineLocal(e.id, rh)) && (
         <select className="engine nodrag" value={engine?.id} onChange={(e) => setEngine(id, e.target.value)}>
           {def.engines.map((e) => <option key={e.id} value={e.id} disabled={engineOff(e.id, cloud) || !!engineNeed(def.id, e.id)}>{e.label}{engineOff(e.id, cloud) ? ` — ${T(NA_TEXT)}` : engineNeed(def.id, e.id) ? ` — ${engineNeed(def.id, e.id)}` : ''}</option>)}
         </select>

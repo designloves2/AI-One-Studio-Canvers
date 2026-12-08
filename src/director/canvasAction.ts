@@ -1,3 +1,4 @@
+import { BACKEND_PARAM } from '../backend/rh';
 // App-side actions of the Director screen: build the episode canvas / the casting canvas, run cards through the normal engine, pull results back,
 // register the cast images as assets. Building never runs a card. A card only runs from runFromDirector / generateCast, after a button press and a "yes".
 import { useWorkspace } from '../store/workspace';
@@ -31,6 +32,14 @@ import { turboSettings } from './series';
 import type { CanvasLink, DirectorProject, DirectorReference, DirectorShot } from './types';
 import type { ShotSubject } from './compose';
 import type { Asset, Project } from '../types';
+
+export const DIRECTOR_BACKEND_KEY = 'canvers.rh.director';
+/** run a card on the side chosen above the Director's Generate buttons (written on the card; nothing chosen = the card's own) */
+export async function runChosen(nodeId: string): Promise<void> {
+  const side = localStorage.getItem(DIRECTOR_BACKEND_KEY);
+  if (side) useGraph.getState().setParam(nodeId, BACKEND_PARAM, side);
+  await runNode(nodeId);
+}
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 /** DEMO: nothing is generated, no canvas file is written, no asset is registered: stand-in pictures take the place of results */
@@ -146,7 +155,7 @@ export async function runFromDirector(plan: RunPlan, no?: number, opt: { skipCon
     confirm: (shots) => (opt.skipConfirm ? Promise.resolve(true) : askConfirm(`${tr('Run these shots now? Generating uses the GPU and takes time.')}\n\n${shots.map(label).join(', ')} (${shots.length})`)),
     run: async (s) => {
       if (stopRequested) return 'cancelled';   // Stop was pressed: the clips that have not started stay as they were
-      await runNode(genOf(s.shot_id));
+      await runChosen(genOf(s.shot_id));
       const rt = useGraph.getState().runtime[genOf(s.shot_id)];
       return rt?.status === 'error' ? (rt.error === 'cancelled' ? 'cancelled' : 'error') : 'ok';
     },
@@ -374,7 +383,7 @@ export async function generateCast(opt: { refIds?: string[]; engine?: string; ne
   if (!(await askConfirm(`${tr('Make the cast images now? Generating uses the GPU and takes time.')}\n\n${tr('Image model')}: ${model}\n${todo.map((r) => nameOf(r.ref_id)).join(', ')} (${todo.length})`))) return { made: 0, cancelled: true };
   let made = 0, failed: string | undefined;
   for (const r of todo) {
-    await runNode(refGenNodeId(r.ref_id));
+    await runChosen(refGenNodeId(r.ref_id));
     const g = useGraph.getState();
     const rt = g.runtime[refGenNodeId(r.ref_id)];
     useDirector.getState().edit((x) => { applyReferenceResults(x, res.link, g.nodes); });

@@ -1,3 +1,4 @@
+import { backendOf, BACKEND_PARAM } from '../backend/rh';
 import { optionLocal, optionNeed, useInstall } from '../backend/installNeed';
 import { SearchSelect } from './SearchSelect';
 import { fieldFill, fieldStale } from '../backend/bilingual';
@@ -134,13 +135,13 @@ export function AutoText({ value: enValue, onChange: enChange, placeholder, rows
   );
 }
 
-function SelectControl({ def, value, onChange }: Props) {
+function SelectControl({ def, value, onChange, bil }: Props) {
   if (def.control.kind !== 'select') return null;
   const opts = useOptions(def.control.source, def.control.options);
   const list = opts.includes(String(value)) ? opts : [String(value), ...opts];
   useInstall((s) => s.missing);
   // long lists (LoRAs, models) get a search field on top; short ones (aspect ratio ...) stay a plain list
-  return <SearchSelect value={String(value)} need={(o) => (/.gguf$/i.test(o) && !list.some((x) => /.safetensors$/i.test(String(x))) ? '' : optionNeed(def.id, o))} local={(o) => optionLocal(def.id, o)} options={list} labels={def.control.labels} onChange={onChange} searchAt={def.control.source ? 0 : 8} onPeek={def.control.source ? () => void refreshOptions() : undefined} />;
+  return <SearchSelect value={String(value)} need={(o) => (/.gguf$/i.test(o) && !list.some((x) => /.safetensors$/i.test(String(x))) ? '' : optionNeed(def.id, o))} local={(o) => optionLocal(def.id, o, backendOf(bil?.params[BACKEND_PARAM]) === 'rh')} options={list} labels={def.control.labels} onChange={onChange} searchAt={def.control.source ? 0 : 8} onPeek={def.control.source ? () => void refreshOptions() : undefined} />;
 }
 
 function TextInput({ value, onChange }: { value: string; onChange(v: string): void }) {
@@ -175,7 +176,7 @@ export function ParamControl({ def, value, onChange, bil }: Props) {
             onChange={(e) => { const n = parseFloat(e.target.value); if (!Number.isNaN(n)) onChange(n); }} onKeyDown={(e) => e.stopPropagation()} />
         </div>
       );
-    case 'select': return <SelectControl def={def} value={value} onChange={onChange} />;
+    case 'select': return <SelectControl def={def} value={value} onChange={onChange} bil={bil} />;
     case 'toggle':
       if (def.turboFor) return <TurboSwitch def={def} value={value} onChange={onChange} />;
       return <div className="switch-row"><button type="button" className={`switch nodrag ${value ? 'on' : ''}`} onClick={() => onChange(!value)} aria-pressed={!!value}><i /></button>{def.note && <span className="switch-note">{t(def.note)}</span>}</div>;

@@ -1,3 +1,5 @@
+import { BackendSwitch } from '../ui/BackendSwitch';
+import { DIRECTOR_BACKEND_KEY } from './canvasAction';
 import { assetsNeed } from '../backend/installNeed';
 import { useEffect, useRef, useState } from 'react';
 import { useCanvasMissing } from './useCanvasMissing';
@@ -416,6 +418,12 @@ function CastPicker({ refId, onClose }: { refId: string; onClose: () => void }) 
   );
 }
 
+/** [Local | RunningHub] above the Director's Generate buttons */
+function DirectorSide() {
+  const [side, setSide] = useState(() => localStorage.getItem(DIRECTOR_BACKEND_KEY) ?? '');
+  return <BackendSwitch value={side} onChange={(v) => { localStorage.setItem(DIRECTOR_BACKEND_KEY, v); setSide(v); }} />;
+}
+
 // ---- casting
 /** Full-size look at a cast image (opened by clicking a generated image on a casting card):
  *  wheel = zoom · left-drag = pan · double-click = fit · ←/→ = previous / next cast card · Esc = close. */
@@ -579,6 +587,7 @@ function CastGrid({ p, ro }: { p: DirectorProject; ro: boolean }) {
         <div className="dx-btns">
           <label className="dx-field">{T('Image model')}<select disabled={ro || busy} value={engine} onChange={(ev) => edit((x) => { x.settings.cast_engine = ev.target.value; })}>{engines.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}</select></label>
           <button className="btn" disabled={ro || busy || !needWrite.length} onClick={() => void writeAll()}>{writing === '*' ? `… ${T('Writing')}` : `${T('Write all prompts')} (${needWrite.length})`}</button>
+          <DirectorSide />
           <button className="btn primary" disabled={ro || busy || !live.length || p.workflow.status.references === 'working' || made === live.length || needPrompt.length > 0} title={needPrompt.length ? T('Check every prompt first: the image is made only from a checked prompt.') : undefined} onClick={() => void makeAll()}>{T('Generate all')} ({live.length - made})</button>
           <button className="btn" disabled={ro || !link} onClick={() => void sync()}>{T('Sync results')}</button>
         </div>
@@ -662,6 +671,7 @@ function MusicCard({ p, ro }: { p: DirectorProject; ro: boolean }) {
           <div className="dx-btns">
             <label className="dx-field">{T('Music model')}<select disabled={ro || busy} value={engine} onChange={(ev) => set({ engine: ev.target.value })}>{engines.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}</select></label>
             <button className="btn" disabled={ro || d.busy} onClick={() => void d.writeSong()}>{T('Ask the crew to write the song')}</button>
+            <DirectorSide />
             <button className="btn primary" disabled={ro || busy || !m.style.trim() || !m.lyrics.trim()} onClick={() => void guard(async () => { const r = await generateSong({ newSeedNow: !!picked }); if (!r.made && !r.cancelled) await notify(T('No song came back.')); })}>▶ {picked ? T('Make another take') : T('Make the song')}</button>
           </div>
           <div className="dx-songfields">
@@ -1028,6 +1038,7 @@ function GenerateCard({ p, ro, review }: { p: DirectorProject; ro: boolean; revi
             <p className="dx-prose">{T('Before it starts you will be asked once. Generating uses the GPU and takes time.')}</p>
             <div className="dx-btns">
               {!review && <button className="btn primary big" disabled={busy || ro || !approvedCount} onClick={() => void run({ nos: nosOf() })}>▶ {T('Start generating')} ({approvedCount})</button>}
+              <DirectorSide />
               <button className="btn" disabled={busy || ro || !ticked.length} onClick={() => void run({ nos: [no], clipIds: ticked, newSeeds })}>▶ {T('Generate the ticked clips')} ({ticked.length})</button>
               <label className="dx-check"><input type="checkbox" checked={newSeeds} onChange={(ev) => setNewSeeds(ev.target.checked)} />{T('with new seeds')}</label>
               <button className="btn" disabled={ro || !link} onClick={() => void sync()}>{T('Sync results')}</button>

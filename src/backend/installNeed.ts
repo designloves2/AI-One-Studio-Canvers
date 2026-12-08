@@ -1,3 +1,4 @@
+import { useRh } from './rh';
 // Local ComfyUI only: a card, engine or choice whose node pack is not installed is greyed out with "Needs install: <node>".
 // Saved cards and settings are never changed; in cloud mode only the local-only items are checked.
 // Same table as the node pack's web/shared/install_detect.js and the H3 needNodes/upscaleNeed.
@@ -56,7 +57,7 @@ export const useInstall = create<{ missing: Set<string> }>(() => ({ missing: new
  *  In cloud mode the server answers {} for what this computer does not have (or when its ComfyUI is off). */
 export async function loadInstalled(): Promise<void> {
   const cloud = useCloud.getState().cloud;
-  const gone = await Promise.all((cloud ? CLOUD_ALL : ALL).map((c) => objectInfo(c).then((r) => (r && !r[c] ? c : '')).catch(() => '')));
+  const gone = await Promise.all((cloud ? CLOUD_ALL : [...new Set([...ALL, ...CLOUD_ALL])]).map((c) => objectInfo(c).then((r) => (r && !r[c] ? c : '')).catch(() => '')));
   if (useCloud.getState().cloud === cloud) useInstall.setState({ missing: new Set(gone.filter(Boolean)) });
 }
 
@@ -71,10 +72,10 @@ export const optionNeed = (paramId: string, value: string): string => why(cloudN
 /** the asset library lives in this computer's ComfyUI: with RunningHub selected it works while that is there */
 export const assetsNeed = (): string => (cloudNow() ? why(LOCAL) : '');
 /** true = RunningHub is selected but this one runs on this computer (the green dot) */
-const local = (names: string[] | undefined) => cloudNow() && !!names && !why(names);
-export const cardLocal = (defId: string): boolean => local(CLOUD_CARDS[defId]);
-export const engineLocal = (engineId: string | undefined): boolean => local(CLOUD_ENGINES[engineId ?? '']);
-export const optionLocal = (paramId: string, value: string): boolean => local(cloudOption(paramId, value));
+const local = (names: string[] | undefined, rh: boolean) => (rh || cloudNow()) && !!names && !why(names);
+export const cardLocal = (defId: string, rh = useRh.getState().def === 'rh'): boolean => local(CLOUD_CARDS[defId], rh);
+export const engineLocal = (engineId: string | undefined, rh = false): boolean => local(CLOUD_ENGINES[engineId ?? ''], rh);
+export const optionLocal = (paramId: string, value: string, rh = false): boolean => local(cloudOption(paramId, value), rh);
 
 if (typeof window !== 'undefined') {
   void loadInstalled();

@@ -1,3 +1,5 @@
+import { rhRuns } from '../backend/comfy';
+import { backendOf, BACKEND_PARAM } from '../backend/rh';
 // Graph executor: walks the nodes upstream of a target and runs each one.
 // Generators/LLMs run on the backend (ComfyUI + STUDIO_ONE); edit nodes run in the browser.
 import type { H3Options } from '../backend/h3';
@@ -85,7 +87,8 @@ function upstream(g: GraphLike, targetId: string): GraphNode[] {
 // edit-node results are cached by input identity + params so re-running a chain is instant
 const editCache = new Map<string, { key: string; assets: Asset[] }>();
 
-export async function executeGraph(g: GraphLike, targetId: string, hooks: Hooks, signal?: AbortSignal): Promise<void> {
+export async function executeGraph(g: GraphLike, targetId: string, hooks: Hooks, runSignal?: AbortSignal): Promise<void> {
+  const signal = runSignal ?? new AbortController().signal;
   const local = new Map<string, Asset[]>();
   let failing = targetId;
   try {
@@ -132,6 +135,8 @@ export async function executeGraph(g: GraphLike, targetId: string, hooks: Hooks,
 
       if (cardOff(def.id) || engineOff(node.engineId)) throw new Error(t(NA_TEXT));
       if (heavy || def.kind === 'edit') hooks.start?.(node.id);
+      // in the server's cloud mode every graph already goes through the server
+      if (def.kind === 'generate' && !isCloud() && backendOf(node.params[BACKEND_PARAM]) === 'rh') rhRuns.add(signal); else rhRuns.delete(signal);
       const assets = await RUNNERS[def.id]?.(ctx) ?? [];
       local.set(node.id, assets.length || def.kind === 'generate' ? assets : node.results);
       if (cacheKey) editCache.set(node.id, { key: cacheKey, assets });
@@ -397,7 +402,7 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
   const seconds = num(p.seconds, 8);
   const runId = resume ? String(resume.runId) : uid('ot').slice(0, 10);
   const opt = await h3Opt(cards, ref);
-  let askPoints = isCloud() && !resume;
+  let askPoints = (isCloud() || (!!c.signal && rhRuns.has(c.signal))) && !resume;
   const pvCfg = await previewOf(c, 'taeh3');
   const clips: { filename: string; subfolder: string }[] = resume?.clips ?? [];
   const plan = (i: number, promptId?: string) => writePlan(c.node.id, { kind: 'h3', promptSrc, seed0, runId, startAt, i, clips, first, prevCheckpoint, promptId });

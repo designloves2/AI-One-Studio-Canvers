@@ -1,3 +1,5 @@
+import { BACKEND_PARAM } from '../backend/rh';
+import { BackendSwitch } from '../ui/BackendSwitch';
 import { cardNeed, engineNeed, useInstall } from '../backend/installNeed';
 import { CLOUD_TURBO_LORAS, LOCAL_TURBO_LORAS } from '../backend/cloudLimits';
 import { cardOff, engineOff, NA_TEXT } from '../backend/cloudLimits';
@@ -79,10 +81,11 @@ export function SimpleView() {
     g.setMode('director'); setPrompt('');
     void useDirector.getState().send(text);
   };
+  const [side, setSide] = useState(() => localStorage.getItem('canvers.rh.simple') ?? '');
   const go = () => {
     if (!runs.length && !refs.length) { const to = routeFirstMessage(prompt); if (to) { void handOff(to, prompt.trim()); return; } }
     const cards = isH3 && turbo.on ? [{ def: 'h3-turbo', params: (cloud ? { turbo: 'pdd', [engineId === 'h3-ref' ? 'turbo_lora_ref' : 'turbo_lora']: turbo.lora, turbo_steps: steps, hires: turbo.hires } : { turbo: 'pdd', turbo_lora: turbo.lora, hires: turbo.hires }) as Record<string, string | number | boolean> }] : [];
-    void runComposer({ defId, engineId, prompt, params, refs, cards });
+    void runComposer({ defId, engineId, prompt, params: { ...params, [BACKEND_PARAM]: side }, refs, cards });
   };
 
   return (
@@ -119,6 +122,7 @@ export function SimpleView() {
           <button className="btn" disabled={busy || !prompt.trim()} onClick={() => void refine()}>✎ {T('Refine')}</button>
           <span className="spacer" />
           {note && <span className="error-inline">{note}</span>}
+          <BackendSwitch value={side} onChange={(v) => { localStorage.setItem('canvers.rh.simple', v); setSide(v); }} />
           <button className="btn primary big" disabled={!prompt.trim() && !needsImage} onClick={go}>{T('Generate')}</button>
         </div>
         {open && isH3 && (

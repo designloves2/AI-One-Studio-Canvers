@@ -1,3 +1,4 @@
+import { runOnRunningHub } from './rh';
 // Thin client for the stock ComfyUI HTTP/WebSocket API. Everything the canvas generates goes
 // through here (ComfyUI is the engine behind ComfyUI-TJ_NODE_STUDIO_ONE).
 import type { Asset, FileRef } from '../types';
@@ -115,6 +116,8 @@ export interface RunResult { promptId: string; images: FileRef[]; videos: FileRe
 
 // ---- jobs that are running when the page is closed or refreshed: remembered per card, picked up again on the next start
 export const runContext = new WeakMap<AbortSignal, { node?: string }>();
+/** set by the executor: this run's card generates on RunningHub */
+export const rhRuns = new WeakSet<AbortSignal>();
 const INFLIGHT_KEY = 'canvers.inflight.v1';
 /** `meta` = what the result must carry when it is picked up again after a reload (prompt, upscale marks) */
 export type Inflight = Record<string, { promptId: string; t: number; meta?: Record<string, unknown> }>;
@@ -178,6 +181,15 @@ export interface RunOptions {
 /** Queue an API-format graph and resolve with everything its output nodes produced. */
 export async function runPrompt(graph: Record<string, unknown>, opts: RunOptions = {}): Promise<RunResult> {
   await waitForLocalLlmIdle();   // a generation never starts while a local LLM is running
+  if (!opts.attach && opts.signal && rhRuns.has(opts.signal)) {
+    // null = only this computer can run it: queue it here as usual
+    const byNode = await runOnRunningHub(graph as Parameters<typeof runOnRunningHub>[0], opts.signal, (label) => opts.onProgress?.(50, label));
+    if (byNode) {
+      const out: RunResult = { promptId: '', images: [], videos: [], audios: [], texts: [], raw: {} };
+      for (const [nid, o] of Object.entries(byNode)) collectOutput(out, nid, o);
+      return out;
+    }
+  }
   await openSocket();
   let promptId: string;
   if (opts.attach) promptId = opts.attach;

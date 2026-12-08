@@ -873,3 +873,8 @@ button.save-state.dirty { cursor: pointer; } button.save-state.dirty:hover { bac
 .ldot { display: inline-block; flex-shrink: 0; width: .6em; height: .6em; margin-left: 8px; border-radius: 50%; background: #9be15d; }
 .cnode-head > .ldot { width: 8px; height: 8px; margin-right: 6px; }
 .ssel-btn.engine { margin: 4px 10px; width: calc(100% - 20px); }
+.bswitch { display: inline-flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--bg3); flex-shrink: 0; }
+.cnode > .bswitch { display: flex; margin: 4px 10px 0; }
+.bswitch button { flex: 1; border: 0; background: transparent; color: var(--muted); font-size: 11px; padding: 3px 9px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+.bswitch button.on { background: var(--bg); color: inherit; font-weight: 600; }
+.bswitch button.on.rh { color: #ffb347; }

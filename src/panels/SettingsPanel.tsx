@@ -1,3 +1,4 @@
+import { chooseBackend, rhConfig, saveRhConfig, setDefaultBackend, useRh, type RhConfig } from '../backend/rh';
 import { isCloud } from '../backend/cloud';
 import { getMax, setMax, trimHistory } from '../ui/prompt_history.js';
 import { MTP_CHOICES, useNativeOpts } from '../backend/nativeOpts';
@@ -84,7 +85,10 @@ function Connection() {
   };
   useEffect(() => { void test(); }, []);
   const cloud = useCloud((s) => s.cloud);
+  const comfy = useRh((s) => s.comfy); const def = useRh((s) => s.def);
   const switchBackend = async () => {
+    if (!cloud && comfy) { const next = def === 'rh' ? 'local' : 'rh'; if (await chooseBackend(next)) setDefaultBackend(next); return; }
+    if (cloud && comfy) { if (await chooseBackend('local')) setDefaultBackend('local'); resetSentKeys(); resetOptions(); return; }
     if (!cloud && !(await askConfirm(T('Switch to the cloud backend? Every image you generate there costs RunningHub points. Prompt AI and translation use OpenRouter / Connect Custom. Video and music are not connected yet.')))) return;
     try { await setCloudMode(!cloud); resetSentKeys(); resetOptions(); } catch (e) { await notify((e as Error).message); }
   };
@@ -92,8 +96,9 @@ function Connection() {
     <section>
       <h3>{T('Backend')}</h3>
       <Row label={T('In use')} hint={T('Never switches by itself. It can only be changed on the computer running Canvers.')}>
-        <button className="btn" onClick={() => void switchBackend()}>{cloud ? '☁ ' + T('Cloud (RunningHub)') : '🖥 ' + T('Local ComfyUI')} ⇄</button>
+        <button className="btn" onClick={() => void switchBackend()}>{cloud ? '☁ ' + T('Cloud (RunningHub)') : comfy && def === 'rh' ? '☁ RunningHub' : '🖥 ' + T('Local ComfyUI')} ⇄</button>
       </Row>
+      {(cloud || comfy) && <RhSettings />}
       {cloud && <CloudFiles />}
       <h3>{T('ComfyUI connection')}</h3>
       <Row label={T('Server address')} hint={T('Leave empty to use the built-in proxy (recommended).')}>
@@ -107,6 +112,25 @@ function Connection() {
         </select>
       </Row>
     </section>
+  );
+}
+
+// ------------------------------------------------------------------ RunningHub account (shared by every card; the key is write-only)
+function RhSettings() {
+  const T = useT();
+  const [c, setC] = useState<RhConfig>({});
+  const [key, setKey] = useState('');
+  useEffect(() => { void rhConfig().then(setC, () => {}); }, []);
+  const save = async (patch: Record<string, string>) => {
+    const d = await saveRhConfig(patch).catch((e) => ({ error: (e as Error).message } as RhConfig));
+    if (d.error) await notify(d.error); else { setC(d); setKey(''); }
+  };
+  return (
+    <>
+      <Row label={T('RunningHub API key')}><input type="password" autoComplete="off" value={key} placeholder={c.hasKey ? T('Saved (type only to change)') : ''} onChange={(e) => setKey(e.target.value)} onBlur={() => { if (key.trim()) void save({ apiKey: key.trim() }); }} /></Row>
+      <Row label={T('Workflow ID')}><input value={c.workflowId ?? ''} onChange={(e) => setC({ ...c, workflowId: e.target.value })} onBlur={() => void save({ workflowId: c.workflowId ?? '' })} /></Row>
+      <Row label={T('Instance')}><select value={c.instanceType ?? ''} onChange={(e) => void save({ instanceType: e.target.value })}><option value="">Standard (24GB)</option><option value="plus">Plus (48GB)</option></select></Row>
+    </>
   );
 }
 

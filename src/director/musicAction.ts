@@ -1,3 +1,4 @@
+import { runChosen } from './canvasAction';
 // App-side actions of the music-video song and of the finished episode: upload the producer's own song, make a song with the Music Generate card,
 // join the clips of an episode and lay the song on top. Same rules as the other actions: building never runs a card; a card only runs after a button
 // press and a "yes"; in the DEMO nothing is generated (a short tone and a labelled card stand in).
@@ -85,7 +86,7 @@ export async function generateSong(opt: { newSeedNow?: boolean } = {}): Promise<
   if (useGraph.getState().canvasFile !== file) await openSavedCanvas(file); else await refreshOpenCanvas(file);
   if (useGraph.getState().canvasFile !== file) throw new Error(tr('The linked canvas is not open.'));
   if (!(await askConfirm(`${tr('Make the song now? Generating uses the GPU and takes time.')}\n\n${p.music!.title || ''} (${p.music!.duration_sec}s)`))) return { made: false, cancelled: true };
-  await runNode(MUSIC_GEN_ID);
+  await runChosen(MUSIC_GEN_ID);
   const g = useGraph.getState();
   let added = 0;
   useDirector.getState().edit((x) => { added = applyMusicResult(x, res.link, g.nodes); });
