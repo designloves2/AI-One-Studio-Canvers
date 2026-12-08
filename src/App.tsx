@@ -21,7 +21,8 @@ import { ProjectsPanel } from './panels/ProjectsPanel';
 import { closeTab, newProjectFlow, renameProject, saveAll, startWorkspaceSync, switchTab, useWorkspace } from './store/workspace';
 import { useDirector } from './store/director';
 import { addImports, resumeInflight, runAll, stopAll } from './engine/actions';
-import { clearInflight } from './backend/comfy';
+import { clearInflight, readInflight, readPlans } from './backend/comfy';
+import { cancelRh, isRhId } from './backend/rh';
 import { loadTurboFromStudio } from './backend/turboMemory';
 import { t as tr } from './i18n';
 import { SystemMonitor } from './ui/SystemMonitor';
@@ -192,6 +193,12 @@ function SelectionBar() {
 let booted = false;
 const sameSession = (() => { try { const v = sessionStorage.getItem('canvers.session') === '1'; sessionStorage.setItem('canvers.session', '1'); return v; } catch { return false; } })();
 
+/** the canvas is not coming back: RunningHub tasks it started would run to the end and be charged */
+async function offerRhCancel(): Promise<void> {
+  const ids = [...Object.values(readInflight()), ...Object.values(readPlans())].map((x) => String(x.promptId ?? '')).filter((id) => isRhId(id) && id.length > 3);
+  if (ids.length && await askConfirm(tr('There are RunningHub tasks left. They are charged if they run to the end. Cancel them?'))) await Promise.all([...new Set(ids)].map(cancelRh));
+}
+
 export function App() {
   const mode = useGraph((s) => s.mode);
   const panel = useGraph((s) => s.panel);
@@ -219,7 +226,7 @@ export function App() {
       // a refresh (same tab) keeps the canvas; opening the app fresh starts on a new one - unsaved work is offered back first
       let restored = sameSession && restoreAutosave();
       if (!sameSession && hasUnsavedAutosave() && await askConfirm(tr('There is an unsaved canvas from last time. Restore it?'))) restored = restoreAutosave();
-      if (!restored) clearInflight();
+      if (!restored) { await offerRhCancel(); clearInflight(); }
       startAutosave(); syncLinks();
       if (restored) void resumeInflight();
     });

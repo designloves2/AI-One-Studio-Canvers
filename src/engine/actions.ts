@@ -1,3 +1,4 @@
+import { isRhGone, isRhId, RH_ID, rhGone, rhLost } from '../backend/rh';
 import type { Asset, GraphEdge, GraphNode, Project } from '../types';
 import { askConfirm, askText, notify } from '../ui/dialog';
 import { t as tr } from '../i18n';
@@ -6,7 +7,7 @@ import { useGraph, type ComposerRun } from '../store/graph';
 import { executeGraph, importFile } from './run';
 import { ensureGraphEnglish } from '../backend/translate';
 import { byId, defaultParams, engineFor } from '../registry';
-import { cancelPrompt, interrupt, readInflight, recoverPrompt, runContext, forgetInflight, assetFromFile, uid, viewUrl, readPlans, clearPlan, markResume } from '../backend/comfy';
+import { cancelPrompt, interrupt, readInflight, recoverPrompt, runContext, forgetInflight, assetFromFile, uid, viewUrl, readPlans, clearPlan, markResume, rhRuns } from '../backend/comfy';
 
 const controllers = new Map<string, AbortController>();
 
@@ -59,6 +60,7 @@ export async function resumeInflight(): Promise<void> {
     const node = g.nodes.find((n) => n.id === nodeId);
     const def = node ? byId.get(node.defId) : undefined;
     if (!node || !def) { forgetInflight(j.promptId); continue; }
+    if (j.promptId === RH_ID) { forgetInflight(j.promptId); g.setRuntime(nodeId, { status: 'error', pct: 0, error: rhLost(), label: undefined }); continue; }
     g.setRuntime(nodeId, { status: 'running', pct: 0, label: 'resuming…' });
     void (async () => {
       for (;;) {
@@ -66,7 +68,7 @@ export async function resumeInflight(): Promise<void> {
         if (r === 'pending') { await new Promise((res) => setTimeout(res, 3000)); if (!readInflight()[nodeId]) return; continue; }
         forgetInflight(j.promptId);
         const st = useGraph.getState();
-        if (r === null || r === 'failed') { st.setRuntime(nodeId, { status: r === 'failed' ? 'error' : 'idle', pct: 0, error: r === 'failed' ? 'failed while the page was closed' : undefined, label: undefined }); return; }
+        if (r === null || r === 'failed') { st.setRuntime(nodeId, { status: r === 'failed' ? 'error' : 'idle', pct: 0, error: r === 'failed' ? (isRhId(j.promptId) && isRhGone(j.promptId) ? rhGone() : 'failed while the page was closed') : undefined, label: undefined }); return; }
         const kind = def.outputs[0]?.type;
         let files = kind === 'video' ? r.videos : kind === 'audio' ? r.audios : kind === 'text' ? [] : r.images;
         if (kind === 'video' && files.some((f) => /-audio\.\w+$/i.test(f.filename))) files = files.filter((f) => /-audio\.\w+$/i.test(f.filename));
@@ -81,8 +83,13 @@ export async function resumeInflight(): Promise<void> {
 }
 
 export function stopAll(): void {
-  for (const ac of controllers.values()) ac.abort();
-  void interrupt();
+  const runs = [...controllers.values()];
+  const waiting = Object.entries(readInflight());
+  // RunningHub jobs are cancelled one by one: the local queue (shared with other work) is left alone
+  const rhOnly = (runs.length || waiting.length) && runs.every((ac) => rhRuns.has(ac.signal)) && waiting.every(([, j]) => isRhId(j.promptId));
+  for (const ac of runs) ac.abort();
+  for (const [nodeId, j] of waiting) if (isRhId(j.promptId) && !controllers.has(nodeId)) stopNode(nodeId);
+  if (!rhOnly) void interrupt();
 }
 
 /** Run every output node (Export / Preview / Compare / generators that nothing consumes). */

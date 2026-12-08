@@ -9,6 +9,12 @@ export const askConfirm = (message: string) => new Promise<boolean>((resolve) =>
 export const askText = (message: string) => new Promise<string | null>((resolve) => useDialog.getState().open({ kind: 'prompt', message, resolve }));
 export const notify = (message: string) => new Promise<void>((resolve) => useDialog.getState().open({ kind: 'alert', message, resolve }));
 
+/** close an open question as if it was cancelled (the job that asked it was stopped) */
+export function dropAsk(): void {
+  const { req, close } = useDialog.getState();
+  if (req?.kind === 'prompt') { close(); req.resolve(null); }
+}
+
 export function DialogHost() {
   const { req, close } = useDialog();
   const [text, setText] = useState('');

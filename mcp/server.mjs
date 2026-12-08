@@ -3379,6 +3379,13 @@ var require_jsx_runtime = __commonJS({
 });
 
 // src/ui/dialog.tsx
+function dropAsk() {
+  const { req, close } = useDialog.getState();
+  if (req?.kind === "prompt") {
+    close();
+    req.resolve(null);
+  }
+}
 var import_react2, import_jsx_runtime, useDialog, askConfirm, askText, notify;
 var init_dialog = __esm({
   "src/ui/dialog.tsx"() {
@@ -4615,6 +4622,12 @@ var init_i18n = __esm({
       "RunningHub does not have this file. Type the name the same model has on RunningHub (it is remembered).": "RunningHub\uC5D0 \uC774 \uD30C\uC77C\uC774 \uC5C6\uC2B5\uB2C8\uB2E4. RunningHub\uC5D0 \uC788\uB294 \uAC19\uC740 \uBAA8\uB378\uC758 \uD30C\uC77C \uC774\uB984\uC744 \uC801\uC5B4 \uC8FC\uC138\uC694 (\uAE30\uC5B5\uD574 \uB461\uB2C8\uB2E4).",
       "RunningHub: generating": "RunningHub: \uC0DD\uC131 \uC911",
       "RunningHub: queued": "RunningHub: \uB300\uAE30 \uC911",
+      "This RunningHub task was cancelled or has expired": "RunningHub\uC5D0\uC11C \uCDE8\uC18C\uB410\uAC70\uB098 \uB9CC\uB8CC\uB41C \uC791\uC5C5\uC785\uB2C8\uB2E4",
+      "RunningHub cancel failed": "RunningHub \uCDE8\uC18C \uC2E4\uD328",
+      "If the task keeps running you are charged. Task number": "\uC791\uC5C5\uC774 \uACC4\uC18D \uB3CC\uBA74 \uACFC\uAE08\uB429\uB2C8\uB2E4. \uC791\uC5C5 \uBC88\uD638",
+      "RunningHub GPU (H3 only). 15 s at 2.0 MP needs 48 GB. 48 GB costs more points.": "RunningHub GPU (H3 \uC804\uC6A9). 15\uCD08 2.0MP\uB294 48GB\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4. 48GB\uB294 \uD3EC\uC778\uD2B8\uAC00 \uB354 \uB4ED\uB2C8\uB2E4.",
+      "There are RunningHub tasks left. They are charged if they run to the end. Cancel them?": "RunningHub\uC5D0 \uB0A8\uC740 \uC791\uC5C5\uC774 \uC788\uC2B5\uB2C8\uB2E4. \uB05D\uAE4C\uC9C0 \uB3CC\uBA74 \uACFC\uAE08\uB429\uB2C8\uB2E4. \uCDE8\uC18C\uD560\uAE4C\uC694?",
+      "The page was closed while this was being sent to RunningHub. It was not sent again: check your RunningHub task list.": "RunningHub\uB85C \uBCF4\uB0B4\uB294 \uC911\uC5D0 \uD654\uBA74\uC774 \uB2EB\uD614\uC2B5\uB2C8\uB2E4. \uB2E4\uC2DC \uBCF4\uB0B4\uC9C0 \uC54A\uC558\uC73C\uB2C8 RunningHub \uC791\uC5C5 \uBAA9\uB85D\uC744 \uD655\uC778\uD558\uC138\uC694.",
       "RunningHub API key": "RunningHub API \uD0A4",
       "Saved (type only to change)": "\uC800\uC7A5\uB428 (\uBC14\uAFC0 \uB54C\uB9CC \uC785\uB825)",
       "Workflow ID": "\uC6CC\uD06C\uD50C\uB85C ID",
@@ -4873,13 +4886,78 @@ async function loadComfy() {
   const comfy = await (cloud ? getJson("/object_info/TJ_H3Reference").then((d) => !!d.TJ_H3Reference) : getJson("/system_stats").then((d) => !!d.system)).catch(() => false);
   if (isCloud() === cloud) useRh.setState({ comfy });
 }
-async function runOnRunningHub(graph, signal, progress) {
+async function pollRh(task) {
+  const have = finished.get(String(task.taskId));
+  if (have) return { ok: true, state: "SUCCESS", byNode: have };
+  const r = await postJson(`${BASE}poll`, task).catch((e) => ({ ok: false, error: e.message }));
+  if (r.ok) {
+    const n2 = r.code === 807 ? (notFound.get(String(task.taskId)) ?? 0) + 1 : 0;
+    notFound.set(String(task.taskId), n2);
+    if (n2 >= 3) return { ok: true, state: "FAILED", error: rhGone() };
+  }
+  if (r.ok && r.state === "SUCCESS" && Object.keys(r.byNode || {}).length) {
+    finished.set(String(task.taskId), r.byNode);
+    console.info("[RunningHub] cost:", r.cost);
+  }
+  return r;
+}
+async function recoverRh(id) {
+  const task = rhTaskOf(id);
+  if (!task) return "unknown";
+  const r = await pollRh(task);
+  if (r.ok && r.state === "SUCCESS" && r.byNode) return { byNode: r.byNode };
+  return r.ok && r.state === "FAILED" ? "failed" : "pending";
+}
+async function cancelRh(id) {
+  const taskId = rhTaskOf(id)?.taskId;
+  if (!taskId || cancelled.has(taskId)) return;
+  cancelled.add(taskId);
+  const r = await postJson(`${BASE}cancel`, { taskId }).catch((e) => ({ ok: false, error: e.message }));
+  if (!r.ok && !String(r.error).includes("NOT_FOUND")) {
+    cancelled.delete(taskId);
+    void cancelRefused(r.error, taskId);
+  }
+}
+async function followRh(id, signal, progress) {
+  const task = rhTaskOf(id);
+  if (!task) throw new Error(rhLost());
+  const t0 = Date.now();
+  const stop = () => {
+    void cancelRh(id);
+  };
+  signal?.addEventListener("abort", stop);
+  try {
+    for (let errors = 0; ; ) {
+      if (signal?.aborted) {
+        await cancelRh(id);
+        throw new Error("cancelled");
+      }
+      const r = await pollRh(task);
+      if (signal?.aborted) continue;
+      if (!r.ok) {
+        if (++errors > 5) {
+          await cancelRh(id);
+          throw new Error(r.error || "RunningHub poll failed");
+        }
+      } else if (r.state === "FAILED") throw new Error(r.error === rhGone() ? r.error : `RunningHub: ${r.error || "task failed"}`);
+      else if (r.state === "SUCCESS") {
+        if (!Object.keys(r.byNode || {}).length) throw new Error("RunningHub finished but returned no files");
+        return r.byNode;
+      } else errors = 0;
+      progress(`${r.state === "RUNNING" ? t("RunningHub: generating") : t("RunningHub: queued")} ${clockSince(t0)}`);
+      await pause(5e3, signal);
+    }
+  } finally {
+    signal?.removeEventListener("abort", stop);
+  }
+}
+async function runOnRunningHub(graph, signal, progress, remember, plus = false) {
   if (Object.values(graph).some((n2) => n2.class_type === "TextGenerate")) return null;
   const check = await postJson(`${BASE}check`, { graph }).catch(() => null);
   if (!check) throw new Error(t("RunningHub needs the STUDIO ONE node pack v1.76 or newer."));
   if (check.local) return null;
   const g = structuredClone(graph);
-  const named = aliases();
+  const named = { ...KNOWN_NAMES, ...aliases() };
   for (const n2 of Object.values(g)) for (const [k, v] of Object.entries(n2.inputs)) if (typeof v === "string" && named[baseName(v)]) n2.inputs[k] = named[baseName(v)];
   if (!Object.values(g).some((n2) => n2.class_type === "SaveImage")) {
     for (const n2 of Object.values(g)) if (n2.class_type === "PreviewImage") {
@@ -4888,54 +4966,41 @@ async function runOnRunningHub(graph, signal, progress) {
     }
   }
   const t0 = Date.now();
-  const clock = () => {
-    const s = Math.round((Date.now() - t0) / 1e3);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  };
+  const clock = () => clockSince(t0);
   const stop = () => {
     if (signal?.aborted) throw new Error("cancelled");
   };
   stop();
   progress(t("RunningHub: uploading"));
-  let task = await postJson(`${BASE}submit`, { graph: g });
+  remember(RH_ID);
+  const send2 = { graph: g, ...plus ? { instanceType: "plus" } : {} };
+  let task = await postJson(`${BASE}submit`, send2);
   while (!task.ok && String(task.error).includes("TASK_QUEUE_MAXED")) {
     stop();
     progress(`${t("RunningHub: waiting for a free slot")} ${clock()}`);
-    await wait(1e4);
-    task = await postJson(`${BASE}submit`, { graph: g });
+    await pause(1e4, signal);
+    stop();
+    task = await postJson(`${BASE}submit`, send2);
   }
   if (!task.ok) {
     const missing = String(task.error).match(/_name\d?: '([^']+\.(?:safetensors|ckpt|gguf|pt|pth))' not in|Model not found in [^:]+: ([^"\\]+?\.(?:safetensors|ckpt|gguf|pt|pth))|with filename '([^']+)' not found/)?.slice(1).find(Boolean);
+    signal?.addEventListener("abort", dropAsk);
     const name = missing && !signal?.aborted ? (await askText(`${t("RunningHub does not have this file. Type the name the same model has on RunningHub (it is remembered).")}
 ${missing}`))?.trim() : "";
+    signal?.removeEventListener("abort", dropAsk);
+    stop();
     if (!missing || !name) throw new Error(task.error || "RunningHub submit failed");
     try {
       localStorage.setItem(ALIAS_KEY, JSON.stringify({ ...aliases(), [baseName(missing)]: name }));
     } catch {
     }
-    return runOnRunningHub(graph, signal, progress);
+    return runOnRunningHub(graph, signal, progress, remember, plus);
   }
-  const job = { taskId: task.taskId, ids: task.ids, prefixes: task.prefixes };
-  for (let errors = 0; ; ) {
-    if (signal?.aborted) {
-      await postJson(`${BASE}cancel`, { taskId: job.taskId }).catch(() => {
-      });
-      throw new Error("cancelled");
-    }
-    const r = await postJson(`${BASE}poll`, job).catch((e) => ({ ok: false, error: e.message, state: "", byNode: void 0, cost: void 0 }));
-    if (!r.ok) {
-      if (++errors > 5) throw new Error(r.error || "RunningHub poll failed");
-    } else if (r.state === "FAILED") throw new Error(`RunningHub: ${r.error || "task failed"}`);
-    else if (r.state === "SUCCESS") {
-      if (!Object.keys(r.byNode || {}).length) throw new Error("RunningHub finished but returned no files");
-      console.info("[RunningHub] cost:", r.cost);
-      return r.byNode;
-    } else errors = 0;
-    progress(`${r.state === "RUNNING" ? t("RunningHub: generating") : t("RunningHub: queued")} ${clock()}`);
-    await wait(5e3);
-  }
+  const id = rhTaskId({ taskId: task.taskId, ids: task.ids, prefixes: task.prefixes });
+  remember(id);
+  return followRh(id, signal, progress);
 }
-var BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, backendOf, BASE, ALIAS_KEY, aliases, baseName, wait;
+var BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, backendOf, BASE, ALIAS_KEY, KNOWN_NAMES, aliases, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, cancelRefused, pause, clockSince;
 var init_rh = __esm({
   "src/backend/rh.ts"() {
     "use strict";
@@ -4966,6 +5031,7 @@ var init_rh = __esm({
     }
     BASE = "/tj_studio_one/runninghub/";
     ALIAS_KEY = "canvers.rh.model-names";
+    KNOWN_NAMES = { "z-Image-Vae.safetensors": "ae.safetensors" };
     aliases = () => {
       try {
         return JSON.parse(localStorage.getItem(ALIAS_KEY) || "{}");
@@ -4973,8 +5039,39 @@ var init_rh = __esm({
         return {};
       }
     };
+    GPU_PARAM = "__gpu";
+    isH3Card = (defId, engineId) => defId === "h3-image" || defId === "video-generate" && (engineId ?? "h3").startsWith("h3");
     baseName = (v) => v.split("\\").join("/").split("/").pop() || v;
-    wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    RH_ID = "rh:";
+    isRhId = (id) => id.startsWith(RH_ID);
+    rhTaskId = (task) => RH_ID + JSON.stringify(task);
+    rhTaskOf = (id) => {
+      try {
+        return JSON.parse(id.slice(RH_ID.length));
+      } catch {
+        return null;
+      }
+    };
+    notFound = /* @__PURE__ */ new Map();
+    rhGone = () => t("This RunningHub task was cancelled or has expired");
+    finished = /* @__PURE__ */ new Map();
+    rhLost = () => t("The page was closed while this was being sent to RunningHub. It was not sent again: check your RunningHub task list.");
+    cancelled = /* @__PURE__ */ new Set();
+    cancelRefused = (reason, taskId) => notify(`${t("RunningHub cancel failed")}: ${reason || "?"}
+${t("If the task keeps running you are charged. Task number")} ${taskId}`);
+    pause = (ms, signal) => new Promise((done) => {
+      const end = () => {
+        clearTimeout(timer2);
+        signal?.removeEventListener("abort", end);
+        done();
+      };
+      const timer2 = setTimeout(end, ms);
+      signal?.addEventListener("abort", end);
+    });
+    clockSince = (t0) => {
+      const s = Math.round((Date.now() - t0) / 1e3);
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    };
   }
 });
 
@@ -5007,13 +5104,13 @@ async function acquireLocalLlm(backend, place = "bottom") {
   };
   let started = false;
   await prev;
-  let cancelled = false;
+  let cancelled2 = false;
   const entry = { place, cancel: () => {
-    cancelled = true;
+    cancelled2 = true;
   } };
   try {
     let idle = 0, shown = false, sawBusy = false;
-    while (!cancelled) {
+    while (!cancelled2) {
       if (await comfyGenerating()) {
         sawBusy = true;
         idle = 0;
@@ -5031,7 +5128,7 @@ async function acquireLocalLlm(backend, place = "bottom") {
     throw e;
   }
   cleanup();
-  if (cancelled) {
+  if (cancelled2) {
     release();
     throw new Error(t("Cancelled while waiting for the generation to finish"));
   }
@@ -5089,6 +5186,7 @@ __export(comfy_exports, {
   readInflight: () => readInflight,
   readPlans: () => readPlans,
   recoverPrompt: () => recoverPrompt,
+  rhPlus: () => rhPlus,
   rhRuns: () => rhRuns,
   runContext: () => runContext,
   runPrompt: () => runPrompt,
@@ -5111,11 +5209,14 @@ function friendlyError(m) {
 }
 async function interrupt(promptId) {
   try {
-    await fetch(url("/interrupt"), promptId ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt_id: promptId }) } : { method: "POST" });
+    const res = await fetch(url("/interrupt"), promptId ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt_id: promptId }) } : { method: "POST" });
+    const d = await res.json().catch(() => null);
+    if (d?.taskId) void cancelRefused(d.error, d.taskId);
   } catch {
   }
 }
 async function cancelPrompt(promptId) {
+  if (isRhId(promptId)) return cancelRh(promptId);
   try {
     const q = await getJson("/queue");
     if ((q.queue_running ?? []).some((j) => j[1] === promptId)) {
@@ -5263,7 +5364,16 @@ function collectOutput(out, nodeId, output) {
   for (const a of output?.audio ?? []) out.audios.push({ filename: a.filename, subfolder: a.subfolder ?? "", type: a.type ?? "output" });
   for (const tx of output?.text ?? []) out.texts.push(String(tx));
 }
+function rhResult(promptId, byNode) {
+  const out = { promptId, images: [], videos: [], audios: [], texts: [], raw: {} };
+  for (const [nid, o] of Object.entries(byNode)) collectOutput(out, nid, o);
+  return out;
+}
 async function recoverPrompt(promptId) {
+  if (isRhId(promptId)) {
+    const r = await recoverRh(promptId);
+    return r === "pending" || r === "unknown" ? "pending" : r === "failed" ? "failed" : rhResult(promptId, r.byNode);
+  }
   try {
     const e = (await getJson(`/history/${promptId}`))[promptId];
     if (e) {
@@ -5282,12 +5392,26 @@ async function recoverPrompt(promptId) {
 }
 async function runPrompt(graph, opts = {}) {
   await waitForLocalLlmIdle();
-  if (!opts.attach && opts.signal && rhRuns.has(opts.signal)) {
-    const byNode = await runOnRunningHub(graph, opts.signal, (label) => opts.onProgress?.(50, label));
-    if (byNode) {
-      const out = { promptId: "", images: [], videos: [], audios: [], texts: [], raw: {} };
-      for (const [nid, o] of Object.entries(byNode)) collectOutput(out, nid, o);
-      return out;
+  const nodeOfRun = opts.signal ? runContext.get(opts.signal)?.node : void 0;
+  const attached = !!opts.attach && isRhId(opts.attach);
+  if (attached || !opts.attach && opts.signal && rhRuns.has(opts.signal)) {
+    let id = attached ? opts.attach : "";
+    const remember = (next) => {
+      id = next;
+      opts.onQueued?.(next);
+      if (nodeOfRun) {
+        const v = readInflight();
+        v[nodeOfRun] = { promptId: next, t: Date.now(), ...opts.meta ? { meta: opts.meta } : {} };
+        writeInflight(v);
+      }
+    };
+    const progress = (label) => opts.onProgress?.(50, label);
+    if (attached && opts.signal) rhRuns.add(opts.signal);
+    try {
+      const byNode = attached ? await followRh(id, opts.signal, progress) : await runOnRunningHub(graph, opts.signal, progress, remember, !!opts.signal && rhPlus.has(opts.signal));
+      if (byNode) return rhResult(id, byNode);
+    } finally {
+      if (id) forgetInflight(id);
     }
   }
   await openSocket();
@@ -5298,7 +5422,7 @@ async function runPrompt(graph, opts = {}) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       // VHS_VideoCombine reads these from the workflow extra: without them it leaves a silent video and a first-frame PNG next to the "-audio" file
-      body: JSON.stringify({ prompt: graph, client_id: clientId, extra_data: { extra_pnginfo: { workflow: { extra: { VHS_KeepIntermediate: false, VHS_MetadataImage: false } } } } })
+      body: JSON.stringify({ prompt: graph, client_id: clientId, ...opts.signal && rhPlus.has(opts.signal) ? { instanceType: "plus" } : {}, extra_data: { extra_pnginfo: { workflow: { extra: { VHS_KeepIntermediate: false, VHS_MetadataImage: false } } } } })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.error) {
@@ -5396,7 +5520,7 @@ async function freeModels() {
   } catch {
   }
 }
-var clientId, viewUrl, uid, ws, listeners, opening, runContext, rhRuns, INFLIGHT_KEY, PLAN_KEY, resumeNodes, markResume;
+var clientId, viewUrl, uid, ws, listeners, opening, runContext, rhRuns, rhPlus, INFLIGHT_KEY, PLAN_KEY, resumeNodes, markResume;
 var init_comfy = __esm({
   "src/backend/comfy.ts"() {
     "use strict";
@@ -5411,6 +5535,7 @@ var init_comfy = __esm({
     opening = null;
     runContext = /* @__PURE__ */ new WeakMap();
     rhRuns = /* @__PURE__ */ new WeakSet();
+    rhPlus = /* @__PURE__ */ new WeakSet();
     INFLIGHT_KEY = "canvers.inflight.v1";
     PLAN_KEY = "canvers.runplan.v1";
     resumeNodes = /* @__PURE__ */ new Set();
@@ -7088,13 +7213,14 @@ var FALLBACK = {
   samplers: ["euler", "euler_cfg_pp", "euler_ancestral", "euler_ancestral_cfg_pp", "heun", "heunpp2", "exp_heun_2_x0", "exp_heun_2_x0_sde", "dpm_2", "dpm_2_ancestral", "lms", "dpm_fast", "dpm_adaptive", "dpmpp_2s_ancestral", "dpmpp_2s_ancestral_cfg_pp", "dpmpp_sde", "dpmpp_sde_gpu", "dpmpp_2m", "dpmpp_2m_cfg_pp", "dpmpp_2m_sde", "dpmpp_2m_sde_gpu", "dpmpp_2m_sde_heun", "dpmpp_2m_sde_heun_gpu", "dpmpp_3m_sde", "dpmpp_3m_sde_gpu", "ddpm", "lcm", "ipndm", "ipndm_v", "deis", "cfgpp_ud10_ab", "res_multistep", "res_multistep_cfg_pp", "res_multistep_ancestral", "res_multistep_ancestral_cfg_pp", "gradient_estimation", "gradient_estimation_cfg_pp", "er_sde", "seeds_2", "seeds_3", "sa_solver", "sa_solver_pece", "ddim", "uni_pc", "uni_pc_bh2", "legacy_rk", "rk", "rk_beta", "deis_3m_ode", "deis_2m_ode", "deis_3m", "deis_2m", "res_6s_ode", "res_5s_ode", "res_3s_ode", "res_2s_ode", "res_3m_ode", "res_2m_ode", "res_6s", "res_5s", "res_3s", "res_2s", "res_3m", "res_2m", "jkass_fast", "jkass_quality"],
   schedulers: ["simple", "sgm_uniform", "karras", "exponential", "ddim_uniform", "beta", "normal", "linear_quadratic", "kl_optimal", "beta57", "bong_tangent"]
 };
+var combo = (o) => Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options;
 var memo2 = /* @__PURE__ */ new Map();
 async function load2(source) {
   if (source === "loras:h3turbo") return isCloud() ? ["none", .../* @__PURE__ */ new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref, LOCAL_TURBO_LORAS.fl, LOCAL_TURBO_LORAS.ref])] : load2("loras:h3");
   if (source === "samplers" || source === "schedulers") {
     const info = await objectInfo("KSampler");
     const req = info?.KSampler?.input?.required;
-    return (source === "samplers" ? req?.sampler_name?.[0] : req?.scheduler?.[0]) ?? FALLBACK[source];
+    return (source === "samplers" ? combo(req?.sampler_name) : combo(req?.scheduler)) ?? FALLBACK[source];
   }
   if (source === "loras:all") {
     const lists = await Promise.all([...Object.keys(FAMILIES).map((f) => getModels(f).then((m) => m.loras ?? []).catch(() => [])), getJson("/minimax_h3_one/models").then((l) => l.loras ?? []).catch(() => [])]);
@@ -7126,20 +7252,20 @@ async function load2(source) {
   }
   if (source === "tinyvaes") {
     const i = await objectInfo("ModelPreviewOverrideKJ");
-    return i?.ModelPreviewOverrideKJ?.input?.optional?.tiny_vae?.[1]?.options ?? ["none"];
+    return combo(i?.ModelPreviewOverrideKJ?.input?.optional?.tiny_vae) ?? ["none"];
   }
   if (source === "tinyvaes+auto") return ["auto", ...await loadOptions("tinyvaes")];
   if (source === "seedvr2dit") {
     const i = await objectInfo("SeedVR2LoadDiTModel");
-    return ["none", ...i?.SeedVR2LoadDiTModel?.input?.required?.model?.[0] ?? []];
+    return ["none", ...combo(i?.SeedVR2LoadDiTModel?.input?.required?.model) ?? []];
   }
   if (source === "seedvr2vae") {
     const i = await objectInfo("SeedVR2LoadVAEModel");
-    return ["none", ...i?.SeedVR2LoadVAEModel?.input?.required?.model?.[0] ?? []];
+    return ["none", ...combo(i?.SeedVR2LoadVAEModel?.input?.required?.model) ?? []];
   }
   if (source === "preprocessors") {
     const i = await objectInfo("AIO_Preprocessor");
-    return i?.AIO_Preprocessor?.input?.required?.preprocessor?.[0] ?? ["DepthAnythingPreprocessor"];
+    return combo(i?.AIO_Preprocessor?.input?.required?.preprocessor) ?? ["DepthAnythingPreprocessor"];
   }
   if (source === "promptformats") {
     const c = await styleCatalog();
@@ -7150,22 +7276,20 @@ async function load2(source) {
   }
   if (source === "modelpatches") {
     const i = await objectInfo("ModelPatchLoader");
-    return ["none", ...i?.ModelPatchLoader?.input?.required?.name?.[0] ?? []];
+    return ["none", ...combo(i?.ModelPatchLoader?.input?.required?.name) ?? []];
   }
   if (source === "moge") {
     const i = await objectInfo("LoadMoGeModel");
-    const o = i?.LoadMoGeModel?.input?.required?.model_name;
-    return ["none", ...(Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options) ?? []];
+    return ["none", ...combo(i?.LoadMoGeModel?.input?.required?.model_name) ?? []];
   }
   if (source === "editformats") {
     const i = await objectInfo("TextEncodeMOSSImageEdit");
-    const o = i?.TextEncodeMOSSImageEdit?.input?.required?.edit_format;
-    const l = (Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options) ?? [];
+    const l = combo(i?.TextEncodeMOSSImageEdit?.input?.required?.edit_format) ?? [];
     return l.length ? l : ["Moss-Image-Edit", "ai-toolkit", "ai-toolkit (kv_cache off)"];
   }
   if (source === "bboxdetectors") {
     const i = await objectInfo("UltralyticsDetectorProvider");
-    return ["none", ...i?.UltralyticsDetectorProvider?.input?.required?.model_name?.[0] ?? []];
+    return ["none", ...combo(i?.UltralyticsDetectorProvider?.input?.required?.model_name) ?? []];
   }
   if (source === "facedetectors") {
     const l = await getJson("/minimax_h3_one/models");
@@ -7187,7 +7311,7 @@ async function load2(source) {
   }
   if (source === "upscalers") {
     const info = await objectInfo("UpscaleModelLoader");
-    const list = info?.UpscaleModelLoader?.input?.required?.model_name?.[0] ?? [];
+    const list = combo(info?.UpscaleModelLoader?.input?.required?.model_name) ?? [];
     return list.length ? list : ["none"];
   }
   return [];
@@ -11235,6 +11359,8 @@ async function executeGraph(g, targetId, hooks, runSignal) {
       if (heavy || def.kind === "edit") hooks.start?.(node.id);
       if (def.kind === "generate" && !isCloud() && backendOf(node.params[BACKEND_PARAM]) === "rh") rhRuns.add(signal);
       else rhRuns.delete(signal);
+      if (isH3Card(def.id, node.engineId) && node.params[GPU_PARAM] === "plus" && backendOf(node.params[BACKEND_PARAM]) === "rh") rhPlus.add(signal);
+      else rhPlus.delete(signal);
       const assets = await RUNNERS[def.id]?.(ctx) ?? [];
       local.set(node.id, assets.length || def.kind === "generate" ? assets : node.results);
       if (cacheKey) editCache.set(node.id, { key: cacheKey, assets });
@@ -11553,10 +11679,10 @@ async function runH3Core(c, temp) {
   const seconds = num2(p.seconds, 8);
   const runId = resume ? String(resume.runId) : uid("ot").slice(0, 10);
   const opt = await h3Opt(cards, ref);
-  let askPoints = (isCloud() || !!c.signal && rhRuns.has(c.signal)) && !resume;
+  let askPoints = (isCloud() || !!c.signal && rhRuns.has(c.signal)) && !resume?.confirmed;
   const pvCfg = await previewOf(c, "taeh3");
   const clips = resume?.clips ?? [];
-  const plan = (i, promptId) => writePlan(c.node.id, { kind: "h3", promptSrc, seed0, runId, startAt, i, clips, first, prevCheckpoint, promptId });
+  const plan = (i, promptId) => writePlan(c.node.id, { kind: "h3", promptSrc, seed0, runId, startAt, i, clips, first, prevCheckpoint, promptId, confirmed: !askPoints });
   for (let i = Number(resume?.i ?? 0); i < prompts.length; i++) {
     if (c.signal?.aborted) throw new Error("cancelled");
     let attach;
@@ -11599,6 +11725,7 @@ async function runH3Core(c, temp) {
       askPoints = false;
       const r = await postJson("/tj_studio_one/runninghub/check", { graph: built.graph });
       if (!r.local) await confirmCloudH3(settings.video, prompts.length, seconds, num2(p.steps, 20), opt, ref);
+      plan(i);
     }
     const base2 = i / prompts.length;
     const res = await runPrompt(built.graph, { onProgress: (pct, label) => c.progress(Math.round((base2 + pct / 100 / prompts.length) * 100), `clip ${i + 1}/${prompts.length} ${label ?? ""}`), signal: c.signal, previewKey: pvCfg?.key, onPreview: c.preview, attach, onQueued: (pid) => plan(i, pid) }).catch((e) => {
@@ -12093,7 +12220,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.49.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.50.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

@@ -13,6 +13,9 @@ const FALLBACK: Record<string, string[]> = {
   schedulers: ['simple', 'sgm_uniform', 'karras', 'exponential', 'ddim_uniform', 'beta', 'normal', 'linear_quadratic', 'kl_optimal', 'beta57', 'bong_tangent'],
 };
 
+// a node's list of choices: [[...]] on older nodes, ['COMBO', { options: [...] }] on newer ones
+const combo = (o: any): string[] | undefined => (Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options);
+
 const memo = new Map<string, Promise<string[]>>();
 
 async function load(source: string): Promise<string[]> {
@@ -20,7 +23,7 @@ async function load(source: string): Promise<string[]> {
   if (source === 'samplers' || source === 'schedulers') {
     const info = await objectInfo('KSampler');
     const req = info?.KSampler?.input?.required;
-    return (source === 'samplers' ? req?.sampler_name?.[0] : req?.scheduler?.[0]) ?? FALLBACK[source];
+    return (source === 'samplers' ? combo(req?.sampler_name) : combo(req?.scheduler)) ?? FALLBACK[source];
   }
   if (source === 'loras:all') {
     const lists = await Promise.all([...Object.keys(FAMILIES).map((f) => getModels(f as Family).then((m) => m.loras ?? []).catch(() => [] as string[])), getJson<{ loras: string[] }>('/minimax_h3_one/models').then((l) => l.loras ?? []).catch(() => [] as string[])]);
@@ -32,17 +35,17 @@ async function load(source: string): Promise<string[]> {
   if (source === 'relayvsr_unets') { const l = await getJson<{ diffusion_models?: string[] }>('/minimax_h3_one/models'); return ['none', ...(l.diffusion_models ?? []).filter((x) => /relayvsr/i.test(x))]; }
   if (source === 'relayvsr_vaes') { const l = await getJson<{ vaes?: string[] }>('/minimax_h3_one/models'); return ['none', ...(l.vaes ?? []).filter((x) => /relayvsr/i.test(x))]; }
   if (source === 'vaes') { const l = await getJson<{ vaes?: string[] }>('/minimax_h3_one/models'); return ['none', ...(l.vaes ?? []).filter((x) => x && x !== 'none')]; }
-  if (source === 'tinyvaes') { const i = await objectInfo('ModelPreviewOverrideKJ'); return i?.ModelPreviewOverrideKJ?.input?.optional?.tiny_vae?.[1]?.options ?? ['none']; }
+  if (source === 'tinyvaes') { const i = await objectInfo('ModelPreviewOverrideKJ'); return combo(i?.ModelPreviewOverrideKJ?.input?.optional?.tiny_vae) ?? ['none']; }
   if (source === 'tinyvaes+auto') return ['auto', ...(await loadOptions('tinyvaes'))];
-  if (source === 'seedvr2dit') { const i = await objectInfo('SeedVR2LoadDiTModel'); return ['none', ...(i?.SeedVR2LoadDiTModel?.input?.required?.model?.[0] ?? [])]; }
-  if (source === 'seedvr2vae') { const i = await objectInfo('SeedVR2LoadVAEModel'); return ['none', ...(i?.SeedVR2LoadVAEModel?.input?.required?.model?.[0] ?? [])]; }
-  if (source === 'preprocessors') { const i = await objectInfo('AIO_Preprocessor'); return i?.AIO_Preprocessor?.input?.required?.preprocessor?.[0] ?? ['DepthAnythingPreprocessor']; }
+  if (source === 'seedvr2dit') { const i = await objectInfo('SeedVR2LoadDiTModel'); return ['none', ...(combo(i?.SeedVR2LoadDiTModel?.input?.required?.model) ?? [])]; }
+  if (source === 'seedvr2vae') { const i = await objectInfo('SeedVR2LoadVAEModel'); return ['none', ...(combo(i?.SeedVR2LoadVAEModel?.input?.required?.model) ?? [])]; }
+  if (source === 'preprocessors') { const i = await objectInfo('AIO_Preprocessor'); return combo(i?.AIO_Preprocessor?.input?.required?.preprocessor) ?? ['DepthAnythingPreprocessor']; }
   if (source === 'promptformats') { const c = await styleCatalog(); return ['auto', ...c.formats]; }
   if (source === 'promptaesthetics') { return (await styleCatalog()).aesthetics; }
-  if (source === 'modelpatches') { const i = await objectInfo('ModelPatchLoader'); return ['none', ...(i?.ModelPatchLoader?.input?.required?.name?.[0] ?? [])]; }
-  if (source === 'moge') { const i = await objectInfo('LoadMoGeModel'); const o = i?.LoadMoGeModel?.input?.required?.model_name; return ['none', ...((Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options) ?? [])]; }
-  if (source === 'editformats') { const i = await objectInfo('TextEncodeMOSSImageEdit'); const o = i?.TextEncodeMOSSImageEdit?.input?.required?.edit_format; const l = (Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options) ?? []; return l.length ? l : ['Moss-Image-Edit', 'ai-toolkit', 'ai-toolkit (kv_cache off)']; }
-  if (source === 'bboxdetectors') { const i = await objectInfo('UltralyticsDetectorProvider'); return ['none', ...(i?.UltralyticsDetectorProvider?.input?.required?.model_name?.[0] ?? [])]; }
+  if (source === 'modelpatches') { const i = await objectInfo('ModelPatchLoader'); return ['none', ...(combo(i?.ModelPatchLoader?.input?.required?.name) ?? [])]; }
+  if (source === 'moge') { const i = await objectInfo('LoadMoGeModel'); return ['none', ...(combo(i?.LoadMoGeModel?.input?.required?.model_name) ?? [])]; }
+  if (source === 'editformats') { const i = await objectInfo('TextEncodeMOSSImageEdit'); const l = combo(i?.TextEncodeMOSSImageEdit?.input?.required?.edit_format) ?? []; return l.length ? l : ['Moss-Image-Edit', 'ai-toolkit', 'ai-toolkit (kv_cache off)']; }
+  if (source === 'bboxdetectors') { const i = await objectInfo('UltralyticsDetectorProvider'); return ['none', ...(combo(i?.UltralyticsDetectorProvider?.input?.required?.model_name) ?? [])]; }
   if (source === 'facedetectors') {
     const l = await getJson<{ face_detectors?: string[] }>('/minimax_h3_one/models');
     return ['none', ...(l.face_detectors ?? []).filter((x) => x && x !== 'none')];
@@ -60,7 +63,7 @@ async function load(source: string): Promise<string[]> {
   }
   if (source === 'upscalers') {
     const info = await objectInfo('UpscaleModelLoader');
-    const list: string[] = info?.UpscaleModelLoader?.input?.required?.model_name?.[0] ?? [];
+    const list = combo(info?.UpscaleModelLoader?.input?.required?.model_name) ?? [];
     return list.length ? list : ['none'];
   }
   return [];

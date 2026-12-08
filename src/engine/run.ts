@@ -1,5 +1,5 @@
-import { rhRuns } from '../backend/comfy';
-import { backendOf, BACKEND_PARAM } from '../backend/rh';
+import { rhPlus, rhRuns } from '../backend/comfy';
+import { backendOf, BACKEND_PARAM, GPU_PARAM, isH3Card } from '../backend/rh';
 // Graph executor: walks the nodes upstream of a target and runs each one.
 // Generators/LLMs run on the backend (ComfyUI + STUDIO_ONE); edit nodes run in the browser.
 import type { H3Options } from '../backend/h3';
@@ -137,6 +137,7 @@ export async function executeGraph(g: GraphLike, targetId: string, hooks: Hooks,
       if (heavy || def.kind === 'edit') hooks.start?.(node.id);
       // in the server's cloud mode every graph already goes through the server
       if (def.kind === 'generate' && !isCloud() && backendOf(node.params[BACKEND_PARAM]) === 'rh') rhRuns.add(signal); else rhRuns.delete(signal);
+      if (isH3Card(def.id, node.engineId) && node.params[GPU_PARAM] === 'plus' && backendOf(node.params[BACKEND_PARAM]) === 'rh') rhPlus.add(signal); else rhPlus.delete(signal);
       const assets = await RUNNERS[def.id]?.(ctx) ?? [];
       local.set(node.id, assets.length || def.kind === 'generate' ? assets : node.results);
       if (cacheKey) editCache.set(node.id, { key: cacheKey, assets });
@@ -402,10 +403,10 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
   const seconds = num(p.seconds, 8);
   const runId = resume ? String(resume.runId) : uid('ot').slice(0, 10);
   const opt = await h3Opt(cards, ref);
-  let askPoints = (isCloud() || (!!c.signal && rhRuns.has(c.signal))) && !resume;
+  let askPoints = (isCloud() || (!!c.signal && rhRuns.has(c.signal))) && !resume?.confirmed;
   const pvCfg = await previewOf(c, 'taeh3');
   const clips: { filename: string; subfolder: string }[] = resume?.clips ?? [];
-  const plan = (i: number, promptId?: string) => writePlan(c.node.id, { kind: 'h3', promptSrc, seed0, runId, startAt, i, clips, first, prevCheckpoint, promptId });
+  const plan = (i: number, promptId?: string) => writePlan(c.node.id, { kind: 'h3', promptSrc, seed0, runId, startAt, i, clips, first, prevCheckpoint, promptId, confirmed: !askPoints });
   for (let i = Number(resume?.i ?? 0); i < prompts.length; i++) {
     if (c.signal?.aborted) throw new Error('cancelled');
     // after a reload: follow the clip that was in flight (queued or already finished) instead of making it again
@@ -428,6 +429,7 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
       askPoints = false;
       const r = await postJson<{ local?: string }>('/tj_studio_one/runninghub/check', { graph: built.graph });
       if (!r.local) await confirmCloudH3(settings.video, prompts.length, seconds, num(p.steps, 20), opt, ref);
+      plan(i);
     }
     const base = i / prompts.length;
     const res = await runPrompt(built.graph, { onProgress: (pct, label) => c.progress(Math.round((base + pct / 100 / prompts.length) * 100), `clip ${i + 1}/${prompts.length} ${label ?? ''}`), signal: c.signal, previewKey: pvCfg?.key, onPreview: c.preview, attach, onQueued: (pid) => plan(i, pid) }).catch((e) => {

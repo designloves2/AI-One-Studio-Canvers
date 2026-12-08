@@ -1,4 +1,4 @@
-import { backendOf, BACKEND_PARAM, useRh } from '../backend/rh';
+import { backendOf, BACKEND_PARAM, GPU_PARAM, isH3Card, useRh } from '../backend/rh';
 import { BackendSwitch } from '../ui/BackendSwitch';
 import { SearchSelect } from '../ui/SearchSelect';
 import { cardNeed, engineNeed, engineLocal, cardLocal, useInstall } from '../backend/installNeed';
@@ -356,6 +356,9 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
   const [editing, setEditing] = useState(false);
   const T = useT();
   const cloud = useCloud((s) => s.cloud);
+  // every hook stays above the early returns: a card being removed renders once without its node
+  useInstall((s) => s.missing);   // redraw when the installed node list arrives
+  useRh((s) => s.def);
   if (!node) return null;
   const def = byId.get(node.defId);
   if (!def) return null;
@@ -369,8 +372,6 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
   const runnable = def.kind === 'generate' || def.kind === 'llm' || def.kind === 'edit' && def.id !== 'router';
   const engine = engineFor(def, node.engineId);
   const off = cardOff(def.id, cloud) || engineOff(engine?.id, cloud);
-  useInstall((s) => s.missing);   // redraw when the installed node list arrives
-  useRh((s) => s.def);
   const rh = backendOf(node.params[BACKEND_PARAM]) === 'rh';
   const need = cardNeed(def.id) || engineNeed(def.id, engine?.id);
   // result cards can be made as big or as small as you like
@@ -405,6 +406,11 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
       </div>
 
       {def.kind === 'generate' && !def.planned && <BackendSwitch value={node.params[BACKEND_PARAM]} onChange={(v) => setParam(id, BACKEND_PARAM, v)} />}
+      {isH3Card(def.id, engine?.id) && backendOf(node.params[BACKEND_PARAM]) === 'rh' && (
+        <select className="engine nodrag" title={T('RunningHub GPU (H3 only). 15 s at 2.0 MP needs 48 GB. 48 GB costs more points.')} value={node.params[GPU_PARAM] === 'plus' ? 'plus' : ''} onChange={(e) => setParam(id, GPU_PARAM, e.target.value)}>
+          <option value="">GPU 24GB</option><option value="plus">GPU 48GB</option>
+        </select>
+      )}
       {(off || need) && <div className="na-note">{off ? T(NA_TEXT) : need}</div>}
       {def.engines && def.engines.length > 1 && def.engines.some((e) => engineLocal(e.id, rh)) && (
         <SearchSelect className="engine" value={engine?.id ?? ''} options={def.engines.map((e) => e.id)} labels={Object.fromEntries(def.engines.map((e) => [e.id, e.label]))} onChange={(v) => setEngine(id, v)}

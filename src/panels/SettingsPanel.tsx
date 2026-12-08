@@ -129,7 +129,6 @@ function RhSettings() {
     <>
       <Row label={T('RunningHub API key')}><input type="password" autoComplete="off" value={key} placeholder={c.hasKey ? T('Saved (type only to change)') : ''} onChange={(e) => setKey(e.target.value)} onBlur={() => { if (key.trim()) void save({ apiKey: key.trim() }); }} /></Row>
       <Row label={T('Workflow ID')}><input value={c.workflowId ?? ''} onChange={(e) => setC({ ...c, workflowId: e.target.value })} onBlur={() => void save({ workflowId: c.workflowId ?? '' })} /></Row>
-      <Row label={T('Instance')}><select value={c.instanceType ?? ''} onChange={(e) => void save({ instanceType: e.target.value })}><option value="">Standard (24GB)</option><option value="plus">Plus (48GB)</option></select></Row>
     </>
   );
 }

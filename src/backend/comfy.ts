@@ -1,4 +1,4 @@
-import { runOnRunningHub } from './rh';
+import { cancelRefused, cancelRh, followRh, isRhId, recoverRh, runOnRunningHub } from './rh';
 // Thin client for the stock ComfyUI HTTP/WebSocket API. Everything the canvas generates goes
 // through here (ComfyUI is the engine behind ComfyUI-TJ_NODE_STUDIO_ONE).
 import type { Asset, FileRef } from '../types';
@@ -28,14 +28,18 @@ function friendlyError(m: string): string {
 
 export async function interrupt(promptId?: string): Promise<void> {
   try {
-    await fetch(url('/interrupt'), promptId
+    const res = await fetch(url('/interrupt'), promptId
       ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt_id: promptId }) }
       : { method: 'POST' });
+    // the server's cloud mode answers when RunningHub refused the cancel (a local ComfyUI answers with no body)
+    const d = await res.json().catch(() => null) as { error?: string; taskId?: string } | null;
+    if (d?.taskId) void cancelRefused(d.error, d.taskId);
   } catch { /* ignore */ }
 }
 
 /** Cancel ONE job: stop it when it is running, take it out of the queue when it is still waiting. */
 export async function cancelPrompt(promptId: string): Promise<void> {
+  if (isRhId(promptId)) return cancelRh(promptId);
   try {
     const q = await getJson<{ queue_running?: unknown[][]; queue_pending?: unknown[][] }>('/queue');
     if ((q.queue_running ?? []).some((j) => j[1] === promptId)) { await interrupt(promptId); return; }
@@ -118,6 +122,8 @@ export interface RunResult { promptId: string; images: FileRef[]; videos: FileRe
 export const runContext = new WeakMap<AbortSignal, { node?: string }>();
 /** set by the executor: this run's card generates on RunningHub */
 export const rhRuns = new WeakSet<AbortSignal>();
+/** set by the executor: an H3 card that asks for RunningHub's 48 GB GPU */
+export const rhPlus = new WeakSet<AbortSignal>();
 const INFLIGHT_KEY = 'canvers.inflight.v1';
 /** `meta` = what the result must carry when it is picked up again after a reload (prompt, upscale marks) */
 export type Inflight = Record<string, { promptId: string; t: number; meta?: Record<string, unknown> }>;
@@ -148,8 +154,19 @@ function collectOutput(out: RunResult, nodeId: string, output: any) {
   for (const tx of output?.text ?? []) out.texts.push(String(tx));
 }
 
+function rhResult(promptId: string, byNode: Record<string, any>): RunResult {
+  const out: RunResult = { promptId, images: [], videos: [], audios: [], texts: [], raw: {} };
+  for (const [nid, o] of Object.entries(byNode)) collectOutput(out, nid, o);
+  return out;
+}
+
 /** What became of a job we started before the page went away: its finished result, 'pending' (still queued / running) or null (gone). */
 export async function recoverPrompt(promptId: string): Promise<RunResult | 'pending' | 'failed' | null> {
+  if (isRhId(promptId)) {
+    const r = await recoverRh(promptId);
+    // 'unknown' (never got a task id): the attach says so and sends nothing
+    return r === 'pending' || r === 'unknown' ? 'pending' : r === 'failed' ? 'failed' : rhResult(promptId, r.byNode);
+  }
   try {
     const e = (await getJson<Record<string, any>>(`/history/${promptId}`))[promptId];
     if (e) {
@@ -181,14 +198,23 @@ export interface RunOptions {
 /** Queue an API-format graph and resolve with everything its output nodes produced. */
 export async function runPrompt(graph: Record<string, unknown>, opts: RunOptions = {}): Promise<RunResult> {
   await waitForLocalLlmIdle();   // a generation never starts while a local LLM is running
-  if (!opts.attach && opts.signal && rhRuns.has(opts.signal)) {
-    // null = only this computer can run it: queue it here as usual
-    const byNode = await runOnRunningHub(graph as Parameters<typeof runOnRunningHub>[0], opts.signal, (label) => opts.onProgress?.(50, label));
-    if (byNode) {
-      const out: RunResult = { promptId: '', images: [], videos: [], audios: [], texts: [], raw: {} };
-      for (const [nid, o] of Object.entries(byNode)) collectOutput(out, nid, o);
-      return out;
-    }
+  const nodeOfRun = opts.signal ? runContext.get(opts.signal)?.node : undefined;
+  const attached = !!opts.attach && isRhId(opts.attach);
+  if (attached || (!opts.attach && opts.signal && rhRuns.has(opts.signal))) {
+    // remembered like a queue id, so a reload follows the task instead of sending it again
+    let id = attached ? opts.attach! : '';
+    const remember = (next: string) => {
+      id = next; opts.onQueued?.(next);
+      if (nodeOfRun) { const v = readInflight(); v[nodeOfRun] = { promptId: next, t: Date.now(), ...(opts.meta ? { meta: opts.meta } : {}) }; writeInflight(v); }
+    };
+    const progress = (label: string) => opts.onProgress?.(50, label);
+    if (attached && opts.signal) rhRuns.add(opts.signal);   // Stop must not reach the local queue
+    try {
+      const byNode = attached ? await followRh(id, opts.signal, progress)
+        : await runOnRunningHub(graph as Parameters<typeof runOnRunningHub>[0], opts.signal, progress, remember, !!opts.signal && rhPlus.has(opts.signal));
+      // null = only this computer can run it: queue it here as usual
+      if (byNode) return rhResult(id, byNode);
+    } finally { if (id) forgetInflight(id); }
   }
   await openSocket();
   let promptId: string;
@@ -197,7 +223,7 @@ export async function runPrompt(graph: Record<string, unknown>, opts: RunOptions
   const res = await fetch(url('/prompt'), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     // VHS_VideoCombine reads these from the workflow extra: without them it leaves a silent video and a first-frame PNG next to the "-audio" file
-    body: JSON.stringify({ prompt: graph, client_id: clientId, extra_data: { extra_pnginfo: { workflow: { extra: { VHS_KeepIntermediate: false, VHS_MetadataImage: false } } } } }),
+    body: JSON.stringify({ prompt: graph, client_id: clientId, ...(opts.signal && rhPlus.has(opts.signal) ? { instanceType: 'plus' } : {}), extra_data: { extra_pnginfo: { workflow: { extra: { VHS_KeepIntermediate: false, VHS_MetadataImage: false } } } } }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.error) {

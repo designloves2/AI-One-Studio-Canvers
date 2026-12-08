@@ -62,10 +62,10 @@ export function foundNames() {
   return Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, Object.keys(v).filter((n) => v[n])]));
 }
 
-/** the typed names, without those RunningHub said it does not have (kinds that cannot be checked stay) */
-export function usableTyped() {
+/** the typed names, without those RunningHub was found not to have (they stay in the input box, just not choosable) */
+export function typedNames() {
   const seen = load('rh_check').seen ?? {};
-  return Object.fromEntries(Object.entries(load('rh_names')).map(([k, list]) => [k, list.filter((n) => seen[k]?.[base(n)] !== false)]));
+  return Object.fromEntries(Object.entries(load('rh_names')).map(([k, v]) => [k, v.filter((n) => seen[k]?.[base(n)] !== false)]));
 }
 
 let running = null;

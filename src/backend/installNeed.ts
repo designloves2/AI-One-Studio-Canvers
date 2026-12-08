@@ -44,6 +44,7 @@ const CLOUD_CARDS: Record<string, string[]> = { 'h3-refmod': REFMOD, 'h3-audiolo
 const CLOUD_ENGINES: Record<string, string[]> = { recavsr: ENGINES.recavsr };
 const CLOUD_OPTIONS: Record<string, Record<string, string[]>> = {
   hires_upscaler: { tiled: UPSCALER.tiled }, h3_upscaler: { tiled: UPSCALER.tiled },
+  block_cache: { fbcache: ['ApplyMiniMaxH3FirstBlockCache'] }, optimizer: { memory_sparse: ['H3SparseAttention'] },
   continuity: OPTIONS.continuity, mode: { latent: ['TJ_H3_LatentContinuation'], Ratio: LOCAL },
 };
 const cloudOption = (paramId: string, value: string) => (/Acc-8Step/i.test(value) ? LOCAL : CLOUD_OPTIONS[paramId]?.[value]);
