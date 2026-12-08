@@ -32,7 +32,7 @@ export async function registerAsset(file: File, category: string, name?: string,
   fd.append('file', file, file.name); fd.append('category', category); fd.append('name', safeAssetName(name || file.name.replace(/\.[^.]+$/, '')) || 'asset');
   const r = await fetch(url(`${BASE}/assets`), { method: 'POST', body: fd });
   const j = await r.json();
-  if (!j.ok) throw new Error(j.detail ?? j.code ?? 'register failed');
+  if (!j.ok) throw new Error(j.detail ?? j.code ?? j.error ?? 'register failed');
   return j.asset as LibAsset;
 }
 export interface LibInfo { categories: string[]; asset_count: number }

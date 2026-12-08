@@ -9067,7 +9067,7 @@ async function registerAsset(file, category, name, subcategory) {
   fd.append("name", safeAssetName(name || file.name.replace(/\.[^.]+$/, "")) || "asset");
   const r = await fetch(url(`${BASE}/assets`), { method: "POST", body: fd });
   const j = await r.json();
-  if (!j.ok) throw new Error(j.detail ?? j.code ?? "register failed");
+  if (!j.ok) throw new Error(j.detail ?? j.code ?? j.error ?? "register failed");
   return j.asset;
 }
 var FALLBACK_CATS = ["character", "background", "prop", "etc"];
@@ -11942,7 +11942,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.48.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.48.1" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

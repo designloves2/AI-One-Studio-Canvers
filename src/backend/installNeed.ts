@@ -68,6 +68,8 @@ const cloudNow = () => useCloud.getState().cloud;
 export const cardNeed = (defId: string): string => why((cloudNow() ? CLOUD_CARDS : CARDS)[defId]);
 export const engineNeed = (defId: string, engineId: string | undefined): string => why(cloudNow() ? CLOUD_ENGINES[engineId ?? ''] : ENGINES[`${defId}/${engineId}`] ?? ENGINES[engineId ?? '']);
 export const optionNeed = (paramId: string, value: string): string => why(cloudNow() ? cloudOption(paramId, value) : /\.gguf$/i.test(value) ? GGUF : OPTIONS[paramId]?.[value]);
+/** the asset library lives in this computer's ComfyUI: with RunningHub selected it works while that is there */
+export const assetsNeed = (): string => (cloudNow() ? why(LOCAL) : '');
 /** true = RunningHub is selected but this one runs on this computer (the green dot) */
 const local = (names: string[] | undefined) => cloudNow() && !!names && !why(names);
 export const cardLocal = (defId: string): boolean => local(CLOUD_CARDS[defId]);

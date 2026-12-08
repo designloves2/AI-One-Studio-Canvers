@@ -5,8 +5,7 @@ import { create } from 'zustand';
 import type { Asset } from '../types';
 import { libCategories, registerAsset, safeAssetName, resetMentionNames } from '../backend/assetlib';
 import { t, useT } from '../i18n';
-import { isCloud } from '../backend/cloud';
-import { NA_TEXT } from '../backend/cloudLimits';
+import { assetsNeed } from '../backend/installNeed';
 import { notify } from './dialog';
 
 interface State { menu: { x: number; y: number; asset: Asset } | null; dialog: Asset | null }
@@ -16,7 +15,8 @@ const useReg = create<State>(() => ({ menu: null, dialog: null }));
 export function openAssetMenu(e: React.MouseEvent, asset: Asset) {
   if (asset.type === 'text') return;
   e.preventDefault(); e.stopPropagation();
-  if (isCloud()) { void notify(t(NA_TEXT)); return; }
+  const need = assetsNeed();
+  if (need) { void notify(need); return; }
   useReg.setState({ menu: { x: e.clientX, y: e.clientY, asset } });
 }
 
