@@ -304,6 +304,8 @@ async function queuePrompt(graph: Record<string, unknown>, opts: RunOptions): Pr
         const e = h[promptId];
         if (!e) return;
         if (e.status?.status_str === 'error') {
+          // Stop (interrupt) also lands in the history as an "error": that one is a cancel, not a failure
+          if ((e.status.messages ?? []).some((x: any) => x?.[0] === 'execution_interrupted')) return finish(new Error('cancelled'));
           const msg = (e.status.messages ?? []).find((x: any) => x[0] === 'execution_error')?.[1]?.exception_message;
           return finish(new Error(friendlyError(msg || 'execution error')));
         }
