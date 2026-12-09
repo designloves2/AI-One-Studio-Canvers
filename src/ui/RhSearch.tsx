@@ -44,11 +44,22 @@ export function RhSearchModal({ kind: start, onPick, onClose }: { kind: PickKind
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  // typed names: ask RunningHub (a free check) before using one
+  const typed = async (name: string) => {
+    setBusy(true); setErr('');
+    try {
+      const r = await getJson<{ ok?: boolean; exists?: boolean; error?: string }>(`/aos/cloud/exists?kind=${LIST_OF[kind]}&name=${encodeURIComponent(name)}`);
+      if (!r.ok) throw new Error(r.error || 'check failed');
+      if (!r.exists) { setErr(T('Not a name RunningHub has.')); setBusy(false); return; }
+      setBusy(false); await pick(name);
+    } catch (e) { setErr((e as Error).message); setBusy(false); }
+  };
   const pick = async (file: string) => {
     try { await postJson('/aos/cloud/files', { add: { kind: LIST_OF[kind], name: file } }); clearStudioCache(); resetOptions(); } catch { /* the name still goes into the setting */ }
     onPick(file); onClose();
   };
-  const known = (files.lists?.[LIST_OF[kind]] ?? []).filter((n) => !q.trim() || q.trim().toLowerCase().split(/\s+/).every((w) => n.toLowerCase().includes(w)));
+  const defaults = kind === 'vaes' ? ['ae.safetensors'] : kind === 'text_encoders' ? ['qwen3vl_4b_bf16.safetensors', 'qwen3.5_9b_bf16.safetensors'] : [];
+  const known = [...new Set([...defaults, ...(files.lists?.[LIST_OF[kind]] ?? [])])].filter((n) => !q.trim() || q.trim().toLowerCase().split(/\s+/).every((w) => n.toLowerCase().includes(w)));
   const gone = new Set(files.missing ?? []);
   return createPortal(
     <div className="dlg-back dlg-top" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -66,7 +77,7 @@ export function RhSearchModal({ kind: start, onPick, onClose }: { kind: PickKind
         {isList && <div className="status">{T('RunningHub cannot search this kind: pick a name the app knows, or type the file name.')}</div>}
         {err && <div className="status" style={{ color: 'var(--bad, #e66)' }}>{err}</div>}
         <div className="rh-list">
-          {isList && q.trim() && !known.includes(q.trim()) && <button className="rh-item" onClick={() => void pick(q.trim())}><span><b>{T('Use this name')}</b><br />{q.trim()}</span></button>}
+          {isList && q.trim() && !known.includes(q.trim()) && <button className="rh-item" disabled={busy} onClick={() => void typed(q.trim())}><span><b>{T('Type it in')}: {q.trim()}</b><br /><small>{T('Checks that RunningHub has it, then uses it.')}</small></span></button>}
           {isList ? known.map((n) => (
             <button key={n} className="rh-item" disabled={gone.has(n)} onClick={() => void pick(n)}><span><b>{n}</b>{gone.has(n) && <><br /><small>{T('Not on RunningHub')}</small></>}</span></button>
           )) : items.map((r, i) => (

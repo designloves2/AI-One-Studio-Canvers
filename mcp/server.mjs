@@ -2256,6 +2256,16 @@ var init_esm = __esm({
 });
 
 // src/store/settings.ts
+var settings_exports = {};
+__export(settings_exports, {
+  DEFAULT_LLM: () => DEFAULT_LLM,
+  effectiveLlm: () => effectiveLlm,
+  followsKind: () => followsKind,
+  llmDirty: () => llmDirty,
+  llmOfKind: () => llmOfKind,
+  resolveLlmKind: () => resolveLlmKind,
+  useSettings: () => useSettings
+});
 function load() {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? "{}");
@@ -2274,6 +2284,18 @@ function resolveLlmKind(st, kind) {
     k = s.follow ?? "main";
   }
   return "main";
+}
+function followsKind(st, other, kind) {
+  const seen = /* @__PURE__ */ new Set();
+  let k = other;
+  while (k !== "main" && !seen.has(k)) {
+    if (k === kind) return true;
+    seen.add(k);
+    const s = st[k];
+    if (!s.same) return false;
+    k = s.follow ?? "main";
+  }
+  return false;
 }
 var DEFAULT_LLM, llmDirty, KEY, useSettings, llmOfKind, effectiveLlm;
 var init_settings = __esm({
@@ -2431,7 +2453,7 @@ async function loadCloudMode() {
   } catch {
   }
 }
-var useCloud, isCloud;
+var useCloud, isCloud, MEM, seenMode;
 var init_cloud = __esm({
   "src/backend/cloud.ts"() {
     "use strict";
@@ -2439,6 +2461,33 @@ var init_cloud = __esm({
     init_http();
     useCloud = create(() => ({ cloud: false }));
     isCloud = () => useCloud.getState().cloud;
+    MEM = "canvers.models.mem.v1";
+    seenMode = null;
+    useCloud.subscribe((s) => {
+      const mode = s.cloud ? "rh" : "local";
+      try {
+        const mem = JSON.parse(localStorage.getItem(MEM) ?? "{}");
+        const was = seenMode ?? mem.last;
+        seenMode = mode;
+        if (was === mode) return;
+        if (!was) {
+          localStorage.setItem(MEM, JSON.stringify({ ...mem, last: mode }));
+          return;
+        }
+        void Promise.resolve().then(() => (init_settings(), settings_exports)).then(({ useSettings: useSettings2 }) => {
+          const st = useSettings2.getState();
+          const next = { ...mem, last: mode, [was]: { models: st.models, video: st.video, music: st.music } };
+          localStorage.setItem(MEM, JSON.stringify(next));
+          const back = mem[mode];
+          if (back) {
+            for (const [fam, c] of Object.entries(back.models ?? {})) st.setModel(fam, c);
+            for (const [k, v] of Object.entries(back.video ?? {})) st.setVideo(k, v);
+            for (const [k, v] of Object.entries(back.music ?? {})) st.setMusic(k, v);
+          }
+        });
+      } catch {
+      }
+    });
     if (typeof window !== "undefined") {
       void loadCloudMode();
       window.addEventListener("focus", () => {
@@ -4649,7 +4698,9 @@ var init_i18n = __esm({
       "VAE / text encoder": "VAE / \uD14D\uC2A4\uD2B8 \uC778\uCF54\uB354",
       "VAE": "VAE",
       "RunningHub cannot search this kind: pick a name the app knows, or type the file name.": "RunningHub\uB294 \uC774 \uC885\uB958\uB97C \uAC80\uC0C9\uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. \uC571\uC774 \uC544\uB294 \uC774\uB984\uC744 \uACE0\uB974\uAC70\uB098 \uD30C\uC77C \uC774\uB984\uC744 \uC9C1\uC811 \uC785\uB825\uD558\uC138\uC694.",
-      "Use this name": "\uC774 \uC774\uB984 \uC0AC\uC6A9",
+      "Type it in": "\uC9C1\uC811 \uC785\uB825",
+      "Checks that RunningHub has it, then uses it.": "RunningHub\uC5D0 \uC788\uB294\uC9C0 \uD655\uC778\uD55C \uB4A4 \uC0AC\uC6A9\uD569\uB2C8\uB2E4.",
+      "Not a name RunningHub has.": "RunningHub\uC5D0 \uC5C6\uB294 \uC774\uB984\uC785\uB2C8\uB2E4.",
       "Not on RunningHub": "RunningHub\uC5D0 \uC5C6\uC74C",
       "Finds the public items on RunningHub. Files you uploaded privately may not appear.": "RunningHub\uC5D0 \uACF5\uAC1C\uB41C \uD56D\uBAA9\uC744 \uCC3E\uC2B5\uB2C8\uB2E4. \uC9C1\uC811 \uC62C\uB9B0 \uBE44\uACF5\uAC1C \uD30C\uC77C\uC740 \uB098\uC624\uC9C0 \uC54A\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4.",
       "Name (e.g. qwen, turbo)": "\uC774\uB984 (\uC608: qwen, turbo)",
@@ -12490,7 +12541,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.3" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.4" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

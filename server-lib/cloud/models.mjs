@@ -68,6 +68,19 @@ export function typedNames() {
   return Object.fromEntries(Object.entries(load('rh_names')).map(([k, v]) => [k, v.filter((n) => seen[k]?.[base(n)] !== false)]));
 }
 
+/** does RunningHub have this file? (the free check, for one typed name) -> true / false */
+export async function existsOnRh(kind, name) {
+  if (!CHECK[kind]) throw new Error('This kind cannot be checked.');
+  const n = base(name);
+  if (!n || !EXT.test(n)) return false;
+  const cfg = load('runninghub');
+  if (!cfg.apiKey || !cfg.workflowId) throw new Error('RunningHub API key / workflow id is not set');
+  const ok = !(await missingOf(kind, [n])).has(n);
+  const cache = load('rh_check');
+  save('rh_check', { ...cache, seen: { ...cache.seen, [kind]: { ...cache.seen?.[kind], [n]: ok } } });
+  return ok;
+}
+
 /** names RunningHub was found not to have */
 export function missingNames() {
   const seen = load('rh_check').seen ?? {};

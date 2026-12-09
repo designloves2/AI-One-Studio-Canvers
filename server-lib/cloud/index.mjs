@@ -4,7 +4,7 @@
 //                               {modelsDir, check}        - the local model folder, and which names RunningHub has (free)
 // In "cloud" mode the ComfyUI routes are answered here (llm.mjs, comfy.mjs) instead of being forwarded.
 import { load, save, dir } from './store.mjs';
-import { checkModels, missingNames } from './models.mjs';
+import { checkModels, missingNames, existsOnRh } from './models.mjs';
 import { llmRoute } from './llm.mjs';
 export { setLocalComfy } from './local.mjs';
 import { comfyRoute, acceptSocket, modelLists } from './comfy.mjs';
@@ -60,6 +60,11 @@ export async function handleCloud(req, res) {
   const p = new URL(req.url, 'http://x').pathname;
   const isMode = p === '/aos/cloud/mode';
   const isFiles = p === '/aos/cloud/files';
+  if (p === '/aos/cloud/exists' && req.method === 'GET') {
+    const u = new URL(req.url, 'http://x').searchParams;
+    try { send(res, 200, { ok: true, exists: await existsOnRh(u.get('kind') ?? '', u.get('name') ?? '') }); } catch (e) { send(res, 200, { ok: false, error: e.message }); }
+    return true;
+  }
   if (p === '/aos/cloud/search' && req.method === 'GET') {
     const u = new URL(req.url, 'http://x').searchParams;
     try { send(res, 200, await searchModels(u.get('type') ?? '', (u.get('q') ?? '').trim(), Number(u.get('page')) || 1)); } catch (e) { send(res, 200, { ok: false, error: e.message }); }
