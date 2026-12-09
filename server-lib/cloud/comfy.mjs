@@ -87,16 +87,17 @@ const MODEL_INPUT = /^(unet_name|clip_name\d?|vae_name|ckpt_name|lora_name|model
 const base = (v) => path.posix.basename(String(v ?? '').split(path.win32.sep).join('/'));
 /** why this graph must not be sent: a model that was not chosen, or one RunningHub does not have. Nothing is swapped. */
 export function modelProblem(graph) {
+  const gone = [];
   const known = new Set([...Object.values(catalog.lists).flat(), ...Object.values(typedNames()).flat(), ...Object.values(foundNames()).flat(), ...Object.keys(KNOWN_NAMES)].map(base));
   for (const node of Object.values(graph)) {
     for (const [key, value] of Object.entries(node?.inputs ?? {})) {
       if (!(MODEL_INPUT.test(key) || (node.class_type === 'ModelPatchLoader' && key === 'name')) || Array.isArray(value)) continue;
       const name = base(value);
       if (!name || name === 'none') return `모델을 선택하세요 (${node.class_type} · ${key})`;
-      if (!known.has(name)) return `모델을 선택하세요: ${name} 은(는) RunningHub 파일 목록에 없습니다 (☁ 파일에서 이름을 추가할 수 있습니다).`;
+      if (!known.has(name) && !gone.includes(name)) gone.push(name);
     }
   }
-  return '';
+  return gone.length ? `RunningHub에 없는 모델입니다: ${gone.join(', ')}. 모델 설정에서 RunningHub 목록으로 골라 주세요.` : '';
 }
 
 // ── jobs ────────────────────────────────────────────────────────────────────

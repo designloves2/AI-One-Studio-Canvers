@@ -24,7 +24,7 @@ function Row({ label, children, hint }: { label: string; children: React.ReactNo
 }
 
 function Select({ value, onChange, options, blank, kind }: { value: string; onChange(v: string): void; options: string[]; blank?: string; kind?: PickKind }) {
-  if (kind && (isCloud() || !options.length)) return <RhPick kind={kind} value={value} options={options} blank={blank} onChange={onChange} plain={<Select value={value} onChange={onChange} options={options} blank={blank} />} />;
+  if (kind && isCloud()) return <RhPick kind={kind} onChange={onChange} plain={<Select value={value} onChange={onChange} options={options} blank={blank} />} />;
   const list = [...(blank !== undefined ? [''] : []), ...options.filter((o) => o && o !== 'none')];
   const withCur = value && !list.includes(value) ? [value, ...list] : list;
   return <select value={value} onChange={(e) => onChange(e.target.value)}>{withCur.map((o) => <option key={o} value={o}>{o === '' ? blank : o}</option>)}</select>;
@@ -220,14 +220,14 @@ function ImageModels() {
           const l = lists[f]; const cur = models[f] ?? { model: '', textEncoder: '', vae: '' };
           return [f, FAMILIES[f].label, <>
             <Row label={f === 'sdxl' ? 'Checkpoint' : 'Diffusion model'}><Select value={cur.model} onChange={(v) => setModel(f, { model: v })} kind={f === 'sdxl' ? 'CHECKPOINT' : 'UNET'} options={(f === 'sdxl' ? l?.checkpoints : l?.diffusion_models) ?? []} blank={`(auto${auto[f] ? ': ' + auto[f] : ''})`} /></Row>
-            {f !== 'sdxl' && <Row label={T('Text encoder')}><Select value={cur.textEncoder} onChange={(v) => setModel(f, { textEncoder: v })} kind="name" options={l?.text_encoders ?? []} blank={isCloud() ? T('(choose a model)') : '(auto)'} /></Row>}
+            {f !== 'sdxl' && <Row label={T('Text encoder')}><Select value={cur.textEncoder} onChange={(v) => setModel(f, { textEncoder: v })} kind="text_encoders" options={l?.text_encoders ?? []} blank={isCloud() ? T('(choose a model)') : '(auto)'} /></Row>}
             <Row label="Turbo LoRA" hint={T('Used by the Turbo Mode switch on the image cards: while it is on, this LoRA is added in front of the own LoRAs of the card.')}>
               <div style={{ display: 'flex', gap: 6 }}>
                 <Select value={cur.turboLora ?? ''} onChange={(v) => setModel(f, { turboLora: v })} kind="LORA" options={l?.loras ?? []} blank="(none)" />
                 <input type="number" step={0.05} min={0} max={2} style={{ width: 64 }} value={cur.turboStrength ?? 1} onChange={(e) => setModel(f, { turboStrength: Number(e.target.value) || 1 })} />
               </div>
             </Row>
-            {f !== 'sdxl' && <Row label="VAE"><Select value={cur.vae} onChange={(v) => setModel(f, { vae: v })} kind="name" options={l?.vaes ?? []} blank={isCloud() ? T('(choose a model)') : '(auto)'} /></Row>}
+            {f !== 'sdxl' && <Row label="VAE"><Select value={cur.vae} onChange={(v) => setModel(f, { vae: v })} kind="vaes" options={l?.vaes ?? []} blank={isCloud() ? T('(choose a model)') : '(auto)'} /></Row>}
           </>];
         }),
         ['other', T('Output & legacy'), <>
@@ -423,7 +423,7 @@ function MusicModels() {
     <section>
       <h3>{T('Music models')}</h3>
       <SubAcc items={([['ace', 'Ace-Step', ['ace_unet', 'ace_clip1', 'ace_clip2', 'ace_vae']], ['yue2', 'YuE2', ['yue2_ckpt']], ['mm', 'MiniMax Music', ['dit', 'clip', 'dav']]] as [string, string, string[]][]).map(([id, label, keys]): [string, string, React.ReactNode] => [id, label, <>
-        {rows.filter(([k]) => keys.includes(k)).map(([k, l, opts]) => <Row key={k} label={l}><Select value={music[k] ?? ''} onChange={(v) => setMusic(k, v)} kind={/unet|^dit$/.test(k) ? 'UNET' : k === 'yue2_ckpt' ? 'CHECKPOINT' : 'name'} options={opts ?? []} blank={isCloud() ? T('(choose a model)') : `(auto${auto[k] ? ': ' + auto[k] : ''})`} /></Row>)}
+        {rows.filter(([k]) => keys.includes(k)).map(([k, l, opts]) => <Row key={k} label={l}><Select value={music[k] ?? ''} onChange={(v) => setMusic(k, v)} kind={/unet|^dit$/.test(k) ? 'UNET' : k === 'yue2_ckpt' ? 'CHECKPOINT' : /clip/.test(k) ? 'text_encoders' : 'vaes'} options={opts ?? []} blank={isCloud() ? T('(choose a model)') : `(auto${auto[k] ? ': ' + auto[k] : ''})`} /></Row>)}
       </>])} />
     </section>
   );
@@ -451,7 +451,7 @@ function VideoModels() {
     <section>
       <h3>{T('Video models')}</h3>
       <SubAcc items={([['ltx', 'LTX 2.5', 'ltx_'], ['h3', 'MiniMax H3', 'h3_']] as [string, string, string][]).filter(([id]) => !isCloud() || id === 'h3').map(([id, label, pre]): [string, string, React.ReactNode] => [id, label, <>
-        {rows.filter(([k]) => k.startsWith(pre) && (!isCloud() || ['h3_unet_ref', 'h3_clip', 'h3_vae_video', 'h3_vae_audio'].includes(k) || k.startsWith('h3_img_'))).map(([k, l, opts]) => <Row key={k} label={l}><Select value={video[k] ?? ''} onChange={(v) => setVideo(k, v)} kind={/unet/.test(k) ? 'UNET' : 'name'} options={opts ?? []} blank={isCloud() ? T(k === 'h3_img_clip' ? '(same as the H3 video choice)' : '(choose a model)') : `(auto${auto[k] ? ': ' + auto[k] : ''})`} /></Row>)}
+        {rows.filter(([k]) => k.startsWith(pre) && (!isCloud() || ['h3_unet_ref', 'h3_clip', 'h3_vae_video', 'h3_vae_audio'].includes(k) || k.startsWith('h3_img_'))).map(([k, l, opts]) => <Row key={k} label={l}><Select value={video[k] ?? ''} onChange={(v) => setVideo(k, v)} kind={/unet/.test(k) ? 'UNET' : /clip/.test(k) ? 'text_encoders' : 'vaes'} options={opts ?? []} blank={isCloud() ? T(k === 'h3_img_clip' ? '(same as the H3 video choice)' : '(choose a model)') : `(auto${auto[k] ? ': ' + auto[k] : ''})`} /></Row>)}
       </>])} />
     </section>
   );

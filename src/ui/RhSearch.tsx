@@ -1,81 +1,96 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../i18n';
-import { getJson } from '../backend/http';
+import { getJson, postJson } from '../backend/http';
+import { clearStudioCache } from '../backend/studio';
+import { resetOptions } from '../backend/options';
 
-/** which RunningHub resource list a model field can be searched in; 'name' kinds (text encoder, VAE) cannot be searched there */
-export type PickKind = 'UNET' | 'LORA' | 'CHECKPOINT' | 'name';
-type Rec = { id?: string | number; resourceName?: string | null; nodeModelName?: string; thumbnailUrl?: string; posterUrl?: string; versions?: { baseModel?: string; triggerWords?: string }[] };
-type Page = { ok?: boolean; error?: string; data?: { records?: Rec[]; total?: number; hasNext?: boolean } };
+/** what a model field holds: RunningHub can search UNET / LORA / CHECKPOINT / GGUF; text encoders and VAEs only have a list of known names */
+export type PickKind = 'UNET' | 'LORA' | 'CHECKPOINT' | 'GGUF' | 'text_encoders' | 'vaes';
+type Item = { name: string; file: string; base: string; words: string; thumb: string };
+type Page = { ok?: boolean; error?: string; total?: number; hasNext?: boolean; items?: Item[] };
+type Files = { lists?: Record<string, string[]>; missing?: string[] };
+const KINDS: [PickKind, string][] = [['UNET', 'UNet'], ['LORA', 'LoRA'], ['CHECKPOINT', 'Checkpoint'], ['GGUF', 'GGUF'], ['text_encoders', 'Text encoder'], ['vaes', 'VAE']];
+const LIST_OF: Record<string, string> = { UNET: 'diffusion_models', CHECKPOINT: 'checkpoints', GGUF: 'diffusion_models', LORA: 'loras', text_encoders: 'text_encoders', vaes: 'vaes' };
 
-/** the search window: opens with an empty search, then asks only when the button / Enter is used (RunningHub allows about 20 asks a minute) */
-export function RhSearchModal({ kind, onPick, onClose }: { kind: Exclude<PickKind, 'name'>; onPick(file: string): void; onClose(): void }) {
+/** "pick from the RunningHub list": the whole RunningHub library, not only the local files. Asks only on the button / Enter / type change. */
+export function RhSearchModal({ kind: start, onPick, onClose }: { kind: PickKind; onPick(file: string): void; onClose(): void }) {
   const T = useT();
+  const [kind, setKind] = useState<PickKind>(start);
   const [q, setQ] = useState('');
-  const [recs, setRecs] = useState<Rec[]>([]);
+  const [items, setItems] = useState<Item[]>([]);
   const [total, setTotal] = useState(0);
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [files, setFiles] = useState<Files>({});
   const page = useRef(1);
-  const run = async (next: boolean) => {
+  const isList = kind === 'text_encoders' || kind === 'vaes';
+  const run = async (next: boolean, k = kind) => {
+    if (k === 'text_encoders' || k === 'vaes') return;
     setBusy(true); setErr('');
     page.current = next ? page.current + 1 : 1;
     try {
-      const r = await getJson<Page>(`/aos/cloud/search?type=${kind}&q=${encodeURIComponent(q.trim())}&page=${page.current}`);
-      if (!r.ok || !r.data) throw new Error(r.error || 'search failed');
-      setRecs((p) => (next ? [...p, ...(r.data!.records ?? [])] : r.data!.records ?? []));
-      setTotal(r.data.total ?? 0); setMore(!!r.data.hasNext);
+      const r = await getJson<Page>(`/aos/cloud/search?type=${k}&q=${encodeURIComponent(q.trim())}&page=${page.current}`);
+      if (!r.ok) throw new Error(r.error || 'search failed');
+      setItems((p) => (next ? [...p, ...(r.items ?? [])] : r.items ?? []));
+      setTotal(r.total ?? 0); setMore(!!r.hasNext);
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   };
-  useEffect(() => { void run(false); const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    void getJson<Files>('/aos/cloud/files').then(setFiles).catch(() => undefined);
+    void run(false);
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = async (file: string) => {
+    try { await postJson('/aos/cloud/files', { add: { kind: LIST_OF[kind], name: file } }); clearStudioCache(); resetOptions(); } catch { /* the name still goes into the setting */ }
+    onPick(file); onClose();
+  };
+  const known = (files.lists?.[LIST_OF[kind]] ?? []).filter((n) => !q.trim() || q.trim().toLowerCase().split(/\s+/).every((w) => n.toLowerCase().includes(w)));
+  const gone = new Set(files.missing ?? []);
   return createPortal(
     <div className="dlg-back dlg-top" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dlg rh-search">
-        <h3>{kind === 'LORA' ? T('Search LoRA') : T('Search models')}</h3>
+        <h3>{T('Pick from the RunningHub list')}</h3>
         <p className="status">{T('Finds the public items on RunningHub. Files you uploaded privately may not appear.')}</p>
         <div className="rh-row">
+          <select value={kind} onChange={(e) => { const k = e.target.value as PickKind; setKind(k); setItems([]); setTotal(0); setMore(false); void run(false, k); }}>
+            {KINDS.map(([k, l]) => <option key={k} value={k}>{T(l)}</option>)}
+          </select>
           <input autoFocus value={q} placeholder={T('Name (e.g. qwen, turbo)')} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !busy && void run(false)} />
-          <button className="btn" disabled={busy} onClick={() => void run(false)}>{busy ? T('Searching…') : T('Search')}</button>
+          {!isList && <button className="btn" disabled={busy} onClick={() => void run(false)}>{busy ? T('Searching…') : T('Search')}</button>}
         </div>
-        <div className="status">{total.toLocaleString()}</div>
+        {!isList && <div className="status">{total.toLocaleString()}</div>}
+        {isList && <div className="status">{T('RunningHub cannot search this kind: pick a name the app knows, or type the file name.')}</div>}
         {err && <div className="status" style={{ color: 'var(--bad, #e66)' }}>{err}</div>}
         <div className="rh-list">
-          {recs.map((r, i) => {
-            const v = r.versions?.[0]; const img = r.thumbnailUrl || r.posterUrl;
-            return (
-              <button key={`${r.id}-${i}`} className="rh-item" disabled={!r.nodeModelName} onClick={() => { onPick(r.nodeModelName!); onClose(); }}>
-                {img ? <img src={img} loading="lazy" referrerPolicy="no-referrer" alt="" /> : <span className="rh-thumb" />}
-                <span><b>{r.resourceName || r.nodeModelName}</b><br />{r.nodeModelName}<br /><small>{v?.baseModel ?? ''}{v?.triggerWords ? ` · ${T('Trigger')}: ${v.triggerWords}` : ''}</small></span>
-              </button>
-            );
-          })}
-          {!busy && !recs.length && !err && <div className="status">{T('Nothing found.')}</div>}
-          {more && <button className="btn" disabled={busy} onClick={() => void run(true)}>{T('Show more')}</button>}
+          {isList && q.trim() && !known.includes(q.trim()) && <button className="rh-item" onClick={() => void pick(q.trim())}><span><b>{T('Use this name')}</b><br />{q.trim()}</span></button>}
+          {isList ? known.map((n) => (
+            <button key={n} className="rh-item" disabled={gone.has(n)} onClick={() => void pick(n)}><span><b>{n}</b>{gone.has(n) && <><br /><small>{T('Not on RunningHub')}</small></>}</span></button>
+          )) : items.map((r, i) => (
+            <button key={`${r.file}-${i}`} className="rh-item" disabled={!r.file} onClick={() => void pick(r.file)}>
+              {r.thumb ? <img src={r.thumb} loading="lazy" referrerPolicy="no-referrer" alt="" /> : <span className="rh-thumb" />}
+              <span><b>{r.name || r.file}</b><br />{r.file}<br /><small>{r.base}{r.words ? ` · ${T('Trigger')}: ${r.words}` : ''}</small></span>
+            </button>
+          ))}
+          {!busy && !err && !(isList ? known.length : items.length) && <div className="status">{T('Nothing found.')}</div>}
+          {!isList && more && <button className="btn" disabled={busy} onClick={() => void run(true)}>{T('Show more')}</button>}
         </div>
         <div className="dlg-btns"><button className="btn" onClick={onClose}>{T('Close')}</button></div>
       </div>
     </div>, document.body);
 }
 
-/** a model field: the list when there is one, a search button for what RunningHub can search, type-to-filter + free typing for the rest */
-export function RhPick({ kind, value, options, blank, onChange, plain }: { kind: PickKind; value: string; options: string[]; blank?: string; onChange(v: string): void; plain: React.ReactNode }) {
+/** a model field while RunningHub is on: the dropdown, plus the orange "pick from RunningHub" button */
+export function RhPick({ kind, onChange, plain }: { kind: PickKind; onChange(v: string): void; plain: React.ReactNode }) {
   const T = useT();
   const [open, setOpen] = useState(false);
-  const id = useRef(`rhp${Math.random().toString(36).slice(2)}`).current;
-  if (kind === 'name') {
-    return (
-      <>
-        <input list={id} value={value} placeholder={blank} onChange={(e) => onChange(e.target.value.trim())} />
-        <datalist id={id}>{options.filter((o) => o && o !== 'none').map((o) => <option key={o} value={o} />)}</datalist>
-      </>
-    );
-  }
   return (
     <div style={{ display: 'flex', gap: 6 }}>
       <div style={{ flex: 1, minWidth: 0 }}>{plain}</div>
-      <button className="btn" title={T('Search on RunningHub')} onClick={() => setOpen(true)}>🔍</button>
+      <button className="btn rh-btn" title={T('Pick from the RunningHub list')} onClick={() => setOpen(true)}>🔎 RunningHub</button>
       {open && <RhSearchModal kind={kind} onPick={onChange} onClose={() => setOpen(false)} />}
     </div>
   );

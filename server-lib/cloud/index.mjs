@@ -4,7 +4,7 @@
 //                               {modelsDir, check}        - the local model folder, and which names RunningHub has (free)
 // In "cloud" mode the ComfyUI routes are answered here (llm.mjs, comfy.mjs) instead of being forwarded.
 import { load, save, dir } from './store.mjs';
-import { checkModels } from './models.mjs';
+import { checkModels, missingNames } from './models.mjs';
 import { llmRoute } from './llm.mjs';
 export { setLocalComfy } from './local.mjs';
 import { comfyRoute, acceptSocket, modelLists } from './comfy.mjs';
@@ -51,7 +51,8 @@ async function searchModels(type, q, page) {
   if (!r.ok) throw new Error(`RunningHub search failed HTTP ${r.status}`);
   const j = await r.json();
   if (j.code !== 0) throw new Error(`RunningHub search failed ${j.code}: ${j.msg}`);
-  return { ok: true, data: j.data };
+  const d = j.data ?? {};
+  return { ok: true, total: d.total ?? 0, hasNext: !!d.hasNext, items: (d.records ?? []).map((x) => ({ name: x.resourceName ?? '', file: x.nodeModelName ?? '', base: x.versions?.[0]?.baseModel ?? '', words: x.versions?.[0]?.triggerWords ?? '', thumb: x.thumbnailUrl || x.posterUrl || '' })) };
 }
 
 /** true when the request was answered here */
@@ -84,13 +85,17 @@ export async function handleCloud(req, res) {
       if (req.method === 'POST') save(MODE_FILE, { mode: body.mode === 'cloud' ? 'cloud' : 'local' });
       send(res, 200, { ok: true, mode: cloudMode() ? 'cloud' : 'local' });
     } else if (isFiles) {
+      if (body.add?.name && Object.hasOwn(modelLists(), body.add.kind)) {   // picked from RunningHub's own list: it exists there
+        const have = load('rh_names'); const nm = String(body.add.name).trim();
+        if (nm && !(have[body.add.kind] ?? []).includes(nm)) save('rh_names', { ...have, [body.add.kind]: [...(have[body.add.kind] ?? []), nm] });
+      }
       if (body.modelsDir != null) save('rh_models_dir', { dir: String(body.modelsDir).trim() });
       if (body.names) {
         const names = Object.entries(body.names ?? {}).filter(([k, v]) => Object.hasOwn(modelLists(), k) && Array.isArray(v));
         save('rh_names', Object.fromEntries(names.map(([k, v]) => [k, v.map((x) => String(x).trim()).filter(Boolean)])));
       }
       const check = body.check ? await checkModels(!!body.refresh) : undefined;
-      send(res, 200, { ok: true, names: load('rh_names'), kinds: Object.keys(modelLists()), folder: dir(), modelsDir: load('rh_models_dir').dir ?? '', check });
+      send(res, 200, { ok: true, names: load('rh_names'), lists: modelLists(), missing: missingNames(), kinds: Object.keys(modelLists()), folder: dir(), modelsDir: load('rh_models_dir').dir ?? '', check });
     } else send(res, 200, await route(body, new URL(req.url, 'http://x').searchParams));
   } catch (e) {
     send(res, 200, { ok: false, error: e.message });

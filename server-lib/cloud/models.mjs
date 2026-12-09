@@ -68,6 +68,12 @@ export function typedNames() {
   return Object.fromEntries(Object.entries(load('rh_names')).map(([k, v]) => [k, v.filter((n) => seen[k]?.[base(n)] !== false)]));
 }
 
+/** names RunningHub was found not to have */
+export function missingNames() {
+  const seen = load('rh_check').seen ?? {};
+  return [...new Set(Object.values(seen).flatMap((v) => Object.keys(v).filter((n) => v[n] === false)))];
+}
+
 let running = null;
 /** asks about the local files and the typed names not asked about yet; everything again after a day (or refresh) */
 export function checkModels(refresh = false) {
