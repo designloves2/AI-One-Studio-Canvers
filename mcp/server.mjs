@@ -1406,7 +1406,7 @@ var require_react_development = __commonJS({
           var dispatcher = resolveDispatcher();
           return dispatcher.useRef(initialValue);
         }
-        function useEffect3(create2, deps) {
+        function useEffect4(create2, deps) {
           var dispatcher = resolveDispatcher();
           return dispatcher.useEffect(create2, deps);
         }
@@ -2189,7 +2189,7 @@ var require_react_development = __commonJS({
         exports.useContext = useContext;
         exports.useDebugValue = useDebugValue;
         exports.useDeferredValue = useDeferredValue;
-        exports.useEffect = useEffect3;
+        exports.useEffect = useEffect4;
         exports.useId = useId;
         exports.useImperativeHandle = useImperativeHandle;
         exports.useInsertionEffect = useInsertionEffect;
@@ -3386,7 +3386,7 @@ function dropAsk() {
     req.resolve(null);
   }
 }
-var import_react2, import_jsx_runtime, useDialog, askConfirm, askText, notify;
+var import_react2, import_jsx_runtime, useDialog, askConfirm, askText, notify, askAction, dialogOpen;
 var init_dialog = __esm({
   "src/ui/dialog.tsx"() {
     "use strict";
@@ -3397,6 +3397,8 @@ var init_dialog = __esm({
     askConfirm = (message) => new Promise((resolve) => useDialog.getState().open({ kind: "confirm", message, resolve }));
     askText = (message) => new Promise((resolve) => useDialog.getState().open({ kind: "prompt", message, resolve }));
     notify = (message) => new Promise((resolve) => useDialog.getState().open({ kind: "alert", message, resolve }));
+    askAction = (message, yes, no) => new Promise((resolve) => useDialog.getState().open({ kind: "confirm", message, yes, no, resolve }));
+    dialogOpen = () => !!useDialog.getState().req;
   }
 });
 
@@ -3881,6 +3883,8 @@ var init_i18n_cards = __esm({
       Blend: "\uBE14\uB80C\uB4DC",
       "Frames without a face": "\uC5BC\uAD74 \uC5C6\uB294 \uD504\uB808\uC784",
       "Pick faces": "\uC5BC\uAD74 \uC120\uD0DD",
+      "Start (sec)": "\uC2DC\uC791 (\uCD08)",
+      "Length (sec, 0 = all)": "\uAE38\uC774 (\uCD08, 0 = \uC804\uCCB4)",
       "Scan video": "\uC601\uC0C1 \uC2A4\uCE94",
       "Click faces in the order to refine": "\uB9AC\uD30C\uC778\uD560 \uC21C\uC11C\uB300\uB85C \uC5BC\uAD74\uC744 \uD074\uB9AD\uD558\uC138\uC694",
       "Click a face per shot": "\uC7A5\uBA74\uB9C8\uB2E4 \uC5BC\uAD74\uC744 \uD074\uB9AD\uD558\uC138\uC694",
@@ -4638,6 +4642,20 @@ var init_i18n = __esm({
       "RunningHub: generating": "RunningHub: \uC0DD\uC131 \uC911",
       "RunningHub: queued": "RunningHub: \uB300\uAE30 \uC911",
       "This RunningHub task was cancelled or has expired": "RunningHub\uC5D0\uC11C \uCDE8\uC18C\uB410\uAC70\uB098 \uB9CC\uB8CC\uB41C \uC791\uC5C5\uC785\uB2C8\uB2E4",
+      "The refined part could not be joined back, so only that part is shown.": "\uACE0\uCE5C \uAD6C\uAC04\uC744 \uC6D0\uBCF8\uC5D0 \uC774\uC5B4 \uBD99\uC774\uC9C0 \uBABB\uD574 \uADF8 \uAD6C\uAC04\uB9CC \uBCF4\uC5EC \uC90D\uB2C8\uB2E4.",
+      "account": "\uACC4\uC815",
+      "points left": "\uB0A8\uC740",
+      "Recharge needed": "\uCDA9\uC804 \uD544\uC694",
+      "Recharge points": "\uD3EC\uC778\uD2B8 \uCDA9\uC804\uD558\uAE30",
+      "Open the subscription page": "\uAD6C\uB3C5 \uD398\uC774\uC9C0 \uC5F4\uAE30",
+      "Your RunningHub points are running low": "RunningHub \uD3EC\uC778\uD2B8\uAC00 \uBD80\uC871\uD569\uB2C8\uB2E4",
+      "{n}P left (under 1000P).": "\uB0A8\uC740 \uD3EC\uC778\uD2B8\uAC00 {n}P\uC785\uB2C8\uB2E4 (1000P \uBBF8\uB9CC).",
+      "The balance is too low, so the task was not accepted.\nRecharge and generate again.": "\uC794\uC561\uC774 \uBAA8\uC790\uB77C \uC791\uC5C5\uC774 \uC811\uC218\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.\n\uCDA9\uC804\uD55C \uB4A4 \uB2E4\uC2DC \uC0DD\uC131\uD558\uC138\uC694.",
+      "A RunningHub subscription is needed": "RunningHub \uAD6C\uB3C5\uC774 \uD544\uC694\uD569\uB2C8\uB2E4",
+      "The API works only on a paid subscription account.\nSubscribe and generate again.": "API \uC0AC\uC6A9\uC740 \uC720\uB8CC \uAD6C\uB3C5 \uACC4\uC815\uC5D0\uC11C\uB9CC \uB429\uB2C8\uB2E4.\n\uAD6C\uB3C5\uD55C \uB4A4 \uB2E4\uC2DC \uC0DD\uC131\uD558\uC138\uC694.",
+      "clicked at frame": "\uD074\uB9AD\uD55C \uD504\uB808\uC784",
+      "Stop on a scene and click the face (one person)": "\uC7A5\uBA74\uC5D0\uC11C \uBA48\uCD94\uACE0 \uC5BC\uAD74\uC744 \uD074\uB9AD\uD558\uC138\uC694 (\uD55C \uBA85)",
+      "The local backend is not connected, so this was not run.": "\uB85C\uCEEC \uBC31\uC5D4\uB4DC\uAC00 \uC5F0\uACB0\uB418\uC5B4 \uC788\uC9C0 \uC54A\uC544 \uC2E4\uD589\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.",
       "Not available on RunningHub, generating without": "RunningHub\uC5D0\uC11C \uC0AC\uC6A9\uD560 \uC218 \uC5C6\uC5B4 \uBE7C\uACE0 \uC0DD\uC131\uD569\uB2C8\uB2E4",
       "RunningHub cancel failed": "RunningHub \uCDE8\uC18C \uC2E4\uD328",
       "If the task keeps running you are charged. Task number": "\uC791\uC5C5\uC774 \uACC4\uC18D \uB3CC\uBA74 \uACFC\uAE08\uB429\uB2C8\uB2E4. \uC791\uC5C5 \uBC88\uD638",
@@ -4896,11 +4914,69 @@ var init_i18n = __esm({
   }
 });
 
+// src/ui/money.ts
+async function offer(title, body, button, url2) {
+  if (await askAction(`${t(title)}
+
+${body}`, t(button), t("Close"))) window.open(url2, "_blank", "noopener");
+}
+function warnLowPoints(n2) {
+  if (warned || n2 >= LOW_POINTS || dialogOpen()) return;
+  warned = true;
+  void offer("Your RunningHub points are running low", t("{n}P left (under 1000P).").replace("{n}", n2.toLocaleString()), "Recharge points", RECHARGE_URL);
+}
+function moneyError(message) {
+  if (/NOT_ENOUGH_WALLET|(RunningHub:\s*|^)416\b/.test(message)) void offer("Your RunningHub points are running low", t("The balance is too low, so the task was not accepted.\nRecharge and generate again."), "Recharge points", RECHARGE_URL);
+  else if (/(RunningHub:\s*|^)(801|436)\b/.test(message)) void offer("A RunningHub subscription is needed", t("The API works only on a paid subscription account.\nSubscribe and generate again."), "Open the subscription page", SUBSCRIBE_URL);
+}
+var RECHARGE_URL, SUBSCRIBE_URL, LOW_POINTS, warned;
+var init_money = __esm({
+  "src/ui/money.ts"() {
+    "use strict";
+    init_dialog();
+    init_i18n();
+    RECHARGE_URL = "https://www.runninghub.ai/ko/vip-rights/9";
+    SUBSCRIBE_URL = "https://www.runninghub.ai/ko/vip-rights/2?defaultPlan=year_top&trackSource=nav_pricing";
+    LOW_POINTS = 1e3;
+    warned = false;
+  }
+});
+
+// src/ui/points.ts
+function load2(now = false) {
+  if (!now && Date.now() - usePoints.getState().at < 2e4) return;
+  usePoints.setState({ at: Date.now() });
+  void getJson("/tj_studio_one/runninghub/account").then((d) => {
+    if (d.ok && d.coins != null && Number.isFinite(Number(d.coins))) {
+      usePoints.setState({ n: Number(d.coins), type: d.type == null ? "" : String(d.type) });
+      warnLowPoints(Number(d.coins));
+    }
+  }).catch(() => {
+  });
+}
+var import_react3, usePoints, refreshPoints, pointsAfterTask;
+var init_points = __esm({
+  "src/ui/points.ts"() {
+    "use strict";
+    import_react3 = __toESM(require_react(), 1);
+    init_esm();
+    init_http();
+    init_money();
+    init_i18n();
+    usePoints = create(() => ({ n: null, type: "", at: 0 }));
+    refreshPoints = () => load2(true);
+    pointsAfterTask = () => {
+      load2(true);
+      setTimeout(() => load2(true), 8e3);
+    };
+  }
+});
+
 // src/backend/rh.ts
 async function loadComfy() {
   const cloud = isCloud();
   const comfy = await (cloud ? getJson("/object_info/TJ_H3Reference").then((d) => !!d.TJ_H3Reference) : getJson("/system_stats").then((d) => !!d.system)).catch(() => false);
-  if (isCloud() === cloud) useRh.setState({ comfy });
+  if (isCloud() === cloud) useRh.setState({ comfy, down: !comfy });
 }
 async function pollRh(task) {
   const have = finished.get(String(task.taskId));
@@ -4949,6 +5025,7 @@ async function followRh(id, signal, progress) {
         throw new Error("cancelled");
       }
       const r = await pollRh(task);
+      refreshPoints();
       if (signal?.aborted) continue;
       if (!r.ok) {
         if (++errors > 5) {
@@ -4965,6 +5042,7 @@ async function followRh(id, signal, progress) {
     }
   } finally {
     signal?.removeEventListener("abort", stop);
+    pointsAfterTask();
   }
 }
 async function runOnRunningHub(graph, signal, progress, remember, plus = false) {
@@ -5016,7 +5094,7 @@ ${missing}`))?.trim() : "";
   remember(id);
   return followRh(id, signal, progress);
 }
-var BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, backendOf, BASE, ALIAS_KEY, KNOWN_NAMES, aliases, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, warned, cancelRefused, pause, clockSince;
+var BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, backendOf, BASE, ALIAS_KEY, KNOWN_NAMES, aliases, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, warned2, cancelRefused, pause, clockSince;
 var init_rh = __esm({
   "src/backend/rh.ts"() {
     "use strict";
@@ -5025,6 +5103,7 @@ var init_rh = __esm({
     init_cloud();
     init_dialog();
     init_i18n();
+    init_points();
     BACKEND_PARAM = "__backend";
     DEFAULT_KEY = "canvers.rh.default";
     readDefault = () => {
@@ -5034,7 +5113,7 @@ var init_rh = __esm({
         return "local";
       }
     };
-    useRh = create(() => ({ def: readDefault(), comfy: false }));
+    useRh = create(() => ({ def: readDefault(), comfy: false, down: false }));
     backendOf = (own) => isCloud() ? "rh" : own === "rh" || own === "local" ? own : useRh.getState().def;
     if (typeof window !== "undefined") {
       void loadComfy();
@@ -5044,6 +5123,9 @@ var init_rh = __esm({
       useCloud.subscribe(() => {
         void loadComfy();
       });
+      setInterval(() => {
+        void loadComfy();
+      }, 8e3);
     }
     BASE = "/tj_studio_one/runninghub/";
     ALIAS_KEY = "canvers.rh.model-names";
@@ -5073,8 +5155,8 @@ var init_rh = __esm({
     finished = /* @__PURE__ */ new Map();
     rhLost = () => t("The page was closed while this was being sent to RunningHub. It was not sent again: check your RunningHub task list.");
     cancelled = /* @__PURE__ */ new Set();
-    warned = /* @__PURE__ */ new Set();
-    cancelRefused = (reason, taskId) => warned.has(taskId) ? Promise.resolve() : (warned.add(taskId), notify(`${t("RunningHub cancel failed")}: ${reason || "?"}
+    warned2 = /* @__PURE__ */ new Set();
+    cancelRefused = (reason, taskId) => warned2.has(taskId) ? Promise.resolve() : (warned2.add(taskId), notify(`${t("RunningHub cancel failed")}: ${reason || "?"}
 ${t("If the task keeps running you are charged. Task number")} ${taskId}`));
     pause = (ms, signal) => new Promise((done) => {
       const end = () => {
@@ -5408,6 +5490,20 @@ async function recoverPrompt(promptId) {
   return null;
 }
 async function runPrompt(graph, opts = {}) {
+  const run = () => queuePrompt(graph, opts).catch((e) => {
+    moneyError(e.message ?? "");
+    throw e;
+  });
+  if (!isCloud()) return run();
+  const timer2 = setInterval(refreshPoints, 5e3);
+  try {
+    return await run();
+  } finally {
+    clearInterval(timer2);
+    pointsAfterTask();
+  }
+}
+async function queuePrompt(graph, opts) {
   await waitForLocalLlmIdle();
   const nodeOfRun = opts.signal ? runContext.get(opts.signal)?.node : void 0;
   const attached = !!opts.attach && isRhId(opts.attach);
@@ -5542,6 +5638,9 @@ var init_comfy = __esm({
   "src/backend/comfy.ts"() {
     "use strict";
     init_rh();
+    init_points();
+    init_money();
+    init_cloud();
     init_http();
     init_llmGuard();
     clientId = globalThis.crypto?.randomUUID?.() ?? String(Math.random()).slice(2);
@@ -6294,6 +6393,8 @@ var init_registry = __esm({
               sel("select", "Which face", ["largest_face", "smallest_face", "left_most", "right_most", "top_most", "bottom_most", "centre_most", "detector_score", "manual"], "largest_face"),
               text("picks", "Picked faces (manual)", "", false, { when: (p) => p.select === "manual" }),
               text("pick_mode", "Pick mode", "shots", false, { advanced: true, when: () => false }),
+              num("fr_start", "Start (sec)", 0, {}, 0, 3600, 0.5),
+              num("fr_length", "Length (sec, 0 = all)", 0, {}, 0, 3600, 0.5),
               slider("denoise", "Redraw strength", 0.05, 1, 0.05, 0.4),
               slider("confidence", "Detect confidence", 0.05, 1, 0.05, 0.35, { advanced: true }),
               slider("crop_factor", "Crop factor", 1, 6, 0.1, 2.5, { advanced: true }),
@@ -6956,17 +7057,12 @@ import path from "node:path";
 
 // src/engine/run.ts
 init_comfy();
+
+// src/backend/installNeed.ts
 init_rh();
-init_dialog();
+init_esm();
+init_comfy();
 init_cloud();
-init_http();
-
-// src/backend/h3.ts
-init_cloud();
-init_http();
-
-// src/backend/ltx.ts
-init_http();
 
 // src/backend/cloudLimits.ts
 init_registry();
@@ -6975,7 +7071,6 @@ var NA_TEXT = "Not available on RunningHub";
 var CATEGORIES_OFF = /* @__PURE__ */ new Set(["Workflow", "STUDIO ONE", "TJ NODE"]);
 var VIDEO_ON = /* @__PURE__ */ new Set(["video-generate", "video-stitch"]);
 var CARDS_OFF = /* @__PURE__ */ new Set([
-  "face-refine",
   "beat-detect",
   // local node
   "character-sheet",
@@ -7002,6 +7097,86 @@ var CLOUD_TURBO_LORAS = {
   ref: ["minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "pika_h3_flex_ref2va_v1_bf16.safetensors", "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors", "MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors"]
 };
 var optionOff = (value, cloud = isCloud()) => cloud && (/\.gguf$/i.test(value) || ["jkass_quality", "larryvrh", "lightx2v"].includes(value));
+
+// src/backend/installNeed.ts
+init_i18n();
+var SEEDVR2 = ["SeedVR2LoadDiTModel", "SeedVR2LoadVAEModel", "SeedVR2VideoUpscaler"];
+var CARDS = {
+  "krea2-identity": ["Krea2EditModelPatch", "Krea2EditGroundedEncode"],
+  "krea2-control": ["Krea2ControlLoRALoader", "Krea2ControlImageEncode", "Krea2ControlApply"],
+  controlnet: ["AIO_Preprocessor"],
+  "face-redraw": ["UltralyticsDetectorProvider"],
+  "pp-deblur": ["TJ_RTXDeblur"],
+  "pp-denoise": ["TJ_NODE_RTXDenoise"],
+  "pp-skin": ["TJ_SkinRetouch"],
+  "pp-interpolate": ["RIFEInterpolation"]
+};
+var ENGINES = {
+  // "card/engine" or engine
+  seedvr2: SEEDVR2,
+  flashvsr: ["FlashVSRInitPipe", "FlashVSRNodeAdv"],
+  recavsr: ["ReCaVSRLoader", "ReCaVSRUpscale"],
+  relayvsr: ["RelayVSRConditioning", "VSRDecode"],
+  rtx: ["TJ_NODE_RTXVSR"],
+  "outpaint/klein": ["ImagePadKJ"]
+};
+var UPSCALER = { h3: ["MinimaxH3LatentUpscaler3D"], tiled: ["TJLatentUpscaleTiledMP"] };
+var DEBLUR = ["TJ_RTXDeblur"];
+var OPTIONS = {
+  // param id -> value
+  hires_upscaler: UPSCALER,
+  h3_upscaler: UPSCALER,
+  continuity: { onetake: ["TJ_H3_LatentContinuation"] },
+  attn_backend: { solattn_kijai: ["SolAttnPatch"] },
+  deblur: { LOW: DEBLUR, MEDIUM: DEBLUR, HIGH: DEBLUR, ULTRA: DEBLUR }
+};
+var GGUF = ["UnetLoaderGGUF"];
+var LOCAL = ["TJ_H3Reference"];
+var CLOUD_CARDS = { "pp-skin": ["TJ_SkinRetouch"], "pp-grain": LOCAL };
+var CLOUD_ENGINES = { recavsr: ENGINES.recavsr };
+var CLOUD_OPTIONS = {
+  h3_upscaler: { tiled: UPSCALER.tiled },
+  mode: { Ratio: LOCAL }
+};
+var cloudOption = (paramId, value) => CLOUD_OPTIONS[paramId]?.[value];
+var ALL = [...new Set([CARDS, ENGINES, ...Object.values(OPTIONS)].flatMap((m) => Object.values(m).flat()).concat(GGUF))];
+var CLOUD_ALL = [...new Set([...Object.values(CLOUD_CARDS), ...Object.values(CLOUD_ENGINES), ...Object.values(CLOUD_OPTIONS).flatMap((m) => Object.values(m)), LOCAL].flat())];
+var useInstall = create(() => ({ missing: /* @__PURE__ */ new Set() }));
+async function loadInstalled() {
+  const cloud = useCloud.getState().cloud;
+  const gone = await Promise.all((cloud ? CLOUD_ALL : [.../* @__PURE__ */ new Set([...ALL, ...CLOUD_ALL])]).map((c) => objectInfo(c).then((r) => r && !r[c] ? c : "").catch(() => "")));
+  if (useCloud.getState().cloud === cloud) useInstall.setState({ missing: new Set(gone.filter(Boolean)) });
+}
+var cloudNow = () => useCloud.getState().cloud;
+var down = (names, rh) => (rh || cloudNow()) && !!names && useRh.getState().down;
+var cardDown = (defId, rh = useRh.getState().def === "rh") => down(CLOUD_CARDS[defId], rh);
+var engineDown = (engineId, rh = false) => down(CLOUD_ENGINES[engineId ?? ""], rh);
+var optionDown = (paramId, value, rh = false) => down(cloudOption(paramId, value), rh);
+if (typeof window !== "undefined") {
+  void loadInstalled();
+  window.addEventListener("focus", () => {
+    void loadInstalled();
+  });
+  useCloud.subscribe(() => {
+    void loadInstalled();
+  });
+  useRh.subscribe((s, was) => {
+    if (s.down !== was.down) void loadInstalled();
+  });
+}
+
+// src/engine/run.ts
+init_rh();
+init_dialog();
+init_cloud();
+init_http();
+
+// src/backend/h3.ts
+init_cloud();
+init_http();
+
+// src/backend/ltx.ts
+init_http();
 
 // src/backend/options.ts
 init_cloud();
@@ -7172,7 +7347,7 @@ function styleOf(nodeId, p, fallback = { model_format: "Universal Natural Langua
 }
 
 // src/backend/options.ts
-var import_react3 = __toESM(require_react(), 1);
+var import_react4 = __toESM(require_react(), 1);
 init_http();
 init_comfy();
 
@@ -7231,8 +7406,8 @@ var FALLBACK = {
 };
 var combo = (o) => Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options;
 var memo2 = /* @__PURE__ */ new Map();
-async function load2(source) {
-  if (source === "loras:h3turbo") return isCloud() ? ["none", .../* @__PURE__ */ new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref])] : load2("loras:h3");
+async function load3(source) {
+  if (source === "loras:h3turbo") return isCloud() ? ["none", .../* @__PURE__ */ new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref])] : load3("loras:h3");
   if (source === "samplers" || source === "schedulers") {
     const info = await objectInfo("KSampler");
     const req = info?.KSampler?.input?.required;
@@ -7333,7 +7508,7 @@ async function load2(source) {
   return [];
 }
 function loadOptions(source) {
-  if (!memo2.has(source)) memo2.set(source, load2(source).catch(() => {
+  if (!memo2.has(source)) memo2.set(source, load3(source).catch(() => {
     memo2.delete(source);
     return FALLBACK[source] ?? [];
   }));
@@ -7353,7 +7528,7 @@ function refreshOptions() {
     let changed = false;
     await Promise.all(sources.map(async (k) => {
       try {
-        const l = await load2(k);
+        const l = await load3(k);
         if (JSON.stringify(l) !== before.get(k)) {
           memo2.set(k, Promise.resolve(l));
           changed = true;
@@ -10058,12 +10233,13 @@ async function buildRefineGraph(j) {
 
 // src/backend/faceRefine.ts
 init_http();
+init_cloud();
 async function buildFaceRefineGraph(job) {
   const g = {};
   for (const [n2, why] of [["H3FaceTrackCrop", "Face tracking"], ["H3InjectVideoLatent", "Face re-generation"], ["H3PerFrameDenoise", "Per-frame denoise"], ["H3FaceStitch", "Face stitch"]])
     if (!await hasNode(n2)) throw new Error(`${why} needs the ${n2} node \u2014 install ComfyUI-H3-FaceRefine.`);
   if (!job.detector || job.detector === "none") throw new Error("Pick a face detector on the Face Refine card (models/ultralytics/bbox/*.pt)");
-  const manual = job.select === "manual";
+  const manual = job.select === "manual" && !job.point;
   if (manual && !job.confirmedPick.trim()) throw new Error('Select = manual: press "Pick faces" on the card first');
   const avail = await h3Availability();
   const has = (n2) => !!avail[n2];
@@ -10072,12 +10248,13 @@ async function buildFaceRefineGraph(job) {
   const cut = job.cutDetection ? "auto (pyscenedetect)" : "none";
   let images, audio, facePick = null;
   if (manual && await hasNode("H3FaceSelect")) {
-    g.sel = { class_type: "H3FaceSelect", inputs: { video: job.file, detector: job.detector, confidence: job.confidence, select: "manual", select_index: 0, confirmed_pick: job.confirmedPick, cut_detection: cut, cut_threshold: job.cutThreshold, skip_first_frames: 0, frame_load_cap: 0, select_every_nth: 1 } };
+    g.sel = { class_type: "H3FaceSelect", inputs: { video: job.file, detector: job.detector, confidence: job.confidence, select: "manual", select_index: 0, confirmed_pick: job.confirmedPick, cut_detection: cut, cut_threshold: job.cutThreshold, skip_first_frames: job.skip ?? 0, frame_load_cap: job.cap ?? 0, select_every_nth: 1 } };
     images = ["sel", 0];
     audio = ["sel", 1];
     facePick = ["sel", 2];
   } else {
-    await addVideoLoad(g, job.file, "load");
+    await addVideoLoad(g, job.file, "load", job.skip ?? 0, job.cap ?? 0);
+    if (job.skip || job.cap) g.load.inputs.force_rate = FPS;
     images = ["load", 0];
     audio = ["load", 2];
   }
@@ -10104,6 +10281,7 @@ async function buildFaceRefineGraph(job) {
     track.cut_detection = cut;
     track.cut_threshold = job.cutThreshold;
   }
+  if (job.select === "manual" && job.point) Object.assign(track, { select: "closest_to_xy", X: job.point.x, Y: job.point.y, frame_index: job.point.frame });
   g.track = { class_type: "H3FaceTrackCrop", inputs: track };
   const turbo = effectiveTurbo(job.opt, has);
   g.unet = m.unet.toLowerCase().endsWith(".gguf") ? { class_type: "UnetLoaderGGUF", inputs: { unet_name: m.unet } } : { class_type: "UNETLoader", inputs: { unet_name: m.unet, weight_dtype: "default" } };
@@ -10118,7 +10296,7 @@ async function buildFaceRefineGraph(job) {
   });
   g.cond = { class_type: "MiniMaxH3ReferenceToVideo", inputs: cond };
   g.inject = { class_type: "H3InjectVideoLatent", inputs: { av_latent: ["cond", 1], images: ["track", 0], vae: ["vaeV", 0] } };
-  if (!has("TJ_H3_AudioLock")) throw new Error("Face Refine keeps the original sound with the TJ_H3_AudioLock node (ComfyUI-TJ_NODE) \u2014 it is not installed.");
+  if (!isCloud() && !has("TJ_H3_AudioLock")) throw new Error("Face Refine keeps the original sound with the TJ_H3_AudioLock node (ComfyUI-TJ_NODE) \u2014 it is not installed.");
   g.lock = { class_type: "TJ_H3_AudioLock", inputs: { av_latent: ["inject", 0], audio, audio_vae: ["vaeA", 0], mode: "lock", strength: 0.5, fit: "pad_silence", get_name_av_latent: "(none)", get_name_audio: "(none)", get_name_audio_vae: "(none)", auto_set: false } };
   g.den = { class_type: "H3PerFrameDenoise", inputs: { model, av_latent: ["lock", 0], transform: ["track", 1], denoise_multiplier_small_face: job.mulSmall, denoise_multiplier_large_face: job.mulLarge, scale_mode: "absolute_px", face_px_small: job.pxSmall, face_px_large: job.pxLarge, gamma: 1, smooth_frames: 9 } };
   const dm = ["den", 2];
@@ -10138,6 +10316,12 @@ async function buildFaceRefineGraph(job) {
   const save = await addVideoSave(g, ["stitch", 0], ["lock", 1], FPS, `${job.saveSubfolder}/${job.stem}_FACEREFINE`, "F");
   return { graph: g, save };
 }
+var frRange = (p) => ({ skip: Math.max(0, Math.round(Number(p.fr_start || 0) * FPS)), cap: Math.max(0, Math.round(Number(p.fr_length || 0) * FPS)) });
+var spliceBack = (source, clip2, skip, cap) => postJson("/minimax_h3_one/splice", { source, clip: clip2, start_frame: skip, frames: cap, fps: FPS });
+var parsePoint = (v) => {
+  const [x, y, frame] = String(v ?? "").split(",").map(Number);
+  return [x, y, frame].every((n2) => Number.isFinite(n2)) && String(v ?? "").split(",").length === 3 ? { x, y, frame } : void 0;
+};
 
 // src/backend/charSheet.ts
 var CHARSHEET_FRAMES = 124;
@@ -10643,6 +10827,7 @@ async function runLtxUpscaleCore(c) {
 }
 
 // src/engine/more.ts
+init_dialog();
 init_comfy();
 var parse2 = (a) => {
   try {
@@ -11063,11 +11248,15 @@ beats at (s): ${secs.join(", ")}`)];
     const cards = h3Cards(c);
     const seed2 = withLegacySeed(c);
     const picks = str(p.picks).split(",").map((x) => x.trim()).filter(Boolean);
+    if (p.select === "manual" && p.pick_mode === "xy" && !parsePoint(p.picks)) throw new Error('Press "Pick faces" on the card and click the face first');
     const passes = p.select === "manual" && p.pick_mode === "chain" && picks.length > 1 ? picks : [str(p.picks)];
+    const range = frRange(p);
     let cur = file;
     let out;
     for (let i = 0; i < passes.length; i++) {
       const g = await buildFaceRefineGraph({
+        ...i ? {} : range,
+        // later passes work on the already cut result
         file: cur,
         prompt: c.text("prompt"),
         refs,
@@ -11076,6 +11265,7 @@ beats at (s): ${secs.join(", ")}`)];
         confidence: num2(p.confidence, 0.35),
         select: str(p.select, "largest_face"),
         confirmedPick: passes[i],
+        point: p.pick_mode === "xy" ? parsePoint(p.picks) : void 0,
         cutDetection: !!p.cuts,
         cutThreshold: num2(p.cut_threshold, 3),
         identityTrack: p.identity !== false,
@@ -11109,6 +11299,13 @@ beats at (s): ${secs.join(", ")}`)];
       const res = await runPrompt(g.graph, { onProgress: (pct, l) => c.progress(Math.round((i + pct / 100) / passes.length * 100), `face ${i + 1}/${passes.length} ${l ?? ""}`), signal: c.signal });
       out = outFile(res.raw, g.save);
       if (i < passes.length - 1) cur = (await copyToInput(out)).filename;
+    }
+    if (range.skip || range.cap) {
+      c.progress(99, "joining with the source\u2026");
+      const r = await spliceBack(file, { filename: out.filename, subfolder: out.subfolder }, range.skip, range.cap).catch((e) => ({ ok: false, error: e.message, skipped: false, filename: "", subfolder: "" }));
+      if (r.ok && r.filename) return [assetFromFile({ filename: r.filename, subfolder: r.subfolder ?? "", type: "output" }, "video", "video")];
+      if (!r.ok) void notify(`${t("The refined part could not be joined back, so only that part is shown.")}
+${r.error ?? ""}`);
     }
     return [assetFromFile(out, "video", "video")];
   },
@@ -11372,6 +11569,12 @@ async function executeGraph(g, targetId, hooks, runSignal) {
         }
       }
       if (cardOff(def.id) || engineOff(node.engineId)) throw new Error(t(NA_TEXT));
+      const onRhSide = backendOf(node.params[BACKEND_PARAM]) === "rh";
+      const usesLocal = () => cardDown(def.id, onRhSide) || engineDown(engineFor(def, node.engineId)?.id, onRhSide) || paramsFor(def, node.engineId).some((q) => (!q.when || q.when(node.params)) && optionDown(q.id, String(node.params[q.id] ?? q.default), onRhSide));
+      if (usesLocal()) {
+        await loadComfy();
+        if (usesLocal()) throw new Error(t("The local backend is not connected, so this was not run."));
+      }
       if (heavy || def.kind === "edit") hooks.start?.(node.id);
       if (def.kind === "generate" && !isCloud() && backendOf(node.params[BACKEND_PARAM]) === "rh") rhRuns.add(signal);
       else rhRuns.delete(signal);
@@ -11955,9 +12158,9 @@ var RUNNERS = {
     const t2 = need(c.text("text") || void 0, "Text");
     c.progress(10, "enhancing\u2026");
     const own = c.inputs("image");
-    const down = own.length ? null : downstreamImages(c.node.id);
-    const imgs = own.length ? own : down.images.map((x) => x.asset);
-    const ms = styleOf(c.node.id, { fmt: c.p.fmt, aes: c.p.aes, extra: c.p.style, purpose_sel: c.p.purpose }, { model_format: "Universal Natural Language", purpose: str(c.p.purpose) || down?.purpose || "Image" });
+    const down2 = own.length ? null : downstreamImages(c.node.id);
+    const imgs = own.length ? own : down2.images.map((x) => x.asset);
+    const ms = styleOf(c.node.id, { fmt: c.p.fmt, aes: c.p.aes, extra: c.p.style, purpose_sel: c.p.purpose }, { model_format: "Universal Natural Language", purpose: str(c.p.purpose) || down2?.purpose || "Image" });
     if (imgs.length) return [textAsset(await enhanceWithImages({ idea: t2, images: imgs, purpose: ms.purpose, modelStyle: ms, progress: c.progress }))];
     return [textAsset(await runLlm({ system: "", prompt: t2, style: ms }))];
   },
@@ -12271,7 +12474,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.52.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);
