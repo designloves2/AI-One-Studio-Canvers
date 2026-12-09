@@ -3,6 +3,7 @@
 // so the result lands in the local output folder. Without a ComfyUI the server's RunningHub mode (cloud.ts) is used instead.
 import { create } from 'zustand';
 import { getJson, postJson } from './http';
+import { resetOptions } from './options';
 import { applyModelMode, isCloud, setCloudMode, useCloud } from './cloud';
 import { askConfirm, askText, dropAsk, notify } from '../ui/dialog';
 import { t } from '../i18n';
@@ -23,10 +24,14 @@ export function setDefaultBackend(def: Backend) {
 }
 /** the backend the settings are about: the cloud server, or the app default "RunningHub" with a ComfyUI present (unknown while ComfyUI is not known yet) */
 export const rhActive = () => isCloud() || (useRh.getState().comfy && useRh.getState().def === 'rh');
+let lastActive: boolean | undefined;
 function syncModelMode() {
   const s = useRh.getState();
   if (!isCloud() && s.def === 'rh' && !s.comfy) return;   // not known yet
-  applyModelMode(rhActive() ? 'rh' : 'local');
+  const on = rhActive();
+  if (lastActive !== undefined && on !== lastActive) resetOptions();   // lists that depend on the backend (SeedVR2 names) are read again
+  lastActive = on;
+  applyModelMode(on ? 'rh' : 'local');
 }
 useRh.subscribe(syncModelMode);
 useCloud.subscribe(syncModelMode);

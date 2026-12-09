@@ -98,6 +98,7 @@
 
 - 2.53.1: 서버 첫 시작에 ComfyUI 없으면 클라우드 기본(`cloud/index.mjs` GET mode), 설정 버튼은 ComfyUI 없으면 로컬 선택 차단, `rh.ts chooseBackend` 는 설정 읽기 실패를 "키 없음"으로 보지 않음.
 
+- 2.53.8: ComfyUI 있고 앱 기본이 RunningHub 면 SeedVR2 이름은 노드 서버 `/tj_studio_one/runninghub/seedvr2`(`options.ts rhSeedvr2`), 제출 직전 검사는 `run.ts` upscale runner. 백엔드가 바뀌면 `rh.ts` 가 `resetOptions`.
 - 2.53.7: Upscale 카드는 RunningHub 에서 SeedVR2 만(`cloudLimits` ENGINES_OFF 에 esrgan, `options.ts` 클라우드 SeedVR2 모델 이름 고정). VOSR 은 Canvers 에 없음.
 - 2.53.6: `RhSearch.tsx` 검색 대기열(로딩 중 입력은 끝난 뒤 실행), `cloud.ts applyModelMode` 가 로컬 스냅샷 없을 때 RH 전용 이름 비움.
 - 2.53.5: 모델 설정 따로 기억은 `rh.ts` 의 `rhActive()`(클라우드 서버 모드 또는 ComfyUI 있고 앱 기본이 RunningHub)가 바뀔 때 `cloud.ts applyModelMode`. 반대쪽에 없던 항목은 비움.

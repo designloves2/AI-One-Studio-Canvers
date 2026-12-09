@@ -17,7 +17,7 @@ import { assetFromFile, clearPlan, ensureInput, fetchBlob, recoverPrompt, runPro
 import { buildImageGraph, type ImageJob, type ImageMode, type MossBox } from '../backend/imageGen';
 import { FAMILIES, pickModels, type Family } from '../backend/studio';
 import { runLlm } from '../backend/llm';
-import { loadOptions } from '../backend/options';
+import { loadOptions, rhSeedvr2 } from '../backend/options';
 import { getJson } from '../backend/http';
 import { buildMusicGraph } from '../backend/music';
 import { buildLtxGraph, ltxSize } from '../backend/ltx';
@@ -647,6 +647,11 @@ const RUNNERS: Record<string, Runner> = {
     const src = need(c.inputs('image')[0], 'Image');
     if (c.engineId === 'seedvr2') {
       const p = c.p; if (!str(p.sv_dit) || p.sv_dit === 'none' || !str(p.sv_vae) || p.sv_vae === 'none') throw new Error('Pick the SeedVR2 DiT and VAE models on the card');
+      if (!isCloud() && c.signal && rhRuns.has(c.signal)) {   // RunningHub's loaders refuse some names the library search shows
+        const ok = await rhSeedvr2();
+        const bad = ok ? [str(p.sv_dit), str(p.sv_vae)].filter((n) => !ok.dit.includes(n) && !ok.vae.includes(n)) : [];
+        if (bad.length) throw new Error(`RunningHub에 없는 모델입니다: ${bad.join(', ')}. 카드에서 RunningHub가 받는 SeedVR2 모델을 골라 주세요.`);
+      }
       const off = str(p.sv_offload, 'cpu'); const file = await ensureInput(src); const sub = useSettings.getState().saveSubfolder; const si = c.inputs('seed_in')[0];
       return runGraph(c, {
         'UP:dit': { class_type: 'SeedVR2LoadDiTModel', inputs: { model: str(p.sv_dit), device: 'cuda:0', blocks_to_swap: num(p.sv_swap, 0), swap_io_components: false, offload_device: off, cache_model: off !== 'none', attention_mode: str(p.sv_attn, 'sdpa') } },

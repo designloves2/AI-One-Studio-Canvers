@@ -2,6 +2,16 @@
 
 형식: 버전 · 날짜 / 추가 · 변경 · 수정. 버전은 `package.json`, `mcp/server.ts`와 같습니다.
 
+## 2.53.8 — 2026-12-09
+
+### 수정
+- ComfyUI가 켜져 있고 앱 기본이 RunningHub일 때 SeedVR2 모델 목록은 이제 RunningHub가 실제로 받는 이름(노드 서버 `/tj_studio_one/runninghub/seedvr2`, 무료 검사)만 보여 줍니다. 라이브러리 검색에만 나오고 RunningHub가 거절하는 이름(예: seedvr2_3b_fp16)은 고를 수 없습니다.
+- RunningHub로 업스케일(SeedVR2)을 보내기 직전에 이름을 다시 확인해, 목록에 없으면 "RunningHub에 없는 모델입니다"로 멈춥니다(제출 안 됨).
+- 앱 기본 백엔드가 바뀌면 모델 목록을 다시 읽습니다. 서버 모드(ComfyUI 없음)는 고정 목록 그대로.
+
+### 확인
+- 앱 기본을 RunningHub로 바꾸면 DiT 목록이 11개 → 6개(+none), 되돌리면 11개. 거절 이름으로 실행하면 큐에 아무것도 들어가지 않고 멈춤.
+
 ## 2.53.7 — 2026-12-09
 
 ### 추가

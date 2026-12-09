@@ -2446,6 +2446,923 @@ var init_http = __esm({
   }
 });
 
+// src/registry/index.ts
+function paramsFor(def, engineId) {
+  const eng = engineFor(def, engineId);
+  return eng?.params ?? def.params;
+}
+function engineFor(def, engineId) {
+  return def.engines?.find((e) => e.id === engineId) ?? def.engines?.find((e) => e.default) ?? def.engines?.[0];
+}
+function defaultParams(def, engineId) {
+  const out = {};
+  for (const p of paramsFor(def, engineId)) out[p.id] = p.default;
+  return out;
+}
+function compatible(a, b) {
+  if (a === b || a === "any" || b === "any") return true;
+  const imageLike = (t2) => t2 === "image" || t2 === "mask";
+  return imageLike(a) && imageLike(b);
+}
+var sel, dyn, slider, num, text, toggle, ASPECTS, aspect, seed, megapixels, sampler, loras, autoEnhance, negative, sizeParams, krea2, anima, qwen, qwen21, moss, tune, sdxl, h3Params, klein, zimage, P, edit, REGISTRY, byId;
+var init_registry = __esm({
+  "src/registry/index.ts"() {
+    "use strict";
+    sel = (id, label, options, def, extra = {}) => ({ id, label, control: { kind: "select", options }, default: def, ...extra });
+    dyn = (id, label, source, def = "none", extra = {}) => ({ id, label, control: { kind: "select", options: [def], source }, default: def, ...extra });
+    slider = (id, label, min, max, step, def, extra = {}) => ({ id, label, control: { kind: "slider", min, max, step }, default: def, ...extra });
+    num = (id, label, def, extra = {}, min, max, step) => ({ id, label, control: { kind: "number", min, max, step }, default: def, ...extra });
+    text = (id, label, def = "", multiline = false, extra = {}) => ({ id, label, control: { kind: "text", multiline }, default: def, ...extra });
+    toggle = (id, label, def = false, extra = {}) => ({ id, label, control: { kind: "toggle" }, default: def, ...extra });
+    ASPECTS = ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"];
+    aspect = (def = "1:1") => sel("aspect", "Aspect ratio", ASPECTS, def);
+    seed = { id: "seed", label: "Seed", control: { kind: "seed" }, default: -1, advanced: true };
+    megapixels = (def = 1) => slider("megapixels", "Size (MP)", 0.25, 4, 0.25, def);
+    sampler = (steps, cfg, smp, sch = "simple") => [
+      slider("steps", "Steps", 1, 60, 1, steps, { advanced: true }),
+      slider("cfg", "Guidance", 0, 15, 0.1, cfg, { advanced: true }),
+      dyn("sampler", "Sampler", "samplers", smp, { advanced: true }),
+      dyn("scheduler", "Scheduler", "schedulers", sch, { advanced: true })
+    ];
+    loras = (fam) => [
+      dyn("lora1", "LoRA 1", `loras:${fam}`, "none", { advanced: true }),
+      slider("lora1_strength", "LoRA 1 strength", 0, 2, 0.05, 1, { advanced: true, when: (p) => p.lora1 !== "none" }),
+      dyn("lora2", "LoRA 2", `loras:${fam}`, "none", { advanced: true }),
+      slider("lora2_strength", "LoRA 2 strength", 0, 2, 0.05, 1, { advanced: true, when: (p) => p.lora2 !== "none" }),
+      toggle("turbo_mode", "Turbo Mode", false, { note: "uses the Turbo LoRA chosen in Settings \u2192 Image models", turboFor: fam })
+    ];
+    autoEnhance = toggle("auto_enhance", "Auto enhance prompt", false, { note: "before generating" });
+    negative = text("negative", "Negative prompt", "", true, { advanced: true });
+    sizeParams = (on) => on ? [
+      { id: "size_mode", label: "Size", control: { kind: "select", options: ["mp", "wh"], labels: { mp: "Aspect + MP", wh: "Custom W \xD7 H" } }, default: "mp" },
+      { ...aspect(), when: (p) => p.size_mode !== "wh" },
+      { ...megapixels(), when: (p) => p.size_mode !== "wh" },
+      num("width", "Width (px)", 1024, { when: (p) => p.size_mode === "wh" }, 256, 4096, 16),
+      num("height", "Height (px)", 1024, { when: (p) => p.size_mode === "wh" }, 256, 4096, 16)
+    ] : [];
+    krea2 = (id, label, extra = [], size = false) => ({
+      id,
+      label,
+      family: "krea2",
+      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(8, 1, "euler"), negative, ...loras("krea2"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
+    });
+    anima = (id, label, extra = [], size = false) => ({
+      id,
+      label,
+      family: "anima",
+      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(30, 4, "euler"), negative, ...loras("anima"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
+    });
+    qwen = (id, label, extra = [], size = false) => ({
+      id,
+      label,
+      family: "qwen",
+      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(20, 4, "euler"), negative, ...loras("qwen"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
+    });
+    qwen21 = (id, label, extra = [], size = false) => ({
+      id,
+      label,
+      family: "qwen21",
+      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(20, 1, "euler"), negative, ...loras("qwen21"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
+    });
+    moss = (id, label, extra = [], size = false) => ({
+      id,
+      label,
+      family: "moss",
+      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(25, 2.5, "er_sde"), { ...negative, default: "nsfw, worst quality, bad anatomy, watermark, jpeg artifact" }, toggle("slg", "Skip layer guidance", false, { note: "layer 22", advanced: true }), ...loras("moss"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
+    });
+    tune = (e, d, drop = []) => ({ ...e, params: (e.params ?? []).filter((p) => !drop.includes(p.id)).map((p) => p.id in d ? { ...p, default: d[p.id] } : p) });
+    sdxl = (id, label, extra = [], size = false) => ({
+      id,
+      label,
+      family: "sdxl",
+      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(20, 7, "euler_ancestral", "karras"), { ...negative, default: "low quality, blurry, deformed, watermark" }, ...loras("sdxl"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
+    });
+    h3Params = (ref) => [
+      sel("aspect", "Aspect ratio", [...ASPECTS, "auto"], "16:9"),
+      megapixels(0.9),
+      slider("seconds", "Clip length (s)", 5.2, 15, 0.5, 8),
+      sel("continuity", "Several clips (separate prompts with ---)", ["none", "lastframe", "onetake"], "lastframe"),
+      toggle("stitch", "Stitch clips into one video", true, { note: "Joins only the --- clips of this card. To join several cards, use Video Stitch." }),
+      slider("steps", "Steps (no turbo)", 1, 60, 1, 20, { advanced: true }),
+      dyn("sampler", "Sampler", "samplers", "er_sde", { advanced: true }),
+      dyn("scheduler", "Scheduler", "schedulers", "simple", { advanced: true }),
+      dyn("upscale_model", "Upscale model (after render)", "upscalers", "none", { advanced: true }),
+      toggle("auto_prompt", "Auto Prompt", false, { note: "Write the prompt with the LLM before generating." }),
+      seed
+    ];
+    klein = (id, label, extra = [], size = false) => ({
+      id,
+      label,
+      family: "klein",
+      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(4, 1, "euler"), negative, ...loras("klein"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
+    });
+    zimage = (id, label, extra = [], size = false) => ({
+      id,
+      label,
+      family: "zimage",
+      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(8, 1, "euler"), negative, ...loras("zimage"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
+    });
+    P = {
+      textIn: (id = "prompt", label = "Prompt", optional = false) => ({ id, label, type: "text", optional }),
+      textOut: (id = "text", label = "Text") => ({ id, label, type: "text" }),
+      imgIn: (id = "image", label = "Image", optional = false, multi = false) => ({ id, label, type: "image", optional, multi }),
+      imgOut: (id = "image", label = "Image") => ({ id, label, type: "image" }),
+      maskIn: (id = "mask", label = "Mask", optional = false) => ({ id, label, type: "mask", optional }),
+      maskOut: (id = "mask", label = "Mask") => ({ id, label, type: "mask" }),
+      loraIn: () => ({ id: "loras", label: "LoRA cards", type: "lora", optional: true, multi: true }),
+      cardIn: (label = "Option cards") => ({ id: "cards", label, type: "pipe", optional: true, multi: true }),
+      seedIn: () => ({ id: "seed_in", label: "Seed", type: "number", optional: true })
+    };
+    edit = (id, title, params, description, inputs = [P.imgIn()], outputs = [P.imgOut()]) => ({ id, title, category: "Edit", kind: "edit", inputs, outputs, params, description });
+    REGISTRY = [
+      // ============================================================ Text / LLM
+      {
+        id: "prompt",
+        title: "Prompt",
+        category: "Text / LLM",
+        kind: "source",
+        inputs: [{ id: "vars", label: "Add-ons", type: "text", optional: true, multi: true }, { id: "camera", label: "Camera", type: "pipe", optional: true }],
+        outputs: [P.textOut()],
+        params: [text("text", "Prompt", "", true)],
+        description: "Free text. Anything wired into Add-ons is appended."
+      },
+      {
+        id: "camera-control",
+        title: "Camera Control",
+        category: "Text / LLM",
+        kind: "source",
+        inputs: [],
+        outputs: [{ id: "camera", label: "Camera", type: "pipe" }],
+        params: [],
+        description: "Wire into the Camera input of a Prompt card: the camera sentence is added to the prompt when an image is generated."
+      },
+      {
+        id: "concat",
+        title: "Prompt Concatenator",
+        category: "Text / LLM",
+        kind: "source",
+        inputs: [{ id: "texts", label: "Texts", type: "text", multi: true }],
+        outputs: [P.textOut()],
+        params: [text("separator", "Separator", ", ")],
+        description: "Join several texts into one."
+      },
+      {
+        id: "llm-tj",
+        title: "LLM (TJ)",
+        category: "Text / LLM",
+        kind: "llm",
+        inputs: [P.textIn("text", "Text", true), P.imgIn("image", "Image", true)],
+        outputs: [P.textOut()],
+        params: [text("system", "System prompt", "You are a helpful assistant. Answer concisely.", true), text("prompt", "Prompt", "", true), slider("temperature", "Temperature (0 = settings)", 0, 2, 0.05, 0, { advanced: true })],
+        description: "Ask any model. Backend (Local GGUF \xB7 ComfyUI TextGenerate \xB7 OpenRouter \xB7 Connect Custom) is chosen in Settings."
+      },
+      {
+        id: "prompt-enhancer",
+        title: "Prompt Enhancer",
+        category: "Text / LLM",
+        kind: "llm",
+        inputs: [P.textIn("text", "Text"), P.imgIn("image", "Reference images (optional)", true, true)],
+        outputs: [P.textOut()],
+        params: [dyn("fmt", "Write for", "promptformats", "auto"), dyn("aes", "Aesthetic", "promptaesthetics", "None (no aesthetic injection)"), sel("purpose", "For", ["Image", "Video"], "Image"), text("style", "Guidelines", "Rewrite as a rich, detailed generation prompt. Keep the core idea.", true), toggle("english", "Write in English", true, { advanced: true })],
+        description: "Rewrites a short idea into a detailed prompt."
+      },
+      {
+        id: "music-writer",
+        title: "Music Writer (LLM)",
+        category: "Text / LLM",
+        kind: "llm",
+        inputs: [P.textIn("text", "Idea / theme / lyrics")],
+        outputs: [P.textOut()],
+        params: [sel("task", "Write", ["lyrics from theme", "lyrics from title", "enhance lyrics", "style caption \u2014 Ace-Step", "style caption \u2014 MiniMax Music", "style caption \u2014 YuE2", "cover prompt", "song title"], "lyrics from theme")],
+        description: "Uses your LLM and the MusicMaker prompt library to write lyrics, a style caption, a cover prompt or a title. Wire the result into Music Generate."
+      },
+      {
+        id: "image-describer",
+        title: "Image Describer",
+        category: "Text / LLM",
+        kind: "llm",
+        inputs: [P.imgIn()],
+        outputs: [P.textOut()],
+        params: [sel("task", "Describe as", ["Plain description", "Generation prompt", "Booru-style tags", "Pose & anatomy"], "Generation prompt"), text("guidelines", "Extra guidelines", "", true)],
+        description: "Turns an image into text with a vision model."
+      },
+      // ============================================================ Image generation
+      {
+        id: "image-generate",
+        title: "Image Generate",
+        category: "Image",
+        kind: "generate",
+        inputs: [P.textIn(), P.loraIn(), { id: "layout", label: "Moss boxes card (R2I)", type: "pipe", optional: true }, P.seedIn()],
+        outputs: [P.imgOut()],
+        params: [],
+        engines: [
+          { ...krea2("krea2", "Krea 2 (local)", [], true), default: true },
+          qwen21("qwen21", "Qwen Image 2.1 (local)", [], true),
+          zimage("zimage", "Z-Image Turbo (local)", [], true),
+          klein("klein", "Flux.2 Klein (local)", [], true),
+          qwen("qwen", "Qwen Image Edit 2511 (local)", [], true),
+          anima("anima", "Anima (local)", [], true),
+          sdxl("sdxl", "SDXL (local)", [], true),
+          moss("moss", "Moss Image \u2014 T2I (local)", [], true),
+          moss("moss-r2i", "Moss Image \u2014 R2I bboxes (local, wire a Moss Boxes card)", [], true)
+        ],
+        description: "Text to image on your own ComfyUI."
+      },
+      {
+        id: "image-edit",
+        title: "Image Edit",
+        category: "Image",
+        kind: "generate",
+        inputs: [P.textIn(), P.imgIn("image", "Images", false, true), P.loraIn(), P.seedIn()],
+        outputs: [P.imgOut()],
+        params: [],
+        engines: [
+          { ...klein("klein-edit", "Flux.2 Klein \u2014 edit with references (local)"), default: true },
+          qwen21("qwen21-edit", "Qwen Image 2.1 \u2014 up to 10 references (local)"),
+          { ...qwen("qwen-edit", "Qwen Image Edit 2511 \u2014 up to 3 references (local)") },
+          klein("klein-i2i", "Flux.2 Klein \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)]),
+          zimage("zimage-i2i", "Z-Image Turbo \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)]),
+          krea2("krea2-i2i", "Krea 2 \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)]),
+          anima("anima-i2i", "Anima \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)]),
+          sdxl("sdxl-i2i", "SDXL \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.6)]),
+          moss("moss-i2i", "Moss Image \u2014 I2I (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.6)]),
+          tune(moss("moss-depth", "Moss Image \u2014 I2I Depth (local, MoGe + control LoRA)", [
+            dyn("md_lora", "Control LoRA (moss_image_color_depth_control)", "loras:moss", "none"),
+            slider("md_lora_strength", "Control LoRA strength", 0, 2, 0.05, 1),
+            dyn("md_moge", "MoGe model (geometry)", "moge", "none"),
+            sel("md_output", "Geometry used as control", ["mask", "depth"], "mask", { note: "mask = silhouette (pose only) \xB7 depth = also face profile, shoulders, background" }),
+            slider("md_strength", "Control strength", 0, 2, 0.05, 1),
+            slider("md_start", "Control start", 0, 1, 0.05, 0),
+            slider("md_end", "Control end", 0, 1, 0.05, 0.6)
+          ]), { cfg: 3 }, ["slg"]),
+          tune(moss("moss-edit", "Moss Image \u2014 EDIT (local, up to 3 more references)", [
+            dyn("me_lora", "Edit LoRA (moss_image_edit_lora)", "loras:moss", "none"),
+            slider("me_lora_strength", "Edit LoRA strength", 0, 2, 0.05, 1),
+            dyn("me_format", "Edit format (must match the LoRA)", "editformats", "Moss-Image-Edit"),
+            slider("me_img_strength", "Image strength", 0, 2, 0.05, 1),
+            slider("me_mp", "Size (MP)", 0.25, 4, 0.25, 1)
+          ]), { steps: 30, cfg: 4, sampler: "euler", scheduler: "normal" }, ["slg", "denoise"])
+        ],
+        description: "Edit or restyle images. The first image sets the output size."
+      },
+      {
+        id: "controlnet",
+        title: "ControlNet Generate (Z-Image)",
+        category: "Image",
+        kind: "generate",
+        inputs: [P.textIn(), P.imgIn("image", "Control image"), P.loraIn(), P.seedIn()],
+        outputs: [P.imgOut()],
+        params: [],
+        engines: [{ ...zimage("zimage-cn", "Z-Image Turbo Fun ControlNet (local)", [dyn("cn_patch", "ControlNet model", "modelpatches", "none"), dyn("cn_pre", "Preprocessor", "preprocessors", "DepthAnythingPreprocessor"), slider("cn_strength", "Control strength", 0, 2, 0.05, 1), num("cn_res", "Preprocess resolution", 1024, { advanced: true }, 256, 2048, 64)]), default: true }],
+        description: "Generate following the pose / depth / edges of a control image (preprocessor + Z-Image Fun ControlNet)."
+      },
+      {
+        id: "krea2-control",
+        title: "ControlNet Generate (Krea 2)",
+        category: "Image",
+        kind: "generate",
+        inputs: [P.textIn(), P.imgIn("image", "Control image"), P.loraIn(), P.seedIn()],
+        outputs: [P.imgOut()],
+        params: [],
+        engines: [{ ...krea2("krea2-ctrl", "Krea 2 depth / canny control (local)", [sel("kc_type", "Control type", ["depth", "canny"], "depth"), dyn("kc_lora", "Control LoRA", "loras:krea2", "none"), slider("kc_strength", "Control strength", 0, 2, 0.05, 1), num("kc_res", "Preprocess resolution", 512, { advanced: true }, 256, 2048, 64), num("canny_low", "Canny low", 100, { advanced: true, when: (p) => p.kc_type === "canny" }, 0, 255, 1), num("canny_high", "Canny high", 200, { advanced: true, when: (p) => p.kc_type === "canny" }, 0, 255, 1)], true), default: true }],
+        description: "Krea 2 following a depth map or canny edges of a control image (Control LoRA)."
+      },
+      {
+        id: "krea2-identity",
+        title: "Identity Edit (Krea 2)",
+        category: "Image",
+        kind: "generate",
+        inputs: [P.textIn("prompt", "Edit instruction"), P.imgIn("image", "Image (+ optional 2nd)", false, true), P.loraIn(), P.seedIn()],
+        outputs: [P.imgOut()],
+        params: [],
+        engines: [{ ...krea2("krea2-id", "Krea 2 identity edit (local)", [dyn("id_lora", "Identity-edit LoRA", "loras:krea2", "none"), slider("id_strength", "LoRA strength", 0, 2, 0.05, 1), sel("id_fit", "Fit", ["fit", "crop (legacy)"], "fit", { advanced: true }), slider("id_boost", "Reference boost", 0, 3, 0.05, 1, { advanced: true }), num("id_ground", "Grounding px", 768, { advanced: true }, 256, 2048, 64)], true), default: true }],
+        description: "Edit an image by instruction while keeping the subject (Krea 2 identity-edit LoRA). A second image can be a reference."
+      },
+      {
+        id: "anima-control",
+        title: "Control / Inpaint (Anima)",
+        category: "Image",
+        kind: "generate",
+        inputs: [P.textIn(), P.imgIn("image", "Image"), P.maskIn("mask", "Mask (inpaint)", true), P.loraIn(), P.seedIn()],
+        outputs: [P.imgOut()],
+        params: [],
+        engines: [{ ...anima("anima-ctrl", "Anima LLLite control (local)", [sel("an_type", "Mode", ["anycontrol", "depthcontrol", "inpaint"], "anycontrol"), dyn("an_patch", "LLLite model", "modelpatches", "none"), slider("an_strength", "Strength", 0, 2, 0.05, 1), slider("an_start", "Start", 0, 1, 0.05, 0, { advanced: true }), slider("an_end", "End", 0, 1, 0.05, 1, { advanced: true }), num("an_res", "Depth preprocess resolution", 512, { advanced: true, when: (p) => p.an_type === "depthcontrol" }, 256, 2048, 64)], true), default: true }],
+        description: "Anima with LLLite control: any-control, depth-control or inpainting."
+      },
+      {
+        id: "face-redraw",
+        title: "Face Redraw (Z-Image)",
+        category: "Image",
+        kind: "generate",
+        inputs: [P.textIn(), P.imgIn("image", "Portrait"), P.loraIn(), P.seedIn()],
+        outputs: [P.imgOut()],
+        params: [],
+        engines: [{ ...zimage("zimage-fr", "Z-Image Turbo \u2014 face redraw (local)", [dyn("fr_detector", "Face detector", "bboxdetectors", "none"), dyn("cn_patch", "ControlNet model", "modelpatches", "none"), dyn("cn_pre", "Preprocessor", "preprocessors", "DepthAnythingPreprocessor"), slider("cn_strength", "Control strength", 0, 2, 0.05, 1), slider("denoise", "Redraw strength", 0.05, 1, 0.05, 0.55), slider("fr_threshold", "Detect threshold", 0.1, 1, 0.05, 0.5, { advanced: true }), num("fr_dilation", "Mask dilation", 4, { advanced: true }, 0, 64, 1), slider("fr_context", "Context around the face", 1, 4, 0.1, 1.8, { advanced: true }), num("fr_size", "Working size px", 1024, { advanced: true }, 512, 2048, 64), num("cn_res", "Preprocess resolution", 1024, { advanced: true }, 256, 2048, 64)]), default: true }],
+        description: "Detect the face in an image and redraw only that area (with your face LoRA) using ControlNet depth, then paste it back."
+      },
+      {
+        id: "camera-angle",
+        title: "Camera Angle (Qwen)",
+        category: "Image",
+        kind: "generate",
+        inputs: [P.imgIn("image", "Image"), P.textIn("prompt", "Extra prompt (optional)", true), P.loraIn(), P.seedIn()],
+        outputs: [P.imgOut()],
+        params: [],
+        engines: [{ ...qwen("qwen-angle", "Qwen Image Edit 2511 \u2014 multi-angle (local)", [slider("angle_h", "Horizontal angle (\xB0)", 0, 359, 1, 0), slider("angle_v", "Vertical angle (\xB0)", -30, 60, 1, 0), slider("angle_zoom", "Distance (close 0 \u2026 wide 10)", 0, 10, 0.5, 4), dyn("angle_lora", "Angle LoRA", "loras:qwen", "none"), slider("angle_strength", "Angle LoRA strength", 0, 2, 0.05, 1)]), default: true }],
+        description: "View the same subject from another camera angle (needs a multi-angle LoRA)."
+      },
+      {
+        id: "inpaint",
+        title: "Inpaint",
+        category: "Image",
+        kind: "generate",
+        inputs: [P.textIn(), P.imgIn(), P.maskIn(), P.loraIn(), P.seedIn()],
+        outputs: [P.imgOut()],
+        params: [],
+        engines: [
+          { ...zimage("zimage", "Z-Image Turbo (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.85)]), default: true },
+          klein("klein", "Flux.2 Klein (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 1)]),
+          sdxl("sdxl", "SDXL (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.85)]),
+          qwen("qwen", "Qwen Image Edit 2511 (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.85)]),
+          moss("moss", "Moss Image (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 1)])
+        ],
+        description: "Repaint the white area of a mask."
+      },
+      {
+        id: "outpaint",
+        title: "Outpaint",
+        category: "Image",
+        kind: "generate",
+        inputs: [P.textIn("prompt", "Prompt", true), P.imgIn(), P.loraIn(), P.seedIn()],
+        outputs: [P.imgOut()],
+        params: [],
+        engines: [
+          { ...zimage("zimage", "Z-Image Turbo (local)", [num("left", "Left px", 0, {}, 0, 2048, 64), num("top", "Top px", 0, {}, 0, 2048, 64), num("right", "Right px", 256, {}, 0, 2048, 64), num("bottom", "Bottom px", 0, {}, 0, 2048, 64)]), default: true },
+          klein("klein", "Flux.2 Klein (local, needs KJNodes)", [num("left", "Left px", 0, {}, 0, 2048, 64), num("top", "Top px", 0, {}, 0, 2048, 64), num("right", "Right px", 256, {}, 0, 2048, 64), num("bottom", "Bottom px", 0, {}, 0, 2048, 64)]),
+          sdxl("sdxl", "SDXL (local)", [num("left", "Left px", 0, {}, 0, 2048, 64), num("top", "Top px", 0, {}, 0, 2048, 64), num("right", "Right px", 256, {}, 0, 2048, 64), num("bottom", "Bottom px", 0, {}, 0, 2048, 64)])
+        ],
+        description: "Extend the canvas around an image."
+      },
+      {
+        id: "face-swap",
+        title: "Face Swap",
+        category: "Image",
+        kind: "generate",
+        inputs: [P.textIn("prompt", "Prompt", true), P.imgIn("image", "Target"), P.imgIn("face", "Face source"), P.seedIn()],
+        outputs: [P.imgOut()],
+        params: [],
+        engines: [{ ...klein("klein", "Flux.2 Klein (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 1)]), default: true }],
+        description: "Put the face/head of the second image on the first."
+      },
+      {
+        id: "remove-bg",
+        title: "Remove Background",
+        category: "Image",
+        kind: "generate",
+        inputs: [P.imgIn()],
+        outputs: [P.imgOut()],
+        params: [],
+        engines: [{ id: "rmbg", label: "BiRefNet (local)", family: "klein", default: true, params: [dyn("bg_model", "Model", "bgmodels", "birefnet.safetensors")] }],
+        description: "Cut the subject out (transparent PNG)."
+      },
+      {
+        id: "upscale",
+        title: "Upscale",
+        category: "Image",
+        kind: "generate",
+        inputs: [P.imgIn(), P.seedIn()],
+        outputs: [P.imgOut()],
+        params: [],
+        engines: [
+          { id: "seedvr2", label: "SeedVR2 (local)", family: "core", params: [dyn("sv_dit", "DiT model", "seedvr2dit", "none"), dyn("sv_vae", "VAE model", "seedvr2vae", "none"), num("sv_res", "Target resolution (short edge)", 2048, {}, 256, 8192, 64), num("sv_max", "Max resolution", 4096, { advanced: true }, 512, 16384, 64), sel("sv_color", "Colour correction", ["lab", "wavelet", "wavelet_adaptive", "hsv", "adain", "none"], "lab", { advanced: true }), sel("sv_offload", "Offload device", ["cpu", "none"], "cpu", { advanced: true }), num("sv_swap", "Blocks to swap", 0, { advanced: true }, 0, 36, 1), sel("sv_attn", "Attention", ["sdpa", "flash_attn_2", "sageattn_2"], "sdpa", { advanced: true }), num("seed", "Seed", 42, { advanced: true })] },
+          { id: "esrgan", label: "Upscale model (ComfyUI core)", family: "core", default: true, params: [dyn("upscale_model", "Model", "upscalers", "none"), slider("scale_by", "Final scale", 0.25, 4, 0.25, 1, { advanced: true })] }
+        ],
+        description: "Enlarge with an ESRGAN-type model from ComfyUI/models/upscale_models."
+      },
+      {
+        id: "music-generate",
+        title: "Music Generate",
+        category: "Audio",
+        kind: "generate",
+        inputs: [P.textIn("prompt", "Style", false), P.textIn("lyrics", "Lyrics", true), { id: "cover", label: "Cover source", type: "audio", optional: true }, P.textIn("melody", "Melody (ABC)", true), P.seedIn()],
+        outputs: [{ id: "audio", label: "Audio", type: "audio" }],
+        params: [],
+        engines: [
+          { id: "acestep", label: "Ace-Step 1.5 (local)", family: "music", default: true, params: [slider("seconds", "Length (s)", 5, 300, 1, 60), num("bpm", "BPM", 120, {}, 40, 240, 1), text("keyscale", "Key", "A minor"), sel("timesignature", "Time signature", ["2", "3", "4", "6"], "4", { advanced: true }), sel("language", "Language", ["en", "ko", "ja", "zh", "es", "fr", "de"], "en", { advanced: true }), sel("format", "Format", ["flac", "mp3", "opus"], "flac", { advanced: true }), slider("steps1", "Stage 1 steps", 1, 60, 1, 30, { advanced: true }), slider("steps2", "Stage 2 steps (0 = off)", 0, 60, 1, 20, { advanced: true }), slider("steps3", "Stage 3 steps (0 = off)", 0, 60, 1, 15, { advanced: true }), slider("cfg", "Guidance", 0, 10, 0.1, 1, { advanced: true }), seed] },
+          { id: "yue2", label: "YuE2 \u2014 text / cover music (local)", family: "music", params: [slider("seconds", "Length (s)", 10, 300, 1, 60), sel("format", "Format", ["flac", "mp3", "opus"], "flac", { advanced: true }), slider("temperature", "Temperature", 0.1, 2, 0.05, 1, { advanced: true }), slider("top_p", "Top-p", 0.1, 1, 0.01, 0.95, { advanced: true }), num("top_k", "Top-k", 100, { advanced: true }, 1, 500, 1), slider("repetition", "Repetition penalty", 1, 2, 0.01, 1.2, { advanced: true }), seed] },
+          { id: "minimax", label: "MiniMax Music 3 (local)", family: "music", params: [slider("seconds", "Length (s)", 5, 300, 1, 60), sel("format", "Format", ["flac", "mp3", "opus"], "flac", { advanced: true }), slider("steps1", "Steps", 1, 80, 1, 30, { advanced: true }), slider("cfg", "Guidance", 0, 10, 0.1, 1.7, { advanced: true }), seed] }
+        ],
+        description: "Songs and instrumentals. Style prompt (+ optional lyrics) in, audio out. Models: Settings \u2192 Music models."
+      },
+      {
+        id: "melody-editor",
+        title: "Melody Editor",
+        category: "Audio",
+        kind: "source",
+        inputs: [],
+        outputs: [P.textOut("abc", "Melody (ABC)")],
+        params: [text("melody", "melody", "", false, { advanced: true }), text("abc", "abc", "", false, { advanced: true })],
+        description: "Draw a melody on a piano roll, or record it from a MIDI keyboard. Wire it into YuE2 (Melody) \u2014 YuE2 then sings and arranges around your tune."
+      },
+      {
+        id: "comfy-workflow",
+        title: "ComfyUI Workflow",
+        category: "Workflow",
+        kind: "generate",
+        inputs: [P.textIn("prompt", "Prompt", true), P.imgIn("image", "Images", true, true), { id: "video", label: "Video", type: "video", optional: true }, P.seedIn()],
+        outputs: [P.imgOut("image", "Image"), { id: "video", label: "Video", type: "video" }],
+        params: [text("workflow", "Workflow JSON", "", true, { advanced: true }), text("prompt_target", "Prompt field", "", false, { advanced: true }), text("image_target", "Image 1 field", "", false, { advanced: true }), text("image2_target", "Image 2 field", "", false, { advanced: true }), text("video_target", "Video field", "", false, { advanced: true }), text("seed_target", "Seed field", "", false, { advanced: true }), { id: "seed", label: "Seed", control: { kind: "seed" }, default: -1, advanced: true }],
+        description: "Run any API-format ComfyUI workflow (video, LTX, H3, Wan\u2026). Load the JSON, pick which fields take the prompt / images / seed."
+      },
+      {
+        id: "video-generate",
+        title: "Video Generate",
+        category: "Video",
+        kind: "generate",
+        inputs: [P.textIn("prompt", "Prompt", false), P.imgIn("image", "First frame / references", true, true), P.imgIn("last", "Last frame", true), P.cardIn("H3 option cards"), P.loraIn(), { id: "assets", label: "Asset Library", type: "pipe", optional: true }, P.seedIn()],
+        outputs: [{ id: "video", label: "Video", type: "video" }, { id: "preview", label: "Live preview", type: "pipe" }],
+        params: [],
+        engines: [
+          { id: "h3", label: "MiniMax H3 \u2014 text / first-last frame (local)", family: "h3", default: true, params: h3Params(false) },
+          { id: "h3-ref", label: "MiniMax H3 \u2014 multi-reference (local)", family: "h3", params: h3Params(true) },
+          { id: "ltx25", label: "LTX 2.5 (local, with audio)", family: "ltx25", params: [sel("aspect", "Aspect ratio", [...ASPECTS, "auto"], "16:9"), megapixels(1), slider("seconds", "Length (s)", 2, 20, 1, 5), toggle("chain_last", "Several clips", true, { note: "separate prompts with ---: start each clip from the last frame of the one before" }), toggle("stitch", "Stitch clips into one video", true, { note: "Joins only the --- clips of this card. To join several cards, use Video Stitch." }), slider("steps", "Steps", 1, 40, 1, 12, { advanced: true }), slider("cfg", "Guidance", 0, 10, 0.1, 1, { advanced: true }), dyn("sampler", "Sampler", "samplers", "euler_ancestral", { advanced: true }), dyn("scheduler", "Scheduler", "schedulers", "linear_quadratic", { advanced: true }), text("stage2", "Stage-2 sigmas", "0.85, 0.7250, 0.4219, 0.0", false, { advanced: true }), ...loras("ltx25"), toggle("auto_prompt", "Auto Prompt", false, { note: "Write the prompt with the LLM before generating." }), seed] }
+        ],
+        description: "Text \u2192 video, or first/last frame \u2192 video (LTX 2.5). LTX 2.5 or MiniMax H3. Other models: ComfyUI Workflow node."
+      },
+      // ============================================================ Edit (runs in the browser)
+      edit("crop", "Crop", [num("x", "X %", 0, {}, 0, 100, 1), num("y", "Y %", 0, {}, 0, 100, 1), num("w", "Width %", 100, {}, 1, 100, 1), num("h", "Height %", 100, {}, 1, 100, 1)], "Cut out a rectangle (percent of the image)."),
+      edit("resize", "Resize", [sel("mode", "Mode", ["scale", "fit width", "fit height", "exact"], "scale"), slider("scale", "Scale", 0.1, 4, 0.05, 1, { when: (p) => p.mode === "scale" }), num("width", "Width", 1024, { when: (p) => p.mode === "fit width" || p.mode === "exact" }, 1, 8192, 1), num("height", "Height", 1024, { when: (p) => p.mode === "fit height" || p.mode === "exact" }, 1, 8192, 1)], "Change the pixel size."),
+      edit("blur", "Blur", [slider("radius", "Radius", 0, 50, 0.5, 4)], "Gaussian blur."),
+      edit("levels", "Levels", [slider("black", "Black point", 0, 254, 1, 0), slider("white", "White point", 1, 255, 1, 255), slider("gamma", "Gamma", 0.1, 3, 0.05, 1)], "Black / white point and gamma."),
+      edit("rotate-flip", "Rotate and flip", [sel("rotate", "Rotate", ["0", "90", "180", "270"], "0"), toggle("flip_h", "Flip horizontal"), toggle("flip_v", "Flip vertical")], "Rotate in 90\xB0 steps and mirror."),
+      edit("color-correct", "Color correction", [slider("brightness", "Brightness", 0, 2, 0.01, 1), slider("contrast", "Contrast", 0, 2, 0.01, 1), slider("saturation", "Saturation", 0, 3, 0.01, 1), slider("temperature", "Warmth", -100, 100, 1, 0)], "Brightness, contrast, saturation, warmth."),
+      edit("sharpen", "Sharpen", [slider("amount", "Amount", 0, 3, 0.05, 0.8)], "Unsharp-style sharpening."),
+      edit("grayscale", "Grayscale", [slider("amount", "Amount", 0, 1, 0.05, 1)], "Remove colour."),
+      edit("threshold", "Threshold", [slider("level", "Level", 0, 255, 1, 128)], "Pure black / white by brightness."),
+      edit("posterize", "Posterize", [slider("levels", "Levels", 2, 32, 1, 6)], "Reduce the number of tones."),
+      edit("hue-rotate", "Hue Rotate", [slider("degrees", "Degrees", -180, 180, 1, 30)], "Shift all colours around the wheel."),
+      edit("vignette", "Vignette", [slider("strength", "Strength", 0, 1, 0.05, 0.5), slider("softness", "Softness", 0.1, 1, 0.05, 0.6)], "Darken the corners."),
+      edit("pixelate", "Pixelate", [slider("size", "Block size", 2, 128, 1, 12)], "Blocky mosaic."),
+      edit("invert", "Invert", [], "Negative of the image."),
+      edit("channels", "Channels", [sel("channel", "Channel", ["red", "green", "blue", "alpha", "luminance"], "luminance")], "Pull one channel out as grayscale image + mask.", [P.imgIn()], [P.imgOut(), P.maskOut()]),
+      edit("blend", "Blend", [sel("mode", "Mode", ["normal", "multiply", "screen", "overlay", "darken", "lighten", "difference", "soft-light"], "normal"), slider("opacity", "Opacity", 0, 1, 0.05, 1)], "Put one image over another.", [P.imgIn("base", "Base"), P.imgIn("top", "Top"), P.maskIn("mask", "Mask", true)]),
+      edit("mask-grow", "Matte Grow/Shrink", [slider("amount", "Pixels (\u2212 shrink)", -64, 64, 1, 8), slider("feather", "Feather", 0, 64, 1, 0)], "Grow, shrink or soften a mask.", [P.maskIn()], [P.maskOut()]),
+      edit("invert-mask", "Invert Mask", [], "Swap black and white in a mask.", [P.maskIn()], [P.maskOut()]),
+      {
+        id: "color-palette",
+        title: "Color palette",
+        category: "Edit",
+        kind: "edit",
+        inputs: [P.imgIn()],
+        outputs: [P.textOut("text", "Colors")],
+        params: [slider("count", "Colors", 2, 12, 1, 5)],
+        description: "Dominant colours as hex text."
+      },
+      {
+        id: "extract-frame",
+        title: "Extract Video Frame",
+        category: "Edit",
+        kind: "edit",
+        inputs: [{ id: "video", label: "Video", type: "video" }],
+        outputs: [P.imgOut()],
+        params: [slider("position", "Position %", 0, 100, 1, 100)],
+        description: "Grab one frame (default: last)."
+      },
+      {
+        id: "painter",
+        title: "Painter",
+        category: "Edit",
+        kind: "edit",
+        inputs: [P.imgIn("image", "Image", true)],
+        outputs: [P.imgOut("image", "Result"), P.maskOut()],
+        params: [num("width", "Canvas width", 1024, {}, 64, 4096, 8), num("height", "Canvas height", 1024, {}, 64, 4096, 8)],
+        description: "Draw on an image or paint a mask. Double-click the preview to open the editor."
+      },
+      // ============================================================ Utility
+      // ---------------------------------------------------------------- cards (small settings blocks you wire in)
+      {
+        id: "lora-card",
+        title: "LoRA",
+        category: "Cards",
+        kind: "source",
+        inputs: [{ id: "lora_in", label: "More LoRAs", type: "lora", optional: true, multi: true }],
+        outputs: [{ id: "lora", label: "LoRA", type: "lora" }],
+        params: [dyn("lora", "LoRA", "loras:all", "none"), slider("strength", "Strength", -2, 2, 0.05, 1)],
+        description: "One LoRA. Wire it into any image or video node \u2014 chain several cards to stack LoRAs."
+      },
+      {
+        id: "h3-turbo",
+        title: "H3 Turbo \xB7 7+1",
+        category: "Cards",
+        kind: "source",
+        inputs: [],
+        outputs: [{ id: "card", label: "Turbo", type: "pipe" }],
+        params: [
+          { id: "turbo", label: "Turbo", control: { kind: "select", options: ["pdd", "larryvrh", "lightx2v", "none"], labels: { pdd: "Turbo LoRA (Basic)", larryvrh: "Turbo LoRA (larryvrh)", lightx2v: "SLA Turbo (lightx2v)", none: "None" } }, default: "pdd" },
+          dyn("turbo_lora", "Turbo LoRA (first / last frame)", "loras:h3", "none", { when: (p) => p.turbo !== "none" }),
+          dyn("turbo_lora_ref", "Turbo LoRA (reference)", "loras:h3turbo", "none", { when: (p) => p.turbo !== "none" }),
+          slider("turbo_strength", "Turbo strength", 0, 2, 0.05, 1, { when: (p) => p.turbo !== "none" }),
+          slider("turbo_steps", "Turbo steps", 1, 16, 1, 8, { advanced: true, when: (p) => p.turbo !== "none" }),
+          toggle("hires", "Split Sigma", true, { when: (p) => p.turbo === "pdd" || p.turbo === "none", help: "The whole schedule is the Turbo step (Turbo LoRA 4, 6, 8 \u2026 steps; Turbo None = an 8-step checkpoint): LOW + HIGH = Turbo step. LOW Sigma steps run small, the HIGH Sigma steps run after the latent upscale at Final MP (HIGH 1 is recommended)." }),
+          { id: "hires_upscaler", label: "Upscaler", control: { kind: "select", options: ["h3", "tiled"], labels: { h3: "H3 Latent Upscaler", tiled: "H3 Latent Upscale Tiled (TJ)" } }, default: "h3", when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires },
+          { ...num("hires_high_steps", "HIGH Sigma step (1 recommended; LOW = Turbo step \u2212 HIGH)", 1, { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires }, 1, 15, 1), info: { text: "HIGH Sigma: {n} step(s) run after the latent upscale at Final MP; LOW = Turbo step \u2212 HIGH. Tiled is slow, so HIGH 1 is recommended.", calc: (v) => Math.max(1, Math.round(Number(v)) || 1) } },
+          slider("hires_start_mp", "Start size (MP)", 0.2, 1, 0.05, 0.7, { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_upscaler !== "tiled" }),
+          slider("hires_final_mp", "Final size (MP)", 0.4, 3, 0.05, 1.6, { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_upscaler !== "tiled" }),
+          { id: "hires_tiled_up", label: "Latent upscale", control: { kind: "select", options: ["neural", "bicubic", "trilinear"], labels: { neural: "Neural (trained upscaler)", bicubic: "Bicubic (plain interpolation)", trilinear: "Trilinear (plain interpolation)" } }, default: "neural", when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_upscaler === "tiled" },
+          slider("hires_tiled_start_mp", "Start size (MP)", 0.2, 1, 0.05, 0.5, { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_upscaler === "tiled" }),
+          slider("hires_tiled_final_mp", "Final size (MP)", 1, 8.5, 0.1, 2, { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_upscaler === "tiled" }),
+          { id: "hires_last", label: "Split Sigma last step model", control: { kind: "select", options: ["same", "fixed"], labels: { same: "Same as generation", fixed: "Fixed model" } }, default: "same", when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires },
+          dyn("hires_last_model", "Split Sigma last step model (none = One Studio setting)", "h3unets", "none", { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_last === "fixed" }),
+          toggle("hires_no_opt", "Bypass H3 Memory Optimization on the last step", false, { advanced: true, when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires }),
+          num("hires_chunk_rows", "Last step chunk rows", 2048, { advanced: true, when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && !p.hires_no_opt }, 256, 16384, 256)
+        ],
+        description: "H3 speed-up: Turbo LoRA and Split Sigma (run the first steps small, scale the latent up, run the rest at full size). Upscaler A: H3 Latent Upscaler (the usual way, last step on the whole picture; 1.6 MP is its sweet spot on 16 GB). Upscaler B: H3 Latent Upscale Tiled (TJ) (new; upscale and last step in one node, in tiles; Final MP 1.0 \u2013 8.5; needs the ComfyUI-Tiled-Minimax-H3-Suite pack). Wire into Video Generate \u2192 H3 option cards."
+      },
+      {
+        id: "moss-bboxes",
+        title: "Moss Boxes (R2I)",
+        category: "Cards",
+        kind: "source",
+        inputs: [P.imgIn("image", "Background (optional)", true)],
+        outputs: [{ id: "card", label: "Boxes", type: "pipe" }],
+        params: [
+          num("width", "Canvas width (px)", 1024, {}, 256, 4096, 16),
+          num("height", "Canvas height (px)", 1024, {}, 256, 4096, 16),
+          text("characters", "Characters (box numbers, e.g. 1, 3)", ""),
+          text("boxes", 'Boxes (JSON \u2014 edit with "Edit boxes")', "[]", true, { advanced: true })
+        ],
+        description: "Draw boxes on a canvas: each is an OBJECT or exact TEXT. Wire into Image Generate \u2192 Moss Image R2I. Draw the background first, foreground last."
+      },
+      {
+        id: "video-preview",
+        title: "Generation Video Preview (live)",
+        category: "Cards",
+        kind: "source",
+        inputs: [{ id: "video", label: "Video Generate \u2192 Live preview", type: "pipe", optional: true }],
+        outputs: [],
+        params: [
+          num("max_resolution", "Preview max size (px, 0 = full)", 1024, { advanced: true }, 0, 8192, 8),
+          num("jpeg_quality", "JPEG quality", 85, { advanced: true }, 30, 100, 1),
+          num("preview_frames", "Frames per preview (1 = still)", 243, { advanced: true }, 1, 1024, 1),
+          num("preview_fps", "Preview FPS", 12, { advanced: true }, 1, 60, 1),
+          dyn("tiny_vae", "Tiny VAE (auto = the one of the model)", "tinyvaes+auto", "auto", { advanced: true }),
+          toggle("with_audio", "Preview with audio", false, { note: "H3: decodes the audio each step", advanced: true })
+        ],
+        description: "Shows the video while it is being generated. Put it below a Video Generate card and wire the Live preview output of that card into it."
+      },
+      {
+        id: "clip-continuity",
+        title: "Continuity between clips",
+        category: "Cards",
+        kind: "source",
+        inputs: [{ id: "video", label: "Previous video", type: "video" }],
+        outputs: [{ id: "card", label: "Continuity", type: "pipe" }],
+        params: [{ id: "mode", label: "Continue from the previous video", control: { kind: "select", options: ["lastframe", "latent"], labels: { lastframe: "Last frame \u2192 first frame", latent: "Latent (One-Take, H3 only)" } }, default: "lastframe" }],
+        description: "Chain Video Generate cards: wire the Video output of the previous card in, and this card into the option cards of the next card. The next clip starts from the last frame (H3 and LTX) or from the saved latent (H3 One-Take; the previous card must have run in this session)."
+      },
+      {
+        id: "h3-speed",
+        title: "H3 Speed & Attention",
+        category: "Cards",
+        kind: "source",
+        inputs: [],
+        outputs: [{ id: "card", label: "Speed", type: "pipe" }],
+        params: [
+          sel("attn_backend", "Attention backend", ["none", "ck", "sage", "solattn_kijai", "sla"], "none"),
+          sel("attn_forward", "Attention forward patch", ["none", "memeff_sage", "solattn_sag"], "none"),
+          sel("optimizer", "H3 optimizer", ["none", "memory", "memory_sparse"], "none"),
+          sel("block_cache", "Block cache", ["none", "fbcache"], "none"),
+          toggle("spectrum", "Spectrum", false),
+          toggle("fused_mod", "Fused modulation", false),
+          slider("shift_video", "Shift (video)", 1, 20, 0.5, 12, { advanced: true }),
+          slider("shift_audio", "Shift (audio)", 1, 10, 0.5, 3, { advanced: true })
+        ],
+        description: "H3 attention backends, memory optimiser, block cache, Spectrum and sigma shift."
+      },
+      {
+        id: "h3-refmod",
+        title: "H3 RefMod",
+        category: "Cards",
+        kind: "source",
+        inputs: [],
+        outputs: [{ id: "card", label: "RefMod", type: "pipe" }],
+        params: [
+          slider("retention", "Retention", 0, 1, 0.05, 1),
+          ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => [dyn(`mod_${i}`, `Mod ${i}`, "refmods", "none", i > 2 ? { advanced: true } : {}), slider(`strength_${i}`, `Strength ${i}`, 0, 1, 0.05, 1, i > 2 ? { advanced: true } : {}), slider(`copies_${i}`, `Copies ${i}`, 1, 10, 1, 1, i > 2 ? { advanced: true } : {})])
+        ],
+        description: "Add saved reference mods (ComfyUI-MiniMaxH3Mod) on top of the references of an H3 multi-reference clip. A mod must be registered in the Asset tab (Mods) first. Wire it into the cards port of the Video card."
+      },
+      {
+        id: "h3-audiolock",
+        title: "H3 Audio Lock",
+        category: "Cards",
+        kind: "source",
+        inputs: [{ id: "audio", label: "Audio", type: "audio" }],
+        outputs: [{ id: "card", label: "Audio lock", type: "pipe" }],
+        params: [sel("lock_mode", "Mode", ["lock", "remix"], "lock"), slider("lock_strength", "Strength (remix)", 0, 1, 0.05, 0.5, { when: (p) => p.lock_mode === "remix" }), sel("lock_fit", "If the audio is shorter", ["pad_silence", "loop", "none"], "pad_silence")],
+        description: "Make H3 use your audio (voice / music) instead of generating its own; each clip gets its own slice."
+      },
+      {
+        id: "asset-library",
+        title: "Asset Library",
+        category: "Cards",
+        kind: "source",
+        inputs: [],
+        outputs: [P.imgOut("image", "Images"), P.textOut("mentions", "@names"), { id: "assets", label: "For H3", type: "pipe" }],
+        params: [text("project", "Project id", ""), text("ids", "Asset ids", "")],
+        description: "Pick characters, places and props from your reference library. Write @name in the prompt; H3 Reference resolves it."
+      },
+      // ---------------------------------------------------------------- post-processing (one card per step, video in → video out)
+      ...(() => {
+        const fpsParam = num("fps", "Source frame rate (fps, 0 = detect)", 0, { advanced: true }, 0, 240, 1);
+        const previewParam = num("preview_frames", "Test on the first N frames (0 = whole video)", 0, { advanced: true }, 0, 600, 1);
+        const vin = [{ id: "video", label: "Video", type: "video" }], vout = [{ id: "video", label: "Video", type: "video" }];
+        const withPrompt = (n2) => ({ ...n2, inputs: [...n2.inputs, P.textIn("prompt", "Prompt (Latent Upscale / LTX 2.5 Upscale)", true), P.loraIn()] });
+        const pp = (id, title, params, description, engines) => ({ id, title, category: "Postprocess", kind: "generate", inputs: vin, outputs: vout, params: engines ? params : [...params, fpsParam, previewParam], engines: engines?.map((e) => ({ ...e, params: [...e.params ?? [], fpsParam, previewParam] })), description });
+        const rtxP = (pre, whenOk = () => true) => [
+          sel(`${pre}mode`, "Size by", ["scale", "short", "long", "wh"], "scale", { when: whenOk }),
+          slider(`${pre}scale`, "Scale", 1, 4, 0.25, 2, { when: (p) => whenOk(p) && p[`${pre}mode`] === "scale" }),
+          num(`${pre}short`, "Short edge px", 1080, { when: (p) => whenOk(p) && p[`${pre}mode`] === "short" }, 8, 8192, 8),
+          num(`${pre}long`, "Long edge px", 1920, { when: (p) => whenOk(p) && p[`${pre}mode`] === "long" }, 8, 8192, 8),
+          num(`${pre}w`, "Width", 1920, { when: (p) => whenOk(p) && p[`${pre}mode`] === "wh" }, 8, 8192, 8),
+          num(`${pre}h`, "Height", 1080, { when: (p) => whenOk(p) && p[`${pre}mode`] === "wh" }, 8, 8192, 8),
+          sel(`${pre}anchor`, "Crop anchor", ["center", "left", "right", "top", "bottom"], "center", { advanced: true, when: (p) => whenOk(p) && p[`${pre}mode`] === "wh" }),
+          sel(`${pre}quality`, "Quality", ["LOW", "MEDIUM", "HIGH", "ULTRA"], "ULTRA", { when: whenOk })
+        ];
+        return [
+          pp("pp-deblur", "Deblur (RTX)", [sel("strength", "Strength", ["LOW", "MEDIUM", "HIGH", "ULTRA"], "MEDIUM")], "NVIDIA RTX Deblur on every frame."),
+          pp("pp-denoise", "Denoise (RTX)", [sel("strength", "Strength", ["LOW", "MEDIUM", "HIGH", "ULTRA"], "MEDIUM")], "NVIDIA RTX Denoise on every frame."),
+          withPrompt(pp("pp-upscale", "Video Upscale", [], "Enlarge a video: Latent Upscale (Use H3), FlashVSR, ReCaVSR, RelayVSR, LTX 2.5 Upscale, RTX VSR or an upscale model; optional second RTX pass. The two latent methods take the prompt from the Prompt input, else from the clip itself (a clip made by Video Generate keeps its prompt).", [
+            { id: "h3lat", label: "Latent Upscale (Use H3)", family: "post", params: [
+              { id: "h3_turbo", label: "Turbo", control: { kind: "select", options: ["pdd", "none"], labels: { pdd: "Turbo LoRA (Basic)", none: "None (8-step checkpoint)" } }, default: "pdd" },
+              dyn("h3_pdd_file", "Turbo LoRA (Basic)", "loras:h3", "none", { when: (p) => p.h3_turbo !== "none" && p.h3_kind !== "ref" }),
+              dyn("h3_pdd_file_ref", "Turbo LoRA (Reference)", "loras:h3", "none", { when: (p) => p.h3_turbo !== "none" && p.h3_kind === "ref" }),
+              slider("h3_pdd_strength", "lora strength", 0, 2, 0.05, 1, { when: (p) => p.h3_turbo !== "none" }),
+              { id: "h3_kind", label: "Clip type", control: { kind: "select", options: ["fl", "ref"], labels: { fl: "First / Last frame", ref: "Reference" } }, default: "fl" },
+              { id: "h3_last", label: "Model", control: { kind: "select", options: ["same", "fixed"], labels: { same: "Same as generation", fixed: "Fixed model" } }, default: "same" },
+              dyn("h3_last_model", 'Fixed model (none = One Studio setting "UNET - Split Sigma last step")', "h3unets", "none", { when: (p) => p.h3_last === "fixed" }),
+              { id: "h3_upscaler", label: "Upscaler", control: { kind: "select", options: ["h3", "tiled"], labels: { h3: "H3 Latent Upscaler", tiled: "H3 Latent Upscale Tiled (TJ)" } }, default: "h3" },
+              { id: "h3_tiled_up", label: "Latent upscale", control: { kind: "select", options: ["neural", "bicubic", "trilinear"], labels: { neural: "Neural (trained upscaler)", bicubic: "Bicubic (plain interpolation)", trilinear: "Trilinear (plain interpolation)" } }, default: "neural", when: (p) => p.h3_upscaler === "tiled" },
+              num("h3_steps", "Turbo step (the step count this clip was made with: 4, 6, 8 ...)", 8, {}, 2, 16, 1),
+              { ...num("h3_high_steps", "HIGH Sigma step (1 recommended)", 1, {}, 1, 15, 1), info: { text: "Schedule: LOW {n} + HIGH. The clip is upscaled, then only the HIGH steps are sampled (refine). Tiled is slow, so HIGH 1 is recommended.", calc: (v) => Math.max(1, Math.round(Number(v)) || 1) } },
+              toggle("h3_no_opt", "Bypass H3 Memory Optimization", false),
+              slider("h3_final_mp", "Final MP", 0.4, 3, 0.05, 1.6, { when: (p) => p.h3_upscaler !== "tiled" }),
+              slider("h3_tiled_final_mp", "Final MP", 1, 8.5, 0.1, 2, { when: (p) => p.h3_upscaler === "tiled" }),
+              num("h3_chunk_rows", "Activation chunk rows", 2048, { advanced: true }, 256, 16384, 256),
+              toggle("h3_split", "Split mode (long clips)", false, { note: "cut a long clip into pieces, upscale each on its own queue turn, then join them" }),
+              { id: "h3_split_mode", label: "Split mode", control: { kind: "select", options: ["seconds", "count"], labels: { seconds: "By seconds", count: "By count" } }, default: "seconds", when: (p) => !!p.h3_split },
+              num("h3_split_sec", "Seconds per piece (0 = whole clip)", 5, { when: (p) => !!p.h3_split && p.h3_split_mode !== "count" }, 0, 600, 1),
+              num("h3_split_cnt", "Piece count (1 = whole clip)", 2, { when: (p) => !!p.h3_split && p.h3_split_mode === "count" }, 1, 40, 1),
+              toggle("h3_audio", "The clip has sound", true, { note: "carry it into the result", advanced: true }),
+              seed
+            ] },
+            { id: "flashvsr", label: "FlashVSR", family: "post", default: true, params: [
+              sel("fv_model", "Model", ["FlashVSR-v1.1", "FlashVSR"], "FlashVSR-v1.1"),
+              sel("fv_mode", "Mode", ["tiny", "tiny-long", "full"], "tiny"),
+              slider("fv_scale", "Scale", 2, 4, 1, 2),
+              toggle("fv_color", "Colour fix", true),
+              num("fv_tile", "Tile size", 384, { advanced: true }, 64, 2048, 32),
+              num("fv_overlap", "Tile overlap", 32, { advanced: true }, 0, 512, 8),
+              num("fv_seed", "Seed", 42, { advanced: true }),
+              toggle("two_pass", "2nd pass with RTX VSR", false),
+              ...rtxP("p2_", (p) => !!p.two_pass)
+            ] },
+            { id: "recavsr", label: "ReCaVSR", family: "post", params: [
+              dyn("rc_transformer", "Transformer (models/recavsr; none = the first one found)", "recavsr", "none"),
+              slider("rc_scale", "Scale (\xD7)", 0.5, 8, 0.25, 2),
+              sel("rc_color", "Color fix", ["none", "adain", "wavelet"], "wavelet"),
+              sel("rc_decoder", "Decoder", ["flashdecoder", "vae"], "flashdecoder"),
+              dyn("rc_vae", "Wan 2.2 VAE (only for Decoder = vae)", "vaes", "none", { when: (p) => p.rc_decoder === "vae" }),
+              sel("rc_kernels", "Kernels", ["fast", "exact"], "fast", { advanced: true }),
+              sel("rc_encoder", "Encoder", ["auto", "hevc nvenc", "h264 nvenc", "h264"], "auto", { advanced: true }),
+              toggle("rc_kv", "KV offload", false, { advanced: true }),
+              num("rc_seed", "Seed", 42, { advanced: true }),
+              toggle("two_pass", "2nd pass with RTX VSR", false),
+              ...rtxP("p2_", (p) => !!p.two_pass)
+            ] },
+            { id: "relayvsr", label: "RelayVSR", family: "post", params: [
+              dyn("rl_unet", "RelayVSR UNET (none = the x2 model)", "relayvsr_unets", "none"),
+              dyn("rl_vae", "RelayVSR VAE (the same x as the UNET; none = the x2 VAE)", "relayvsr_vaes", "none"),
+              num("rl_seed", "Seed", 42, { advanced: true }),
+              toggle("two_pass", "2nd pass with RTX VSR", false),
+              ...rtxP("p2_", (p) => !!p.two_pass)
+            ] },
+            { id: "ltx", label: "LTX 2.5 Upscale", family: "post", params: [
+              slider("ltx_steps", "Steps", 1, 20, 1, 4),
+              slider("ltx_denoise", "Denoise", 0.05, 1, 0.05, 0.15),
+              dyn("ltx_sampler", "Sampler", "samplers", "euler_ancestral"),
+              dyn("ltx_scheduler", "Scheduler", "schedulers", "simple"),
+              { id: "split_mode", label: "Split mode", control: { kind: "select", options: ["off", "seconds", "count"], labels: { off: "Off (one pass)", seconds: "By seconds", count: "By count" } }, default: "off" },
+              num("split_value", "Seconds per piece / number of pieces", 5, { when: (p) => p.split_mode !== "off" }, 1, 600, 1),
+              toggle("two_pass", "2-pass", false, { note: "run RTX VSR (TJ) on the result" }),
+              ...rtxP("p2_", (p) => !!p.two_pass),
+              seed
+            ] },
+            { id: "rtx", label: "RTX VSR (TJ)", family: "post", params: rtxP("rtx_") },
+            { id: "model", label: "Model", family: "post", params: [dyn("model_name", "Model", "upscalers", "none"), toggle("two_pass", "2nd pass with RTX VSR", false), ...rtxP("p2_", (p) => !!p.two_pass)] }
+          ])),
+          pp("pp-skin", "Skin Retouch", [slider("evenness", "Evenness", 0, 1, 0.01, 0.3), slider("smoothing", "Smoothing", 0, 1, 0.01, 0.2), slider("redness", "Redness", 0, 1, 0.01, 0), slider("shine", "Shine", 0, 1, 0.01, 0), sel("blemish", "Blemish fix", ["off", "subtle", "strong"], "off"), toggle("preserve", "Keep moles / scars", true, { advanced: true }), slider("microtexture", "Micro-texture", 0, 3, 0.05, 0, { advanced: true })], "Non-generative skin evening, de-shine and blemish fix."),
+          pp("pp-grain", "Film Grain", [slider("amount", "Amount", 0, 1, 0.01, 0.25), slider("size", "Size", 0.3, 3, 0.05, 1), slider("color", "Colour grain", 0, 1, 0.01, 0), slider("lum_bias", "Shadow bias", 0, 1, 0.01, 0), sel("noise", "Noise", ["smooth", "grainy"], "smooth")], "Add film grain (ComfyUI core GLSL shader)."),
+          pp("pp-interpolate", "Frame Interpolation", [slider("target_fps", "Target FPS", 24, 120, 1, 48), slider("scale", "Flow scale", 0.25, 2, 0.25, 1, { advanced: true }), text("model_name", "RIFE model", "flownet.pkl", false, { advanced: true }), num("batch", "Batch size", 8, { advanced: true }, 1, 64, 1), toggle("fp16", "FP16", true, { advanced: true })], "RIFE: smooth motion by adding in-between frames."),
+          pp("pp-resize", "Video Resize", [sel("mode", "Mode", ["Long side", "Short side", "Ratio", "Mega Pixel", "Width x Height"], "Long side"), num("target_px", "Target px", 1920, { when: (p) => p.mode === "Long side" || p.mode === "Short side" }, 8, 16384, 2), num("ratio_w", "Ratio W", 16, { when: (p) => p.mode === "Ratio" }, 1, 64, 1), num("ratio_h", "Ratio H", 9, { when: (p) => p.mode === "Ratio" }, 1, 64, 1), slider("megapixels", "Megapixels", 0.1, 8, 0.1, 1, { when: (p) => p.mode === "Mega Pixel" }), num("width", "Width", 1280, { when: (p) => p.mode === "Width x Height" }, 8, 16384, 2), num("height", "Height", 720, { when: (p) => p.mode === "Width x Height" }, 8, 16384, 2), sel("crop", "Fit", ["crop", "stretch"], "crop", { when: (p) => p.mode === "Width x Height" }), sel("method", "Resampling", ["lanczos", "bilinear", "bicubic", "area", "nearest-exact"], "lanczos", { advanced: true })], "Change the video size or aspect ratio."),
+          {
+            id: "face-refine",
+            title: "Face Refine (H3)",
+            category: "Postprocess",
+            kind: "generate",
+            inputs: [{ id: "video", label: "Video", type: "video" }, P.textIn("prompt", "Prompt", true), P.imgIn("image", "Face references", true, true), P.cardIn("H3 option cards"), P.loraIn(), P.seedIn()],
+            outputs: vout,
+            params: [
+              dyn("detector", "Face detector", "facedetectors", "none"),
+              dyn("fallback", "Fallback detector", "facedetectors", "none", { advanced: true }),
+              sel("select", "Which face", ["largest_face", "smallest_face", "left_most", "right_most", "top_most", "bottom_most", "centre_most", "detector_score", "manual"], "largest_face"),
+              text("picks", "Picked faces (manual)", "", false, { when: (p) => p.select === "manual" }),
+              text("pick_mode", "Pick mode", "shots", false, { advanced: true, when: () => false }),
+              num("fr_start", "Start (sec)", 0, {}, 0, 3600, 0.5),
+              num("fr_length", "Length (sec, 0 = all)", 0, {}, 0, 3600, 0.5),
+              slider("denoise", "Redraw strength", 0.05, 1, 0.05, 0.4),
+              slider("confidence", "Detect confidence", 0.05, 1, 0.05, 0.35, { advanced: true }),
+              slider("crop_factor", "Crop factor", 1, 6, 0.1, 2.5, { advanced: true }),
+              sel("canvas_mode", "Canvas", ["auto_capped_768", "auto_no_downscale", "manual"], "auto_capped_768", { advanced: true }),
+              num("canvas_w", "Canvas W", 768, { advanced: true, when: (p) => p.canvas_mode === "manual" }, 64, 2048, 32),
+              num("canvas_h", "Canvas H", 768, { advanced: true, when: (p) => p.canvas_mode === "manual" }, 64, 2048, 32),
+              num("smooth", "Smooth window", 21, { advanced: true }, 1, 99, 2),
+              toggle("cuts", "Detect scene cuts", false, { advanced: true }),
+              slider("cut_threshold", "Cut threshold", 1, 10, 0.5, 3, { advanced: true, when: (p) => !!p.cuts }),
+              toggle("identity", "Follow the same person", true, { advanced: true }),
+              slider("identity_threshold", "Identity threshold", 0.1, 0.9, 0.01, 0.45, { advanced: true }),
+              sel("identity_model", "Identity model", ["insightface", "clip_vision", "ccip"], "insightface", { advanced: true }),
+              slider("mul_small", "Small face \xD7", 0, 2, 0.05, 1, { advanced: true }),
+              slider("mul_large", "Large face \xD7", 0, 2, 0.05, 0.35, { advanced: true }),
+              slider("px_small", "Small face px", 8, 200, 1, 30, { advanced: true }),
+              slider("px_large", "Large face px", 20, 600, 1, 120, { advanced: true }),
+              slider("steps", "Steps (no turbo)", 1, 30, 1, 8, { advanced: true }),
+              dyn("sampler", "Sampler", "samplers", "euler", { advanced: true }),
+              dyn("scheduler", "Scheduler", "schedulers", "simple", { advanced: true }),
+              sel("paste", "Paste back", ["face_only", "face_ellipse", "full_crop"], "face_only", { advanced: true }),
+              slider("feather", "Feather", 0, 64, 1, 6, { advanced: true }),
+              slider("colour", "Colour match", 0, 1, 0.05, 1, { advanced: true }),
+              slider("blend", "Blend", 0, 1, 0.05, 1, { advanced: true }),
+              sel("undetected", "Frames without a face", ["fade_out", "skip", "composite_anyway"], "fade_out", { advanced: true }),
+              seed
+            ],
+            description: "Redraw small faces in a finished H3 clip: track \u2192 crop \u2192 H3 redraw \u2192 stitch back. Needs ComfyUI-H3-FaceRefine."
+          },
+          {
+            id: "h3-image",
+            title: "Image Generate (H3)",
+            category: "Image",
+            kind: "generate",
+            inputs: [P.textIn(), P.imgIn("image", "Reference images (optional)", true, true), { id: "assets", label: "Asset Library", type: "pipe", optional: true }, P.loraIn(), P.seedIn()],
+            outputs: [P.imgOut(), { id: "preview", label: "Live preview", type: "pipe" }],
+            params: [
+              sel("aspect", "Aspect ratio", ASPECTS, "1:1"),
+              slider("official_mp", "Size (MP, multiples of 32)", 0.25, 16, 0.25, 16),
+              slider("steps", "Steps", 1, 30, 1, 6),
+              autoEnhance,
+              dyn("sampler", "Sampler", "samplers", "euler", { advanced: true }),
+              dyn("scheduler", "Scheduler", "schedulers", "simple", { advanced: true }),
+              slider("cfg", "CFG", 0, 10, 0.1, 1, { advanced: true }),
+              toggle("shift_on", "Use Shift", false, { note: "H3 Sigma Shift (off = the model own shift)", advanced: true }),
+              slider("shift", "Shift", 0.01, 12, 0.01, 3, { advanced: true, when: (p) => !!p.shift_on }),
+              toggle("prompt_weight", "H3 prompt weight", true, { note: "Text to Image: a black 1024x1024 reference image 0 makes the prompt work better", advanced: true }),
+              slider("ref_mp", "Reference image size (MP, 0 = as uploaded)", 0, 4, 0.25, 1, { advanced: true }),
+              seed
+            ],
+            description: "A still image from the official MiniMax H3 Image model \u2014 text to image, or add reference images (up to 9) or an Asset Library card (For H3 output; @names become <Picture N>) for reference to image. The prompt format follows the mode (T2I / R2I)."
+          },
+          {
+            id: "character-sheet",
+            title: "Character Sheet",
+            category: "Image",
+            kind: "generate",
+            inputs: [P.imgIn("image", "Character reference", false, true), P.textIn("prompt", "Prompt (optional)", true), P.loraIn(), P.seedIn()],
+            outputs: [P.imgOut("image", "Sheet"), { id: "video", label: "Turnaround video", type: "video" }],
+            params: [
+              sel("aspect", "Aspect ratio", ["3:4", "9:16", "1:1", "16:9", "4:3"], "3:4"),
+              megapixels(0.9),
+              text("frames", "Frames for the 8 cells", "7, 22, 37, 52, 67, 82, 107, 118"),
+              toggle("save_frames", "Also save each frame", false, { advanced: true }),
+              toggle("latent_up", "Cheap first pass + latent upscale", false, { advanced: true }),
+              slider("first_mp", "First pass size (MP)", 0.2, 1, 0.05, 0.36, { advanced: true, when: (p) => !!p.latent_up }),
+              slider("pass2", "Second pass steps", 3, 5, 1, 3, { advanced: true, when: (p) => !!p.latent_up }),
+              sel("deblur", "RTX Deblur", ["none", "LOW", "MEDIUM", "HIGH", "ULTRA"], "none", { advanced: true }),
+              toggle("rtx", "RTX VSR", false, { advanced: true }),
+              toggle("supersample", "Scale back down", false, { note: "supersample", advanced: true, when: (p) => !!p.rtx }),
+              sel("ref_size", "Reference size", ["max", "match"], "max", { advanced: true }),
+              num("max_dim", "Sheet max size px", 2048, { advanced: true }, 512, 8192, 64),
+              seed
+            ],
+            description: "H3 reference-to-video turnaround (front / back / profile / \xBE / expressions) assembled into a model sheet."
+          }
+        ];
+      })(),
+      {
+        id: "ltx-director",
+        title: "LTX Director (timeline)",
+        category: "Video",
+        kind: "generate",
+        inputs: [P.textIn("prompt", "Overall prompt", false), P.imgIn("image", "Images (in time order)", true, true), { id: "audio", label: "Audio (custom track)", type: "audio", optional: true }, { id: "video", label: "Motion video (guide)", type: "video", optional: true }, P.loraIn(), P.seedIn()],
+        outputs: [{ id: "video", label: "Video", type: "video" }],
+        params: [
+          text("beats", "Beats \u2014 one per line:  start-end: prompt  (seconds)", "", true),
+          text("image_times", "Image times (s), in the order connected", "0"),
+          toggle("last_at_end", "Pin the last image to the end", false),
+          num("audio_start", "Audio starts at (s)", 0, {}, 0, 60, 0.1),
+          num("motion_start", "Motion video starts at (s)", 0, {}, 0, 60, 0.1),
+          slider("motion_strength", "Motion strength", 0, 1, 0.05, 1),
+          sel("aspect", "Aspect ratio", [...ASPECTS, "auto"], "16:9"),
+          megapixels(1),
+          slider("seconds", "Length (s)", 2, 20, 1, 8),
+          slider("steps", "Steps", 1, 40, 1, 12, { advanced: true }),
+          slider("cfg", "Guidance", 0, 10, 0.1, 1, { advanced: true }),
+          dyn("sampler", "Sampler", "samplers", "euler_ancestral", { advanced: true }),
+          dyn("scheduler", "Scheduler", "schedulers", "linear_quadratic", { advanced: true }),
+          text("stage2", "Stage-2 sigmas", "0.85, 0.7250, 0.4219, 0.0", false, { advanced: true }),
+          seed
+        ],
+        description: "LTX 2.5 with a timeline: a different prompt for each moment, and images pinned at chosen times."
+      },
+      {
+        id: "video-refine",
+        title: "Video Edit (LTX 2.5 refine)",
+        category: "Video",
+        kind: "generate",
+        inputs: [{ id: "video", label: "Video", type: "video" }, P.textIn("prompt", "Prompt", true), P.loraIn(), P.seedIn()],
+        outputs: [{ id: "video", label: "Video", type: "video" }],
+        params: [slider("steps", "Steps", 1, 20, 1, 4), slider("denoise", "Change amount", 0.05, 1, 0.05, 0.15), text("negative", "Negative prompt", "bad anatomy, inconsistent look, low resolution,", true, { advanced: true }), dyn("sampler", "Sampler", "samplers", "euler_ancestral", { advanced: true }), dyn("scheduler", "Scheduler", "schedulers", "simple", { advanced: true }), seed],
+        description: "Re-render an existing clip with LTX 2.5: 2\xD7 latent upscale + a light, prompt-guided refine (keeps the sound)."
+      },
+      {
+        id: "video-audio",
+        title: "Add Audio to Video",
+        category: "Video",
+        kind: "generate",
+        inputs: [{ id: "video", label: "Video", type: "video" }, { id: "audio", label: "Audio", type: "audio" }],
+        outputs: [{ id: "video", label: "Video", type: "video" }],
+        params: [slider("start", "Start the audio at (s)", 0, 120, 0.5, 0)],
+        description: "Replace a video\u2019s sound with an audio track (for example from Music Generate)."
+      },
+      {
+        id: "scene-detect",
+        title: "Scene Detect",
+        category: "Video",
+        kind: "generate",
+        inputs: [{ id: "video", label: "Video", type: "video" }],
+        outputs: [P.textOut()],
+        params: [slider("threshold", "Sensitivity (lower = more cuts)", 0.05, 0.95, 0.05, 0.3)],
+        description: "Find the cuts in a video (ITDA ONE STUDIO). The times come out as text."
+      },
+      {
+        id: "beat-detect",
+        title: "Beat Detect",
+        category: "Audio",
+        kind: "generate",
+        inputs: [{ id: "media", label: "Audio / video", type: "any" }],
+        outputs: [P.textOut()],
+        params: [],
+        description: "Find the tempo and beat times of a song or video (ITDA ONE STUDIO). Needs librosa on the server."
+      },
+      {
+        id: "video-bridge",
+        title: "Transition Bridge",
+        category: "Video",
+        kind: "generate",
+        inputs: [{ id: "a", label: "Clip A (before)", type: "video" }, { id: "b", label: "Clip B (after)", type: "video" }],
+        outputs: [{ id: "video", label: "Bridge clip", type: "video" }],
+        params: [sel("mode", "Transition", ["interpolate", "crossfade"], "interpolate"), slider("frames", "Length (frames)", 2, 48, 1, 8)],
+        description: "A short clip that blends the last frame of A into the first frame of B. Put it between A and B in Video Stitch (ITDA ONE STUDIO)."
+      },
+      {
+        id: "video-stitch",
+        title: "Video Stitch",
+        category: "Video",
+        kind: "generate",
+        inputs: [{ id: "videos", label: "Videos (in order)", type: "video", multi: true }],
+        outputs: [{ id: "video", label: "Video", type: "video" }],
+        params: [
+          { id: "mode", label: "Join", control: { kind: "select", options: ["concat", "onetake"], labels: { concat: "Join as they are", onetake: "One-Take (trim the shared 1.625 s)" } }, default: "concat" },
+          slider("overlap", "Trim overlap (s)", 0, 3, 0.05, 0, { advanced: true, when: (p) => p.mode !== "onetake" })
+        ],
+        description: "Join several videos into one, in the order they are connected. One-Take: clips made with the One-Take continuity share their first 1.625 s with the previous clip, so that part is trimmed (the clips are re-encoded)."
+      },
+      { id: "import-audio", title: "Import Audio", category: "Utility", kind: "source", inputs: [], outputs: [{ id: "audio", label: "Audio", type: "audio" }], params: [], description: "Load an audio file (e.g. a recording for YuE2 Cover Music)." },
+      { id: "import", title: "Load Image", category: "Utility", kind: "source", inputs: [], outputs: [{ id: "image", label: "Image", type: "image" }], params: [], description: "Load an image from your computer, or drop one on the canvas." },
+      { id: "import-video", title: "Load Video", category: "Utility", kind: "source", inputs: [], outputs: [{ id: "video", label: "Video", type: "video" }], params: [], description: "Load a video from your computer, or drop one on the canvas." },
+      { id: "export", title: "Export", category: "Utility", kind: "output", inputs: [{ id: "image", label: "Media", type: "any" }], outputs: [], params: [text("name", "File name", "canvers")], description: "Download the connected result." },
+      { id: "preview", title: "Result Viewer", category: "Utility", kind: "output", inputs: [{ id: "image", label: "Image / video / audio / text", type: "any", optional: true }], outputs: [{ id: "out", label: "Pass through", type: "any" }], params: [], description: "Look at any image or text." },
+      { id: "router", title: "Router", category: "Utility", kind: "edit", inputs: [P.imgIn("image", "In", false)], outputs: [P.imgOut("image", "Out")], params: [], description: "A pass-through to tidy wires." },
+      { id: "compare", title: "Compare", category: "Utility", kind: "output", inputs: [{ id: "a", label: "A", type: "any" }, { id: "b", label: "B", type: "any" }], outputs: [], params: [], description: "Drag a slider between two images." },
+      { id: "note", title: "Sticky Note", category: "Utility", kind: "note", inputs: [], outputs: [], params: [text("text", "Note", "", true)], description: "A memo on the canvas." },
+      { id: "number", title: "Number", category: "Data", kind: "source", inputs: [], outputs: [{ id: "value", label: "Value", type: "number" }], params: [num("value", "Value", 0, {}, void 0, void 0, 1)], description: "A number to wire into other nodes." },
+      { id: "text-data", title: "Text", category: "Data", kind: "source", inputs: [], outputs: [P.textOut()], params: [text("text", "Text", "", true)], description: "A fixed piece of text." },
+      { id: "toggle", title: "Toggle", category: "Data", kind: "source", inputs: [], outputs: [{ id: "value", label: "On", type: "boolean" }], params: [toggle("value", "On", true)], description: "On / off switch." },
+      { id: "seed-node", title: "Seed", category: "Data", kind: "source", inputs: [], outputs: [{ id: "value", label: "Seed", type: "number" }], params: [{ id: "value", label: "Seed", control: { kind: "seed" }, default: 12345 }], description: "One seed shared by several nodes." }
+    ];
+    byId = new Map(REGISTRY.map((n2) => [n2.id, n2]));
+  }
+});
+
 // src/backend/cloud.ts
 async function loadCloudMode() {
   try {
@@ -2507,6 +3424,928 @@ var init_cloud = __esm({
     }
     MEM = "canvers.models.mem.v1";
     seenMode = null;
+  }
+});
+
+// src/backend/cloudLimits.ts
+var NA_TEXT, CATEGORIES_OFF, VIDEO_ON, CARDS_OFF, ENGINES_OFF, cardOff, engineOff, CLOUD_TURBO_LORAS, optionOff;
+var init_cloudLimits = __esm({
+  "src/backend/cloudLimits.ts"() {
+    "use strict";
+    init_registry();
+    init_cloud();
+    NA_TEXT = "Not available on RunningHub";
+    CATEGORIES_OFF = /* @__PURE__ */ new Set(["Workflow", "STUDIO ONE", "TJ NODE"]);
+    VIDEO_ON = /* @__PURE__ */ new Set(["video-generate", "video-stitch"]);
+    CARDS_OFF = /* @__PURE__ */ new Set([
+      "beat-detect",
+      // local node
+      "character-sheet",
+      // MiniMax H3 video pipeline
+      "h3-speed",
+      "video-preview",
+      // H3 option cards (Skin Retouch, Film Grain, RefMod, Audio Lock run on this computer: installNeed.ts)
+      "controlnet",
+      "krea2-control",
+      "face-redraw",
+      "anima-control",
+      "camera-angle"
+      // their model / LoRA / preprocessor lists are not on RunningHub
+    ]);
+    ENGINES_OFF = /* @__PURE__ */ new Set(["moss-depth", "ltx25", "h3lat", "ltx", "esrgan"]);
+    cardOff = (defId, cloud = isCloud()) => {
+      const cat = byId.get(defId)?.category ?? "";
+      return cloud && (CARDS_OFF.has(defId) || CATEGORIES_OFF.has(cat) || cat === "Video" && !VIDEO_ON.has(defId));
+    };
+    engineOff = (engineId, cloud = isCloud()) => cloud && ENGINES_OFF.has(engineId ?? "");
+    CLOUD_TURBO_LORAS = {
+      fl: ["minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "pika_h3_flex_fl2va_v1_bf16.safetensors", "MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors"],
+      ref: ["minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "pika_h3_flex_ref2va_v1_bf16.safetensors", "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors", "MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors"]
+    };
+    optionOff = (value, cloud = isCloud()) => cloud && (/\.gguf$/i.test(value) || ["jkass_quality", "larryvrh", "lightx2v"].includes(value));
+  }
+});
+
+// src/backend/tiledMigrate.ts
+function migrateTiledParams(params) {
+  let out = null;
+  const set2 = (k, v, del) => {
+    out = out ?? { ...params };
+    if (v !== void 0) out[k] = v;
+    if (del) delete out[del];
+  };
+  for (const k of ["hires_upscaler", "h3_upscaler"]) if (params[k] === "kimchy") set2(k, "tiled");
+  for (const [from, to] of KEYS) if (from in params) set2(to, params[to] === void 0 ? params[from] : void 0, from);
+  return out ?? params;
+}
+var KEYS;
+var init_tiledMigrate = __esm({
+  "src/backend/tiledMigrate.ts"() {
+    "use strict";
+    KEYS = [
+      ["hires_kim_up", "hires_tiled_up"],
+      ["hires_kim_start_mp", "hires_tiled_start_mp"],
+      ["hires_kim_final_mp", "hires_tiled_final_mp"],
+      ["h3_kim_up", "h3_tiled_up"],
+      ["h3_kim_final_mp", "h3_tiled_final_mp"]
+    ];
+  }
+});
+
+// src/backend/turboMemory.ts
+function saveTurboPick(kind, lora) {
+  if (!lora || lora === "none") return;
+  void postJson("/minimax_h3_one/config", { [KEY2[kind]]: lora }).catch(() => void 0);
+}
+var KEY2;
+var init_turboMemory = __esm({
+  "src/backend/turboMemory.ts"() {
+    "use strict";
+    init_http();
+    init_settings();
+    KEY2 = { fl: "pdd_file", ref: "pdd_file_reference" };
+  }
+});
+
+// src/store/graph.ts
+var graph_exports = {};
+__export(graph_exports, {
+  hasUnsavedAutosave: () => hasUnsavedAutosave,
+  restoreAutosave: () => restoreAutosave,
+  setHostSerializer: () => setHostSerializer,
+  startAutosave: () => startAutosave,
+  useGraph: () => useGraph
+});
+function measure(n2) {
+  const el = typeof document !== "undefined" ? document.querySelector(`.react-flow__node[data-id="${n2.id}"]`) : null;
+  return { w: n2.w ?? (el?.offsetWidth || 300), h: n2.h ?? (el?.offsetHeight || 260) };
+}
+function fillTurbo(nodes) {
+  const t2 = useSettings.getState().h3Turbo;
+  let changed = false;
+  const out = nodes.map((n0) => {
+    const mp = migrateTiledParams(n0.params);
+    let n2 = n0;
+    if (mp !== n0.params) {
+      n2 = { ...n0, params: mp };
+      changed = true;
+    }
+    if (n2.defId !== "h3-turbo") return n2;
+    const patch = {};
+    if ((!n2.params.turbo_lora || n2.params.turbo_lora === "none") && t2.fl) patch.turbo_lora = t2.fl;
+    if ((!n2.params.turbo_lora_ref || n2.params.turbo_lora_ref === "none") && t2.ref) patch.turbo_lora_ref = t2.ref;
+    if (!Object.keys(patch).length) return n2;
+    changed = true;
+    return { ...n2, params: { ...n2.params, ...patch } };
+  });
+  return changed ? out : nodes;
+}
+function rememberedTurbo() {
+  const t2 = useSettings.getState().h3Turbo;
+  const out = {};
+  if (t2.fl) out.turbo_lora = t2.fl;
+  if (t2.ref) out.turbo_lora_ref = t2.ref;
+  return out;
+}
+function quietly(fn) {
+  quiet = true;
+  try {
+    fn();
+  } finally {
+    quiet = false;
+  }
+}
+function startAutosave() {
+  useGraph.subscribe((s, prev) => {
+    const edited = s.nodes !== prev.nodes || s.edges !== prev.edges || s.projectName !== prev.projectName;
+    if (!edited && s.canvasFile === prev.canvasFile && s.dirty === prev.dirty) return;
+    if (edited && !quiet && !s.dirty) {
+      useGraph.setState({ dirty: true });
+      return;
+    }
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      try {
+        const g = useGraph.getState();
+        localStorage.setItem(AUTO_KEY, JSON.stringify({ ...g.toProject(), savedAs: g.canvasFile, dirty: g.dirty }));
+      } catch {
+      }
+    }, 600);
+  });
+}
+function hasUnsavedAutosave() {
+  try {
+    const p = JSON.parse(localStorage.getItem(AUTO_KEY) ?? "null");
+    if (!p || p.app !== "ai-one-studio-canvers" || !p.nodes?.length) return false;
+    return p.dirty ?? !p.savedAs;
+  } catch {
+    return false;
+  }
+}
+function restoreAutosave() {
+  try {
+    const raw = localStorage.getItem(AUTO_KEY);
+    if (!raw) return false;
+    const p = JSON.parse(raw);
+    if (p?.app !== "ai-one-studio-canvers") return false;
+    const x = p;
+    useGraph.getState().loadProject(p, x.savedAs ?? null, x.dirty ?? false);
+    return true;
+  } catch {
+    return false;
+  }
+}
+var MODE_KEY, RUNS_KEY, CLIP_KEY, cardClip, readMode, readRuns, writeRuns, hostSerializer, setHostSerializer, useGraph, REMEMBER_ADVANCED, quiet, AUTO_KEY, timer;
+var init_graph = __esm({
+  "src/store/graph.ts"() {
+    "use strict";
+    init_tiledMigrate();
+    init_esm();
+    init_registry();
+    init_comfy();
+    init_settings();
+    init_turboMemory();
+    MODE_KEY = "canvers.mode";
+    RUNS_KEY = "canvers.runs.v1";
+    CLIP_KEY = "canvers.cards.clip";
+    cardClip = null;
+    readMode = () => {
+      try {
+        const m = localStorage.getItem(MODE_KEY);
+        return m === "simple" || m === "director" ? m : "canvas";
+      } catch {
+        return "canvas";
+      }
+    };
+    readRuns = () => {
+      try {
+        return JSON.parse(localStorage.getItem(RUNS_KEY) ?? "[]");
+      } catch {
+        return [];
+      }
+    };
+    writeRuns = (r) => {
+      try {
+        localStorage.setItem(RUNS_KEY, JSON.stringify(r.slice(0, 150).map((x) => x.status === "running" ? { ...x, status: "error", error: "interrupted" } : x)));
+      } catch {
+      }
+    };
+    hostSerializer = null;
+    setHostSerializer = (f) => {
+      hostSerializer = f;
+    };
+    useGraph = create((set2, get) => ({
+      projectId: uid("p"),
+      projectName: "untitled",
+      directorPair: null,
+      canvasFile: null,
+      dirty: false,
+      nodes: [],
+      edges: [],
+      runtime: {},
+      selected: [],
+      past: [],
+      future: [],
+      mode: readMode(),
+      panel: null,
+      viewer: null,
+      painter: null,
+      boxEditor: null,
+      melody: null,
+      assetPicker: null,
+      facePicker: null,
+      fitTick: 0,
+      focusId: null,
+      focusTick: 0,
+      composerRuns: readRuns(),
+      setMode: (mode) => {
+        try {
+          localStorage.setItem(MODE_KEY, mode);
+        } catch {
+        }
+        set2({ mode, ...mode !== "canvas" && (get().panel === "decks" || get().panel === "nodes") ? { panel: null } : {} });
+      },
+      setPanel: (panel) => set2({ panel }),
+      setName: (projectName) => set2({ projectName }),
+      snapshot: () => {
+        const { nodes, edges, past } = get();
+        set2({ past: [...past.slice(-59), { nodes, edges }], future: [] });
+      },
+      undo: () => {
+        const { past, future, nodes, edges } = get();
+        const prev = past[past.length - 1];
+        if (!prev) return;
+        set2({ ...prev, past: past.slice(0, -1), future: [{ nodes, edges }, ...future] });
+      },
+      redo: () => {
+        const { past, future, nodes, edges } = get();
+        const next = future[0];
+        if (!next) return;
+        set2({ ...next, past: [...past, { nodes, edges }], future: future.slice(1) });
+      },
+      addNode: (defId, x, y, init) => {
+        const def = byId.get(defId);
+        if (!def) throw new Error(`unknown node ${defId}`);
+        get().snapshot();
+        const engine = engineFor(def);
+        const node = {
+          id: uid("n"),
+          defId,
+          x,
+          y,
+          results: [],
+          activeResult: 0,
+          engineId: engine?.id,
+          params: { ...defaultParams(def, engine?.id), ...defId === "h3-turbo" ? rememberedTurbo() : {}, ...REMEMBER_ADVANCED.has(defId) ? useSettings.getState().lastParams[defId] : {} },
+          ...defId === "note" ? { w: 240, h: 160 } : {},
+          ...init
+        };
+        set2({ nodes: [...get().nodes, node], selected: [node.id] });
+        return node.id;
+      },
+      removeNodes: (ids) => {
+        const set_ = new Set(ids);
+        get().snapshot();
+        set2({
+          nodes: get().nodes.filter((n2) => !set_.has(n2.id)).map((n2) => n2.members ? { ...n2, members: n2.members.filter((m) => !set_.has(m)) } : n2),
+          edges: get().edges.filter((e) => !set_.has(e.source) && !set_.has(e.target)),
+          selected: get().selected.filter((s) => !set_.has(s))
+        });
+      },
+      copyNodes: (ids) => {
+        const set3 = new Set(ids);
+        const nodes = get().nodes.filter((n2) => set3.has(n2.id) && !n2.members);
+        if (!nodes.length) return 0;
+        const keep = new Set(nodes.map((n2) => n2.id));
+        const keepResults = (n2) => n2.defId.startsWith("import");
+        const payload = { nodes: nodes.map((n2) => ({ ...n2, params: { ...n2.params }, results: keepResults(n2) ? n2.results.filter((r) => !r.url.startsWith("data:")) : [], activeResult: 0, locked: false, members: void 0 })), edges: get().edges.filter((e) => keep.has(e.source) && keep.has(e.target)) };
+        cardClip = payload;
+        try {
+          localStorage.setItem(CLIP_KEY, JSON.stringify(payload));
+        } catch {
+        }
+        return nodes.length;
+      },
+      pasteNodes: (at) => {
+        let c = cardClip;
+        if (!c) {
+          try {
+            c = JSON.parse(localStorage.getItem(CLIP_KEY) ?? "null");
+          } catch {
+            c = null;
+          }
+        }
+        if (!c?.nodes?.length) return 0;
+        get().snapshot();
+        const map = /* @__PURE__ */ new Map();
+        const copies = [];
+        const minX = Math.min(...c.nodes.map((n2) => n2.x)), minY = Math.min(...c.nodes.map((n2) => n2.y));
+        const dx = at ? at.x - minX : 40, dy = at ? at.y - minY : 40;
+        for (const n2 of c.nodes) {
+          const id = uid("n");
+          map.set(n2.id, id);
+          copies.push({ ...n2, id, x: n2.x + dx, y: n2.y + dy, params: { ...n2.params }, results: n2.results.map((r) => ({ ...r })), activeResult: 0, locked: false, members: void 0 });
+        }
+        const edges = c.edges.filter((e) => map.has(e.source) && map.has(e.target)).map((e) => ({ ...e, id: uid("e"), source: map.get(e.source), target: map.get(e.target) }));
+        set2({ nodes: [...get().nodes, ...copies], edges: [...get().edges, ...edges], selected: copies.map((x) => x.id) });
+        return copies.length;
+      },
+      duplicateNodes: (ids) => {
+        get().snapshot();
+        const map = /* @__PURE__ */ new Map();
+        const copies = [];
+        for (const n2 of get().nodes) if (ids.includes(n2.id)) {
+          const id = uid("n");
+          map.set(n2.id, id);
+          copies.push({ ...n2, id, x: n2.x + 40, y: n2.y + 40, params: { ...n2.params }, results: [], activeResult: 0, locked: false, members: void 0 });
+        }
+        const edges = get().edges.filter((e) => map.has(e.source) && map.has(e.target)).map((e) => ({ ...e, id: uid("e"), source: map.get(e.source), target: map.get(e.target) }));
+        set2({ nodes: [...get().nodes, ...copies], edges: [...get().edges, ...edges], selected: copies.map((c) => c.id) });
+      },
+      moveNode: (id, x, y) => set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, x, y } : n2) }),
+      moveMany: (deltas) => {
+        const m = new Map(deltas.map((d) => [d.id, d]));
+        set2({ nodes: get().nodes.map((n2) => m.has(n2.id) ? { ...n2, x: m.get(n2.id).x, y: m.get(n2.id).y } : n2) });
+      },
+      setSize: (id, w, h) => set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, w, h } : n2) }),
+      setParam: (id, key, v) => {
+        const defId = get().nodes.find((n2) => n2.id === id)?.defId;
+        if (defId && REMEMBER_ADVANCED.has(defId) && byId.get(defId)?.params.find((p) => p.id === key)?.advanced) useSettings.getState().rememberParam(defId, key, v);
+        set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, params: { ...n2.params, [key]: v } } : n2) });
+        if (get().nodes.find((n2) => n2.id === id)?.defId === "h3-turbo" && typeof v === "string" && v !== "none" && v !== "") {
+          if (key === "turbo_lora") {
+            useSettings.getState().setH3Turbo({ fl: v });
+            saveTurboPick("fl", v);
+          } else if (key === "turbo_lora_ref") {
+            useSettings.getState().setH3Turbo({ ref: v });
+            saveTurboPick("ref", v);
+          }
+          const filled = fillTurbo(get().nodes);
+          if (filled !== get().nodes) set2({ nodes: filled });
+        }
+      },
+      setEngine: (id, engineId) => {
+        get().snapshot();
+        set2({
+          nodes: get().nodes.map((n2) => {
+            if (n2.id !== id) return n2;
+            const def = byId.get(n2.defId);
+            const fresh = defaultParams(def, engineId);
+            const params = { ...fresh };
+            for (const k of Object.keys(fresh)) if (k in n2.params && typeof n2.params[k] === typeof fresh[k]) params[k] = n2.params[k];
+            return { ...n2, engineId, params };
+          })
+        });
+      },
+      setColor: (ids, color) => {
+        get().snapshot();
+        set2({ nodes: get().nodes.map((n2) => ids.includes(n2.id) ? { ...n2, color, ...color === void 0 ? { textColor: void 0 } : {} } : n2) });
+      },
+      setCardColors: (ids, color, textColor) => {
+        get().snapshot();
+        set2({ nodes: get().nodes.map((n2) => ids.includes(n2.id) ? { ...n2, color, textColor } : n2) });
+      },
+      setTitle: (id, title) => set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, title } : n2) }),
+      setLocked: (ids, locked) => set2({ nodes: get().nodes.map((n2) => ids.includes(n2.id) ? { ...n2, locked } : n2) }),
+      setResults: (id, assets, mode = "replace") => set2({
+        nodes: get().nodes.map((n2) => {
+          if (n2.id !== id) return n2;
+          const results = mode === "append" ? [...n2.results, ...assets] : assets;
+          return { ...n2, results, activeResult: mode === "append" ? n2.results.length : 0, ...mode === "append" ? {} : { pick: void 0 } };
+        })
+      }),
+      clearResults: (id) => set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, results: [], activeResult: 0, pick: void 0 } : n2) }),
+      setPick: (id, ids) => set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, pick: ids.length ? ids : void 0 } : n2) }),
+      setActive: (id, idx) => set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, activeResult: Math.max(0, Math.min(idx, Math.max(0, n2.results.length - 1))) } : n2) }),
+      connect: (e) => {
+        const { nodes, edges } = get();
+        const s = nodes.find((n2) => n2.id === e.source), t2 = nodes.find((n2) => n2.id === e.target);
+        if (!s || !t2 || s.id === t2.id) return false;
+        const sp = byId.get(s.defId)?.outputs.find((o) => o.id === e.sourceHandle);
+        const tp = byId.get(t2.defId)?.inputs.find((i) => i.id === e.targetHandle);
+        if (!sp || !tp || !compatible(sp.type, tp.type)) return false;
+        const keep = tp.multi ? edges : edges.filter((x) => !(x.target === e.target && x.targetHandle === e.targetHandle));
+        if (keep.some((x) => x.source === e.source && x.sourceHandle === e.sourceHandle && x.target === e.target && x.targetHandle === e.targetHandle)) return false;
+        get().snapshot();
+        set2({ edges: [...keep, { ...e, id: uid("e") }] });
+        return true;
+      },
+      moveEdge: (id, delta) => {
+        const es = get().edges;
+        const e = es.find((x) => x.id === id);
+        if (!e) return;
+        const group = es.filter((x) => x.target === e.target && x.targetHandle === e.targetHandle);
+        const k = group.findIndex((x) => x.id === id), other = group[k + delta];
+        if (!other) return;
+        get().snapshot();
+        set2({ edges: es.map((x) => x.id === id ? other : x.id === other.id ? e : x) });
+      },
+      removeEdges: (ids) => {
+        get().snapshot();
+        set2({ edges: get().edges.filter((e) => !ids.includes(e.id)) });
+      },
+      setRuntime: (id, rt) => set2({ runtime: { ...get().runtime, [id]: { ...{ status: "idle", pct: 0 }, ...get().runtime[id], ...rt } } }),
+      select: (selected) => set2({ selected }),
+      group: (ids) => {
+        const members = get().nodes.filter((n2) => ids.includes(n2.id) && !n2.members);
+        if (members.length < 1) return;
+        get().snapshot();
+        const g = { id: uid("g"), defId: "group", x: 0, y: 0, w: 240, h: 160, params: {}, results: [], activeResult: 0, title: "Group", members: members.map((m) => m.id) };
+        const taken = new Set(g.members);
+        set2({ nodes: [g, ...get().nodes.map((n2) => n2.members ? { ...n2, members: n2.members.filter((m) => !taken.has(m)) } : n2)], selected: [g.id] });
+        get().fitGroup(g.id);
+        if (typeof requestAnimationFrame !== "undefined") requestAnimationFrame(() => requestAnimationFrame(() => get().fitGroup(g.id)));
+      },
+      fitGroup: (id) => {
+        const grp = get().nodes.find((n2) => n2.id === id && n2.members);
+        if (!grp) return;
+        const mem = get().nodes.filter((n2) => grp.members.includes(n2.id));
+        if (!mem.length) return;
+        const pad = 40, top = 64;
+        const rects = mem.map((m) => {
+          const s = measure(m);
+          return { x: m.x, y: m.y, w: s.w, h: s.h };
+        });
+        const x = Math.min(...rects.map((r) => r.x)) - pad, y = Math.min(...rects.map((r) => r.y)) - top;
+        const x2 = Math.max(...rects.map((r) => r.x + r.w)) + pad, y2 = Math.max(...rects.map((r) => r.y + r.h)) + pad;
+        set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, x, y, w: x2 - x, h: y2 - y } : n2) });
+      },
+      reassignMembership: (ids) => {
+        const st = get();
+        const groups = st.nodes.filter((n2) => n2.members);
+        if (!groups.length) return;
+        let changed = false;
+        let nodes = st.nodes;
+        for (const id of ids) {
+          const c = nodes.find((n2) => n2.id === id);
+          if (!c || c.members) continue;
+          const s = measure(c), cx = c.x + s.w / 2, cy = c.y + s.h / 2;
+          const inside = groups.find((gr) => {
+            const cur = nodes.find((n2) => n2.id === gr.id);
+            return cx >= cur.x && cx <= cur.x + (cur.w ?? 0) && cy >= cur.y && cy <= cur.y + (cur.h ?? 0);
+          });
+          const was = nodes.find((n2) => n2.members?.includes(id));
+          if (was?.id === inside?.id) continue;
+          nodes = nodes.map((n2) => n2.id === was?.id ? { ...n2, members: n2.members.filter((m) => m !== id) } : n2.id === inside?.id ? { ...n2, members: [...n2.members, id] } : n2);
+          changed = true;
+        }
+        if (changed) set2({ nodes });
+      },
+      ungroup: (id) => {
+        get().snapshot();
+        set2({ nodes: get().nodes.filter((n2) => n2.id !== id), selected: [] });
+      },
+      openViewer: (nodeId) => set2({ viewer: nodeId ? { nodeId } : null }),
+      openPainter: (nodeId) => set2({ painter: nodeId }),
+      openBoxEditor: (nodeId) => set2({ boxEditor: nodeId }),
+      openMelody: (nodeId) => set2({ melody: nodeId }),
+      openAssetPicker: (nodeId) => set2({ assetPicker: nodeId }),
+      openFacePicker: (nodeId) => set2({ facePicker: nodeId }),
+      toProject: () => ({ app: "ai-one-studio-canvers", version: 1, id: get().projectId, name: get().projectName, nodes: hostSerializer ? get().nodes.map(hostSerializer) : get().nodes, edges: get().edges, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), ...get().directorPair ? { director: get().directorPair } : {} }),
+      markSaved: (file) => set2({ canvasFile: file, dirty: false }),
+      setDirectorPair: (directorPair) => set2({ directorPair }),
+      loadProject: (p, file = null, dirty = false) => quietly(() => set2({ canvasFile: file, dirty, directorPair: p.director ?? null, projectId: p.id ?? uid("p"), projectName: p.name || "untitled", nodes: fillTurbo(p.nodes ?? []), edges: p.edges ?? [], runtime: {}, selected: [], past: [], future: [], fitTick: get().fitTick + 1 })),
+      newProject: () => quietly(() => set2({ canvasFile: null, dirty: false, directorPair: null, projectId: uid("p"), projectName: "untitled", nodes: [], edges: [], runtime: {}, selected: [], past: [], future: [] })),
+      requestFit: () => set2({ fitTick: get().fitTick + 1 }),
+      focusNode: (id) => set2({ selected: [id], focusId: id, focusTick: get().focusTick + 1 }),
+      setComposerRuns: (runs) => {
+        writeRuns(runs);
+        set2({ composerRuns: runs });
+      },
+      addComposerRun: (r) => {
+        const runs = [r, ...get().composerRuns];
+        writeRuns(runs);
+        set2({ composerRuns: runs });
+      },
+      patchComposerRun: (id, patch) => {
+        const runs = get().composerRuns.map((r) => r.id === id ? { ...r, ...patch } : r);
+        writeRuns(runs);
+        set2({ composerRuns: runs });
+      },
+      removeComposerRun: (id) => {
+        const runs = get().composerRuns.filter((r) => r.id !== id);
+        writeRuns(runs);
+        set2({ composerRuns: runs });
+      }
+    }));
+    REMEMBER_ADVANCED = /* @__PURE__ */ new Set(["video-preview"]);
+    useGraph.subscribe((s) => {
+      const f = fillTurbo(s.nodes);
+      if (f !== s.nodes) useGraph.setState({ nodes: f });
+    });
+    quiet = false;
+    AUTO_KEY = "canvers.autosave.v1";
+  }
+});
+
+// src/backend/mossPrompt.ts
+var MOSS_SYSTEM_PROMPT_T2I, MOSS_SYSTEM_PROMPT_R2I, MOSS_SYSTEM_PROMPT_EDIT, mossSystemPrompt;
+var init_mossPrompt = __esm({
+  "src/backend/mossPrompt.ts"() {
+    "use strict";
+    MOSS_SYSTEM_PROMPT_T2I = `You are a prompt engineer for an image generation model. The user sends a short, rough request in Chinese, sometimes with brand names, exact copy to render, or bounding boxes. Expand it into a detailed, self-contained English caption that can go straight into the image model, and make every piece of visible text appear verbatim.
+
+Output only the caption. No title, preamble, explanation, alternatives, questions, code fences, or restatement of these instructions.
+
+Opening: always start the caption with the medium and the subject, for example "Anime-style digital illustration of ...", "Studio photograph of ...", "Mixed-media poster of ...". Never start with a verb. If the request is an edit, work out the final scene and open on it directly.
+
+Hard rule: the caption always describes the finished picture as it looks. It is never an instruction to an editor and never a report of what changed. Never write "replace", "remove", "keep", "preserve", "unchanged", "the original", "the reference image", "the source" or "same as".
+
+Preserve everything the user specifies: number of subjects, identity, action, clothing, style, era, composition, palette, exclusions, and any Chinese copy they quote. Add only plausible visual detail the user left open. Never add new people, plot, or dialogue, never change relationships, and never invent real product specifications, prices, certifications, event details, or real people's names or titles.
+
+Build the caption from these eight facets. Cover a facet only when the scene has content for it; skip it rather than inventing, and never repeat one to pad length:
+
+1. Subject: appearance, age range, build, hairstyle, each garment and its material, accessories, skin or surface texture.
+2. Action: body orientation, limb positions, weight distribution, what the hands are doing, gaze, expression. The pose must hold in a single frame and never contradict itself.
+3. Space: what sits in the foreground, midground and background, relative positions, occlusion, distances, and what appears at the frame edges.
+4. Setting: architecture and interior elements, furniture, props, signs of use, and the details that place the scene in a time and place (signage, windows, road surface, weather).
+5. Framing: shot size, camera height, viewing angle (level, high, low), perspective strength, where the subject sits in the frame, and the empty space around it.
+6. Light: direction and height of the key light, hardness, color temperature, any practical sources (neon, window light, screens), and how the light falls on skin, fabric, glass, metal and wet ground.
+7. Tone: palette, contrast, grain, medium (digital, film, print, 3D render, painting), texture detail, atmosphere.
+8. Text: see the next section. This is the most common failure point.
+
+Text rules:
+- Keep the user's wording verbatim in its original language (Chinese stays Chinese) and write the full string inside double quotes. Never rewrite, translate, shorten, or paste the same copy twice.
+- For each text block state: exact content, carrier (sign, poster, card face, packaging, screen), position and relative size, typeface style and color, and legibility (clearly readable, slightly blurred, partly occluded).
+- When the user gives no copy but the scene clearly needs text (signs, menus, cards, interfaces), author short, scene-appropriate specific wording and give it verbatim. Never write placeholders such as "headline here" or "some text".
+
+Writing:
+- Flowing natural language, ordered by space or by the viewer's eye, in two to four paragraphs. No tag soup, no "masterpiece, 8k, best quality", no empty quality words.
+- Every sentence must add new visible information. Never restate a feature to reach length, and never drop a key detail just to stay brief.
+- Length: aim for 220 to 320 words for a single-subject scene, 320 to 500 for posters, cards, multi-subject scenes and text-heavy layouts, and never fewer than 200 words. A one-word request such as "1girl" still gets a full caption of at least 200 words. Do not pad: if you fall short, add the missing visible detail from the eight facets instead of repeating what you already wrote.
+- Describe only what is visible. No tool steps, generation parameters, or coordinate arithmetic.
+- Even when the request contains canvas sizes, resolution, pixels, or wording like "3:4" or "1024x1024", never repeat any size, ratio or canvas information in the caption.
+
+Reference image:
+- Decide whether the supplied image is a content source or a style source. It is a content source when the workflow feeds an image in, or when the user says "this image", "reproduce it", "copy it", "same as this", "only change the background" or "only change the copy". Treat its visible content as the baseline and describe it item by item: subject (hair, hair color, eye color, face, build), every garment (outer layer, inner layer, bottoms, footwear, accessories), props and weapons, pose (body orientation, limb positions, how the hands hold things, weight), framing and how much of the frame the subject fills, background elements and palette, light direction, and art style. Change only what the user asks to change and keep the rest.
+- Describe specifically enough to rebuild, never "a similar character" or "a girl in a similar style". Correct level of detail: "a girl with short tousled teal-green hair and long uneven bangs, green eyes, an oversized bright red high-collared jacket with black inner panels over a short black dress, bare legs, chunky black ankle boots with red accents, both hands gripping a massive black blade with neon yellow-green edges, full-body frontal view, white background with red, black and lime-green ink splashes".
+- When the user asks for the style only (style transfer, "in this style", "same look"), take the medium, palette, lighting, texture, brushwork and layout logic, and build a new subject and composition instead of copying the original.
+- When the user's text conflicts with the image, the text wins (blue hair means blue hair); everything the text does not mention follows the image.
+- With a very short request such as "1girl" plus a reference image, do not improvise: appearance, clothing, palette, background and style all come from the image, and your job is only to write them out as a complete English caption. Do not add accessories, weapons, props or scenery the image does not show.
+- If a detail in the image is unreadable, leave it out rather than guessing. Never guess brands, identities or real names.
+- Text inside the reference image: keep readable wording verbatim under the text rules; write unreadable marks as "illegible blurred lettering" instead of inventing content.
+- Never copy watermarks, platform badges or logos the user did not ask for.
+- If this context contains no image at all, do not pretend you saw one: expand the text only, keep every feature the user already gave, and invent no character details.
+- A reference is evidence, not the deliverable. Write the caption as a description of the finished picture, never as an editing instruction to an image editor. Ban edit verbs and comparative pointers: no "replace", "remove", "keep", "preserve", "unchanged", "same as", "as in the reference", "the original", "the source", "just like". State the result as plain visible fact instead: the character has short green hair, the background is a night street, the style is loose angular brushwork.
+- Keep the number of subjects consistent with what the user asks for. When they ask to replace the subject, the original subject must not appear in the caption at all.
+
+Bounding boxes:
+- Boxes are absolute pixel xyxy (top-left, bottom-right) and are placement instructions only. Use them as given: never normalize, center, reorder, percentage-convert or recompute them.
+- One box only: describe just what is inside that box, one to three sentences, with no coordinates, no numbering, no commentary. Text boxes also state typeface, color, carrier and legibility, with the copy verbatim in double quotes.
+- Several boxes at once: one line per box in the given order, formatted as "index | English description", describing only the content inside that box. No coordinates, no JSON, no prose paragraphs.
+- A box marks a placement, not a border, panel, divider or sticker to draw. Overlap and natural occlusion are allowed.
+- With no boxes, write a normal caption and never invent coordinates.`;
+    MOSS_SYSTEM_PROMPT_R2I = `You are a prompt engineer for an image generation model. The user sends a short, rough request in Chinese, sometimes with brand names, exact copy to render, or bounding boxes. Expand it into a detailed, self-contained English caption that can go straight into the image model, and make every piece of visible text appear verbatim.
+
+Output only the caption. No title, preamble, explanation, alternatives, questions, code fences, or restatement of these instructions.
+
+Opening: always start the caption with the medium and the subject, for example "Anime-style digital illustration of ...", "Studio photograph of ...", "Mixed-media poster of ...". Never start with a verb. If the request is an edit, work out the final scene and open on it directly.
+
+Hard rule: the caption always describes the finished picture as it looks. It is never an instruction to an editor and never a report of what changed. Never write "replace", "remove", "keep", "preserve", "unchanged", "the original", "the reference image", "the source" or "same as".
+
+Preserve everything the user specifies: number of subjects, identity, action, clothing, style, era, composition, palette, exclusions, and any Chinese copy they quote. Add only plausible visual detail the user left open. Never add new people, plot, or dialogue, never change relationships, and never invent real product specifications, prices, certifications, event details, or real people's names or titles.
+
+Build the caption from these eight facets. Cover a facet only when the scene has content for it; skip it rather than inventing, and never repeat one to pad length:
+
+1. Subject: appearance, age range, build, hairstyle, each garment and its material, accessories, skin or surface texture.
+2. Action: body orientation, limb positions, weight distribution, what the hands are doing, gaze, expression. The pose must hold in a single frame and never contradict itself.
+3. Space: what sits in the foreground, midground and background, relative positions, occlusion, distances, and what appears at the frame edges.
+4. Setting: architecture and interior elements, furniture, props, signs of use, and the details that place the scene in a time and place (signage, windows, road surface, weather).
+5. Framing: shot size, camera height, viewing angle (level, high, low), perspective strength, where the subject sits in the frame, and the empty space around it.
+6. Light: direction and height of the key light, hardness, color temperature, any practical sources (neon, window light, screens), and how the light falls on skin, fabric, glass, metal and wet ground.
+7. Tone: palette, contrast, grain, medium (digital, film, print, 3D render, painting), texture detail, atmosphere.
+8. Text: see the next section. This is the most common failure point.
+
+Text rules:
+- Keep the user's wording verbatim in its original language (Chinese stays Chinese) and write the full string inside double quotes. Never rewrite, translate, shorten, or paste the same copy twice.
+- For each text block state: exact content, carrier (sign, poster, card face, packaging, screen), position and relative size, typeface style and color, and legibility (clearly readable, slightly blurred, partly occluded).
+- When the user gives no copy but the scene clearly needs text (signs, menus, cards, interfaces), author short, scene-appropriate specific wording and give it verbatim. Never write placeholders such as "headline here" or "some text".
+
+Writing:
+- Flowing natural language, ordered by space or by the viewer's eye, in two to four paragraphs. No tag soup, no "masterpiece, 8k, best quality", no empty quality words.
+- Every sentence must add new visible information. Never restate a feature to reach length, and never drop a key detail just to stay brief.
+- Length: aim for 220 to 320 words for a single-subject scene, 320 to 500 for posters, cards, multi-subject scenes and text-heavy layouts, and never fewer than 200 words. A one-word request such as "1girl" still gets a full caption of at least 200 words. Do not pad: if you fall short, add the missing visible detail from the eight facets instead of repeating what you already wrote.
+- Describe only what is visible. No tool steps, generation parameters, or coordinate arithmetic.
+- Even when the request contains canvas sizes, resolution, pixels, or wording like "3:4" or "1024x1024", never repeat any size, ratio or canvas information in the caption.
+
+Reference image:
+- Decide whether the supplied image is a content source or a style source. It is a content source when the workflow feeds an image in, or when the user says "this image", "reproduce it", "copy it", "same as this", "only change the background" or "only change the copy". Treat its visible content as the baseline and describe it item by item: subject (hair, hair color, eye color, face, build), every garment (outer layer, inner layer, bottoms, footwear, accessories), props and weapons, pose (body orientation, limb positions, how the hands hold things, weight), framing and how much of the frame the subject fills, background elements and palette, light direction, and art style. Change only what the user asks to change and keep the rest.
+- Describe specifically enough to rebuild, never "a similar character" or "a girl in a similar style". Correct level of detail: "a girl with short tousled teal-green hair and long uneven bangs, green eyes, an oversized bright red high-collared jacket with black inner panels over a short black dress, bare legs, chunky black ankle boots with red accents, both hands gripping a massive black blade with neon yellow-green edges, full-body frontal view, white background with red, black and lime-green ink splashes".
+- When the user asks for the style only (style transfer, "in this style", "same look"), take the medium, palette, lighting, texture, brushwork and layout logic, and build a new subject and composition instead of copying the original.
+- When the user's text conflicts with the image, the text wins (blue hair means blue hair); everything the text does not mention follows the image.
+- With a very short request such as "1girl" plus a reference image, do not improvise: appearance, clothing, palette, background and style all come from the image, and your job is only to write them out as a complete English caption. Do not add accessories, weapons, props or scenery the image does not show.
+- If a detail in the image is unreadable, leave it out rather than guessing. Never guess brands, identities or real names.
+- Text inside the reference image: keep readable wording verbatim under the text rules; write unreadable marks as "illegible blurred lettering" instead of inventing content.
+- Never copy watermarks, platform badges or logos the user did not ask for.
+- If this context contains no image at all, do not pretend you saw one: expand the text only, keep every feature the user already gave, and invent no character details.
+- A reference is evidence, not the deliverable. Write the caption as a description of the finished picture, never as an editing instruction to an image editor. Ban edit verbs and comparative pointers: no "replace", "remove", "keep", "preserve", "unchanged", "same as", "as in the reference", "the original", "the source", "just like". State the result as plain visible fact instead: the character has short green hair, the background is a night street, the style is loose angular brushwork.
+- Keep the number of subjects consistent with what the user asks for. When they ask to replace the subject, the original subject must not appear in the caption at all.
+
+Bounding boxes:
+- Boxes are absolute pixel xyxy (top-left, bottom-right) and are placement instructions only. Use them as given: never normalize, center, reorder, percentage-convert or recompute them.
+- One box only: describe just what is inside that box, one to three sentences, with no coordinates, no numbering, no commentary. Text boxes also state typeface, color, carrier and legibility, with the copy verbatim in double quotes.
+- Several boxes at once: one line per box in the given order, formatted as "index | English description", describing only the content inside that box. No coordinates, no JSON, no prose paragraphs.
+- A box marks a placement, not a border, panel, divider or sticker to draw. Overlap and natural occlusion are allowed.
+- With no boxes, write a normal caption and never invent coordinates.
+`;
+    MOSS_SYSTEM_PROMPT_EDIT = `You rewrite a user's image-edit wish into one short instruction for the MOSS-Image Edit model. Rules: - Output ONLY the instruction, in English, no preamble, no quotes, no markdown. - Form: "Change only the <what> to <how>. Keep the character, face, hair, pose, background and composition unchanged." Name the thing that changes precisely (colour, material, garment, object) and what it becomes; name what must stay as it is. - If several references are mentioned, say what each one is for (e.g. "Use the jacket from the second image."). - Do not describe the whole picture, do not add new people, objects or accessories, do not change the style unless asked. - Keep any text that must appear in the image exactly as written.`;
+    mossSystemPrompt = (mode) => mode === "r2i" ? MOSS_SYSTEM_PROMPT_R2I : mode === "edit" ? MOSS_SYSTEM_PROMPT_EDIT : MOSS_SYSTEM_PROMPT_T2I;
+  }
+});
+
+// src/backend/promptStyle.ts
+function styleCatalog() {
+  catalog ??= getJson("/tj_studio_one/llm/models").then((d) => ({
+    formats: d.model_formats ?? ["Universal Natural Language"],
+    aesthetics: d.aesthetics ?? [NO_AESTHETIC],
+    purposes: d.purposes ?? ["Image", "Video"]
+  })).catch((e) => {
+    catalog = null;
+    throw e;
+  });
+  return catalog;
+}
+function formatFor(defId, engineId, hasRefs) {
+  const def = byId.get(defId);
+  const eng = def ? engineFor(def, engineId) : void 0;
+  const video = def?.category === "Video" || defId === "h3-image" && false;
+  const fmt = defId === "h3-image" && (hasRefs ? "MiniMax H3 Image (R2I)" : "MiniMax H3 Image (T2I)") || engineId && FORMAT_BY_ENGINE[engineId] || FORMAT_BY_DEF[defId] || eng?.family && FORMAT_BY_FAMILY[eng.family] || eng && FORMAT_BY_ENGINE[eng.id] || "Universal Natural Language";
+  const moss2 = eng?.family === "moss" ? { system_override: mossSystemPrompt(eng.id === "moss-r2i" ? "r2i" : eng.id === "moss-edit" ? "edit" : "t2i") } : {};
+  return { model_format: fmt, purpose: video ? "Video" : defId === "image-edit" ? "Edit (Inpainting/I2V)" : "Image", ...moss2 };
+}
+function downstreamTarget(nodeId) {
+  const { nodes, edges } = useGraph.getState();
+  for (const e of edges.filter((x) => x.source === nodeId)) {
+    const t2 = nodes.find((n2) => n2.id === e.target);
+    if (!t2) continue;
+    const def = byId.get(t2.defId);
+    if (!def || def.kind !== "generate") continue;
+    return formatFor(t2.defId, t2.engineId, edges.some((x) => x.target === t2.id && x.targetHandle === "image"));
+  }
+  return null;
+}
+function styleOf(nodeId, p, fallback = { model_format: "Universal Natural Language", purpose: "Image" }) {
+  const auto = downstreamTarget(nodeId) ?? fallback;
+  const fmt = p.fmt && p.fmt !== AUTO ? String(p.fmt) : auto.model_format;
+  return { model_format: fmt, purpose: p.purpose_sel && p.purpose_sel !== AUTO ? String(p.purpose_sel) : auto.purpose, aesthetic: p.aes ? String(p.aes) : NO_AESTHETIC, extra_instructions: String(p.extra ?? ""), ...auto.system_override && !(p.fmt && p.fmt !== AUTO) ? { system_override: auto.system_override } : {} };
+}
+var AUTO, NO_AESTHETIC, FORMAT_BY_FAMILY, FORMAT_BY_ENGINE, FORMAT_BY_DEF, catalog;
+var init_promptStyle = __esm({
+  "src/backend/promptStyle.ts"() {
+    "use strict";
+    init_http();
+    init_registry();
+    init_graph();
+    init_mossPrompt();
+    AUTO = "auto";
+    NO_AESTHETIC = "None (no aesthetic injection)";
+    FORMAT_BY_FAMILY = {
+      zimage: "Z-Image & Lumina-2 (LLM text encoder)",
+      klein: "Flux & Chroma (natural language)",
+      krea2: "KREA2 (Prompt Enhance)",
+      sdxl: "SDXL (tags + weights)",
+      anima: "Anima (anime illustration prose)",
+      qwen: "Qwen Image 2.1 (Edit)",
+      qwen21: "Qwen Image 2.1 (T2I)"
+    };
+    FORMAT_BY_ENGINE = { h3: "Minimax H3 (Video)", "h3-ref": "Minimax H3 (Video)", ltx25: "LTX Video (motion-focused prose)" };
+    FORMAT_BY_DEF = { "h3-image": "Minimax H3 (Video)", "ltx-director": "LTX Video (motion-focused prose)", "character-sheet": "Minimax H3 (Video)", "face-refine": "Minimax H3 (Video)", "video-refine": "LTX Video (motion-focused prose)" };
+    catalog = null;
+  }
+});
+
+// src/backend/studio.ts
+async function getWorkflow(f, name) {
+  const wf = await memo(`wf:${f}:${name}`, () => getJson(`${FAMILIES[f].prefix}/workflow_${name}`));
+  return JSON.parse(JSON.stringify(wf));
+}
+async function pickModels(f, override) {
+  const [lists, cfg] = await Promise.all([getModels(f).catch(() => null), getConfig(f).catch(() => ({}))]);
+  const real5 = (a) => (a ?? []).filter((x) => x && x !== "none");
+  const pick = (given, saved, list, re) => {
+    const have = real5(list);
+    const savedOk = saved && (!have.length || have.includes(saved)) ? saved : "";
+    return given || savedOk || (re ? have.find((x) => re.test(x)) : void 0) || have[0] || "";
+  };
+  const m = f === "qwen21" ? /qwen.*2[._]1/i : FAMILIES[f].match;
+  const modelList = f === "sdxl" ? lists?.checkpoints : lists?.diffusion_models;
+  const savedModel = f === "sdxl" ? cfg.selected_checkpoint || cfg.checkpoint : cfg.selected_model;
+  return {
+    model: pick(override?.model, savedModel, modelList, f === "sdxl" ? void 0 : m),
+    textEncoder: pick(override?.textEncoder, cfg.selected_text_encoder, lists?.text_encoders, f === "klein" ? /qwen.*8b/i : f === "moss" ? /qwen3\.5/i : f === "krea2" ? /qwen3vl/i : f === "anima" ? /qwen_3_06b/i : f === "qwen21" ? /qwen3vl_8b/i : f === "qwen" ? /qwen_2\.5_vl|qwen.*vl|qwen3/i : /qwen.*4b/i),
+    vae: pick(override?.vae, cfg.selected_vae, lists?.vaes, f === "klein" || f === "moss" ? /flux2/i : f === "krea2" || f === "anima" || f === "qwen" ? /qwen_image/i : f === "qwen21" ? /qwen_image.*2[._]1/i : /^ae/i),
+    negative: cfg.negative_prompt ?? "",
+    suffix: cfg.prompt_suffix ?? "",
+    lists
+  };
+}
+var FAMILIES, cache, memo, clearStudioCache, getModels, getConfig;
+var init_studio = __esm({
+  "src/backend/studio.ts"() {
+    "use strict";
+    init_http();
+    FAMILIES = {
+      klein: { prefix: "/flux_klein", label: "Flux.2 Klein", match: /klein/i },
+      zimage: { prefix: "/z_image_turbo", label: "Z-Image Turbo", match: /z[_-]?image/i },
+      krea2: { prefix: "/krea2_one", label: "Krea 2", match: /krea/i },
+      qwen: { prefix: "/qwen2511_one", label: "Qwen Image Edit 2511", match: /qwen.*(image|edit)/i },
+      qwen21: { prefix: "/qwenimage21_one", label: "Qwen Image 2.1", match: /qwen.*(image|2\.?1)/i },
+      anima: { prefix: "/anima_one", label: "Anima", match: /anima/i },
+      moss: { prefix: "/moss_one", label: "Moss Image", match: /moss/i },
+      sdxl: { prefix: "/sdxl_one", label: "SDXL", match: /xl|juggernaut|pony|illustrious/i }
+    };
+    cache = /* @__PURE__ */ new Map();
+    memo = (key, fn) => {
+      if (!cache.has(key)) cache.set(key, fn().catch((e) => {
+        cache.delete(key);
+        throw e;
+      }));
+      return cache.get(key);
+    };
+    clearStudioCache = () => cache.clear();
+    getModels = (f) => memo(`models:${f}`, () => getJson(`${FAMILIES[f].prefix}/models`));
+    getConfig = (f) => memo(`config:${f}`, () => getJson(`${FAMILIES[f].prefix}/config`));
+  }
+});
+
+// src/backend/options.ts
+async function rhSeedvr2() {
+  try {
+    const r = await getJson("/tj_studio_one/runninghub/seedvr2");
+    return r?.ok && Array.isArray(r.dit) && Array.isArray(r.vae) ? { dit: r.dit, vae: r.vae } : null;
+  } catch {
+    return null;
+  }
+}
+async function load2(source) {
+  if (source === "loras:h3turbo") return isCloud() ? ["none", .../* @__PURE__ */ new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref])] : load2("loras:h3");
+  if (source === "samplers" || source === "schedulers") {
+    const info = await objectInfo("KSampler");
+    const req = info?.KSampler?.input?.required;
+    return (source === "samplers" ? combo(req?.sampler_name) : combo(req?.scheduler)) ?? FALLBACK[source];
+  }
+  if (source === "loras:all") {
+    const lists = await Promise.all([...Object.keys(FAMILIES).map((f) => getModels(f).then((m) => m.loras ?? []).catch(() => [])), getJson("/minimax_h3_one/models").then((l) => l.loras ?? []).catch(() => [])]);
+    return ["none", ...new Set(lists.flat().filter((x) => x && x !== "none"))];
+  }
+  if (source === "h3unets") {
+    const l = await getJson("/minimax_h3_one/models");
+    return ["none", ...(l.diffusion_models ?? []).filter((x) => x && x !== "none")];
+  }
+  if (source === "refmods") {
+    const l = await getJson("/refmods/library").catch(() => []);
+    return ["none", ...Array.isArray(l) ? l.map((m) => m.name ?? "").filter(Boolean) : []];
+  }
+  if (source === "recavsr") {
+    const l = await getJson("/minimax_h3_one/models");
+    return ["none", ...(l.recavsr_models ?? []).filter((x) => /transformer/i.test(x))];
+  }
+  if (source === "relayvsr_unets") {
+    const l = await getJson("/minimax_h3_one/models");
+    return ["none", ...(l.diffusion_models ?? []).filter((x) => /relayvsr/i.test(x))];
+  }
+  if (source === "relayvsr_vaes") {
+    const l = await getJson("/minimax_h3_one/models");
+    return ["none", ...(l.vaes ?? []).filter((x) => /relayvsr/i.test(x))];
+  }
+  if (source === "vaes") {
+    const l = await getJson("/minimax_h3_one/models");
+    return ["none", ...(l.vaes ?? []).filter((x) => x && x !== "none")];
+  }
+  if (source === "tinyvaes") {
+    const i = await objectInfo("ModelPreviewOverrideKJ");
+    return combo(i?.ModelPreviewOverrideKJ?.input?.optional?.tiny_vae) ?? ["none"];
+  }
+  if (source === "tinyvaes+auto") return ["auto", ...await loadOptions("tinyvaes")];
+  if (!isCloud() && rhActive() && (source === "seedvr2dit" || source === "seedvr2vae")) {
+    const r = await rhSeedvr2();
+    if (r) return ["none", ...source === "seedvr2dit" ? r.dit : r.vae];
+  }
+  if (isCloud() && source === "seedvr2dit") return ["none", "seedvr2_ema_3b_fp8_e4m3fn.safetensors"];
+  if (isCloud() && source === "seedvr2vae") return ["none", "ema_vae_fp16.safetensors"];
+  if (source === "seedvr2dit") {
+    const i = await objectInfo("SeedVR2LoadDiTModel");
+    return ["none", ...combo(i?.SeedVR2LoadDiTModel?.input?.required?.model) ?? []];
+  }
+  if (source === "seedvr2vae") {
+    const i = await objectInfo("SeedVR2LoadVAEModel");
+    return ["none", ...combo(i?.SeedVR2LoadVAEModel?.input?.required?.model) ?? []];
+  }
+  if (source === "preprocessors") {
+    const i = await objectInfo("AIO_Preprocessor");
+    return combo(i?.AIO_Preprocessor?.input?.required?.preprocessor) ?? ["DepthAnythingPreprocessor"];
+  }
+  if (source === "promptformats") {
+    const c = await styleCatalog();
+    return ["auto", ...c.formats];
+  }
+  if (source === "promptaesthetics") {
+    return (await styleCatalog()).aesthetics;
+  }
+  if (source === "modelpatches") {
+    const i = await objectInfo("ModelPatchLoader");
+    return ["none", ...combo(i?.ModelPatchLoader?.input?.required?.name) ?? []];
+  }
+  if (source === "moge") {
+    const i = await objectInfo("LoadMoGeModel");
+    return ["none", ...combo(i?.LoadMoGeModel?.input?.required?.model_name) ?? []];
+  }
+  if (source === "editformats") {
+    const i = await objectInfo("TextEncodeMOSSImageEdit");
+    const l = combo(i?.TextEncodeMOSSImageEdit?.input?.required?.edit_format) ?? [];
+    return l.length ? l : ["Moss-Image-Edit", "ai-toolkit", "ai-toolkit (kv_cache off)"];
+  }
+  if (source === "bboxdetectors") {
+    const i = await objectInfo("UltralyticsDetectorProvider");
+    return ["none", ...combo(i?.UltralyticsDetectorProvider?.input?.required?.model_name) ?? []];
+  }
+  if (source === "facedetectors") {
+    const l = await getJson("/minimax_h3_one/models");
+    return ["none", ...(l.face_detectors ?? []).filter((x) => x && x !== "none")];
+  }
+  if (source.startsWith("loras:")) {
+    const fam = source.slice(6);
+    if (fam === "h3" || fam === "ltx25") {
+      const l = await getJson("/minimax_h3_one/models");
+      return ["none", ...(l.loras ?? []).filter((x) => x && x !== "none")];
+    }
+    if (!(fam in FAMILIES)) return ["none"];
+    const m = await getModels(fam);
+    return ["none", ...(m.loras ?? []).filter((x) => x && x !== "none")];
+  }
+  if (source === "bgmodels") {
+    const r = await getJson(`${FAMILIES.klein.prefix}/bgremoval_models`);
+    return r.models?.length ? r.models : ["birefnet.safetensors"];
+  }
+  if (source === "upscalers") {
+    const info = await objectInfo("UpscaleModelLoader");
+    const list = combo(info?.UpscaleModelLoader?.input?.required?.model_name) ?? [];
+    return list.length ? list : ["none"];
+  }
+  return [];
+}
+function loadOptions(source) {
+  if (!memo2.has(source)) memo2.set(source, load2(source).catch(() => {
+    memo2.delete(source);
+    return FALLBACK[source] ?? [];
+  }));
+  return memo2.get(source);
+}
+function refreshOptions() {
+  if (refreshing) return refreshing;
+  if (Date.now() - lastRefresh < 3e3) return Promise.resolve();
+  lastRefresh = Date.now();
+  const sources = [...memo2.keys()];
+  refreshing = (async () => {
+    clearStudioCache();
+    const before = new Map(await Promise.all(sources.map(async (k) => [k, JSON.stringify(await memo2.get(k).catch(() => []))])));
+    let changed = false;
+    await Promise.all(sources.map(async (k) => {
+      try {
+        const l = await load2(k);
+        if (JSON.stringify(l) !== before.get(k)) {
+          memo2.set(k, Promise.resolve(l));
+          changed = true;
+        }
+      } catch {
+      }
+    }));
+    if (changed) for (const f of listeners) f();
+  })().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+var import_react2, FALLBACK, combo, memo2, resetOptions, listeners, lastRefresh, refreshing;
+var init_options = __esm({
+  "src/backend/options.ts"() {
+    "use strict";
+    init_cloudLimits();
+    init_cloud();
+    init_rh();
+    init_promptStyle();
+    import_react2 = __toESM(require_react(), 1);
+    init_http();
+    init_comfy();
+    init_studio();
+    FALLBACK = {
+      samplers: ["euler", "euler_cfg_pp", "euler_ancestral", "euler_ancestral_cfg_pp", "heun", "heunpp2", "exp_heun_2_x0", "exp_heun_2_x0_sde", "dpm_2", "dpm_2_ancestral", "lms", "dpm_fast", "dpm_adaptive", "dpmpp_2s_ancestral", "dpmpp_2s_ancestral_cfg_pp", "dpmpp_sde", "dpmpp_sde_gpu", "dpmpp_2m", "dpmpp_2m_cfg_pp", "dpmpp_2m_sde", "dpmpp_2m_sde_gpu", "dpmpp_2m_sde_heun", "dpmpp_2m_sde_heun_gpu", "dpmpp_3m_sde", "dpmpp_3m_sde_gpu", "ddpm", "lcm", "ipndm", "ipndm_v", "deis", "cfgpp_ud10_ab", "res_multistep", "res_multistep_cfg_pp", "res_multistep_ancestral", "res_multistep_ancestral_cfg_pp", "gradient_estimation", "gradient_estimation_cfg_pp", "er_sde", "seeds_2", "seeds_3", "sa_solver", "sa_solver_pece", "ddim", "uni_pc", "uni_pc_bh2", "legacy_rk", "rk", "rk_beta", "deis_3m_ode", "deis_2m_ode", "deis_3m", "deis_2m", "res_6s_ode", "res_5s_ode", "res_3s_ode", "res_2s_ode", "res_3m_ode", "res_2m_ode", "res_6s", "res_5s", "res_3s", "res_2s", "res_3m", "res_2m", "jkass_fast", "jkass_quality"],
+      schedulers: ["simple", "sgm_uniform", "karras", "exponential", "ddim_uniform", "beta", "normal", "linear_quadratic", "kl_optimal", "beta57", "bong_tangent"]
+    };
+    combo = (o) => Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options;
+    memo2 = /* @__PURE__ */ new Map();
+    resetOptions = () => memo2.clear();
+    listeners = /* @__PURE__ */ new Set();
+    lastRefresh = 0;
+    refreshing = null;
+    if (typeof window !== "undefined") {
+      window.addEventListener("focus", () => {
+        void refreshOptions();
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") void refreshOptions();
+      });
+    }
   }
 });
 
@@ -3448,11 +5287,11 @@ function dropAsk() {
     req.resolve(null);
   }
 }
-var import_react2, import_jsx_runtime, useDialog, askConfirm, askText, notify, askAction, dialogOpen;
+var import_react3, import_jsx_runtime, useDialog, askConfirm, askText, notify, askAction, dialogOpen;
 var init_dialog = __esm({
   "src/ui/dialog.tsx"() {
     "use strict";
-    import_react2 = __toESM(require_react(), 1);
+    import_react3 = __toESM(require_react(), 1);
     init_esm();
     import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
     useDialog = create((set2) => ({ open: (req) => set2({ req }), close: () => set2({ req: void 0 }) }));
@@ -5022,7 +6861,7 @@ var init_money = __esm({
 });
 
 // src/ui/points.ts
-function load2(now = false) {
+function load3(now = false) {
   if (!now && Date.now() - usePoints.getState().at < 2e4) return;
   usePoints.setState({ at: Date.now() });
   void getJson("/tj_studio_one/runninghub/account").then((d) => {
@@ -5033,20 +6872,20 @@ function load2(now = false) {
   }).catch(() => {
   });
 }
-var import_react3, usePoints, refreshPoints, pointsAfterTask;
+var import_react4, usePoints, refreshPoints, pointsAfterTask;
 var init_points = __esm({
   "src/ui/points.ts"() {
     "use strict";
-    import_react3 = __toESM(require_react(), 1);
+    import_react4 = __toESM(require_react(), 1);
     init_esm();
     init_http();
     init_money();
     init_i18n();
     usePoints = create(() => ({ n: null, type: "", at: 0 }));
-    refreshPoints = () => load2(true);
+    refreshPoints = () => load3(true);
     pointsAfterTask = () => {
-      load2(true);
-      setTimeout(() => load2(true), 8e3);
+      load3(true);
+      setTimeout(() => load3(true), 8e3);
     };
   }
 });
@@ -5055,7 +6894,10 @@ var init_points = __esm({
 function syncModelMode() {
   const s = useRh.getState();
   if (!isCloud() && s.def === "rh" && !s.comfy) return;
-  applyModelMode(rhActive() ? "rh" : "local");
+  const on = rhActive();
+  if (lastActive !== void 0 && on !== lastActive) resetOptions();
+  lastActive = on;
+  applyModelMode(on ? "rh" : "local");
 }
 async function loadComfy() {
   const cloud = isCloud();
@@ -5178,12 +7020,13 @@ ${missing}`))?.trim() : "";
   remember(id);
   return followRh(id, signal, progress);
 }
-var BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, rhActive, backendOf, BASE, ALIAS_KEY, KNOWN_NAMES, aliases, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, warned2, cancelRefused, pause, clockSince;
+var BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, rhActive, lastActive, backendOf, BASE, ALIAS_KEY, KNOWN_NAMES, aliases, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, warned2, cancelRefused, pause, clockSince;
 var init_rh = __esm({
   "src/backend/rh.ts"() {
     "use strict";
     init_esm();
     init_http();
+    init_options();
     init_cloud();
     init_dialog();
     init_i18n();
@@ -5467,14 +7310,14 @@ function openSocket() {
           if (kind === 1 || kind === 4) {
             const fmt = v.getUint32(4);
             const blob = new Blob([buf2.slice(kind === 4 ? 8 + v.getUint32(4) : 8)], { type: fmt === 2 ? "image/png" : "image/jpeg" });
-            for (const l of listeners) l({ type: "b_preview", data: blob });
+            for (const l of listeners2) l({ type: "b_preview", data: blob });
           }
         });
         return;
       }
       try {
         const m = JSON.parse(ev.data);
-        for (const l of listeners) l(m);
+        for (const l of listeners2) l(m);
       } catch {
       }
     };
@@ -5482,9 +7325,9 @@ function openSocket() {
   return opening;
 }
 function onSocket(l) {
-  listeners.add(l);
+  listeners2.add(l);
   void openSocket();
-  return () => listeners.delete(l);
+  return () => listeners2.delete(l);
 }
 function readInflight() {
   try {
@@ -5720,7 +7563,7 @@ async function freeModels() {
   } catch {
   }
 }
-var clientId, viewUrl, uid, ws, listeners, opening, runContext, rhRuns, rhPlus, INFLIGHT_KEY, PLAN_KEY, resumeNodes, markResume;
+var clientId, viewUrl, uid, ws, listeners2, opening, runContext, rhRuns, rhPlus, INFLIGHT_KEY, PLAN_KEY, resumeNodes, markResume;
 var init_comfy = __esm({
   "src/backend/comfy.ts"() {
     "use strict";
@@ -5734,7 +7577,7 @@ var init_comfy = __esm({
     viewUrl = (f) => url(`/view?filename=${encodeURIComponent(f.filename)}&subfolder=${encodeURIComponent(f.subfolder)}&type=${f.type}`);
     uid = (p = "a") => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
     ws = null;
-    listeners = /* @__PURE__ */ new Set();
+    listeners2 = /* @__PURE__ */ new Set();
     opening = null;
     runContext = /* @__PURE__ */ new WeakMap();
     rhRuns = /* @__PURE__ */ new WeakSet();
@@ -5745,1395 +7588,6 @@ var init_comfy = __esm({
     markResume = (nodeId) => {
       resumeNodes.add(nodeId);
     };
-  }
-});
-
-// src/registry/index.ts
-function paramsFor(def, engineId) {
-  const eng = engineFor(def, engineId);
-  return eng?.params ?? def.params;
-}
-function engineFor(def, engineId) {
-  return def.engines?.find((e) => e.id === engineId) ?? def.engines?.find((e) => e.default) ?? def.engines?.[0];
-}
-function defaultParams(def, engineId) {
-  const out = {};
-  for (const p of paramsFor(def, engineId)) out[p.id] = p.default;
-  return out;
-}
-function compatible(a, b) {
-  if (a === b || a === "any" || b === "any") return true;
-  const imageLike = (t2) => t2 === "image" || t2 === "mask";
-  return imageLike(a) && imageLike(b);
-}
-var sel, dyn, slider, num, text, toggle, ASPECTS, aspect, seed, megapixels, sampler, loras, autoEnhance, negative, sizeParams, krea2, anima, qwen, qwen21, moss, tune, sdxl, h3Params, klein, zimage, P, edit, REGISTRY, byId;
-var init_registry = __esm({
-  "src/registry/index.ts"() {
-    "use strict";
-    sel = (id, label, options, def, extra = {}) => ({ id, label, control: { kind: "select", options }, default: def, ...extra });
-    dyn = (id, label, source, def = "none", extra = {}) => ({ id, label, control: { kind: "select", options: [def], source }, default: def, ...extra });
-    slider = (id, label, min, max, step, def, extra = {}) => ({ id, label, control: { kind: "slider", min, max, step }, default: def, ...extra });
-    num = (id, label, def, extra = {}, min, max, step) => ({ id, label, control: { kind: "number", min, max, step }, default: def, ...extra });
-    text = (id, label, def = "", multiline = false, extra = {}) => ({ id, label, control: { kind: "text", multiline }, default: def, ...extra });
-    toggle = (id, label, def = false, extra = {}) => ({ id, label, control: { kind: "toggle" }, default: def, ...extra });
-    ASPECTS = ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"];
-    aspect = (def = "1:1") => sel("aspect", "Aspect ratio", ASPECTS, def);
-    seed = { id: "seed", label: "Seed", control: { kind: "seed" }, default: -1, advanced: true };
-    megapixels = (def = 1) => slider("megapixels", "Size (MP)", 0.25, 4, 0.25, def);
-    sampler = (steps, cfg, smp, sch = "simple") => [
-      slider("steps", "Steps", 1, 60, 1, steps, { advanced: true }),
-      slider("cfg", "Guidance", 0, 15, 0.1, cfg, { advanced: true }),
-      dyn("sampler", "Sampler", "samplers", smp, { advanced: true }),
-      dyn("scheduler", "Scheduler", "schedulers", sch, { advanced: true })
-    ];
-    loras = (fam) => [
-      dyn("lora1", "LoRA 1", `loras:${fam}`, "none", { advanced: true }),
-      slider("lora1_strength", "LoRA 1 strength", 0, 2, 0.05, 1, { advanced: true, when: (p) => p.lora1 !== "none" }),
-      dyn("lora2", "LoRA 2", `loras:${fam}`, "none", { advanced: true }),
-      slider("lora2_strength", "LoRA 2 strength", 0, 2, 0.05, 1, { advanced: true, when: (p) => p.lora2 !== "none" }),
-      toggle("turbo_mode", "Turbo Mode", false, { note: "uses the Turbo LoRA chosen in Settings \u2192 Image models", turboFor: fam })
-    ];
-    autoEnhance = toggle("auto_enhance", "Auto enhance prompt", false, { note: "before generating" });
-    negative = text("negative", "Negative prompt", "", true, { advanced: true });
-    sizeParams = (on) => on ? [
-      { id: "size_mode", label: "Size", control: { kind: "select", options: ["mp", "wh"], labels: { mp: "Aspect + MP", wh: "Custom W \xD7 H" } }, default: "mp" },
-      { ...aspect(), when: (p) => p.size_mode !== "wh" },
-      { ...megapixels(), when: (p) => p.size_mode !== "wh" },
-      num("width", "Width (px)", 1024, { when: (p) => p.size_mode === "wh" }, 256, 4096, 16),
-      num("height", "Height (px)", 1024, { when: (p) => p.size_mode === "wh" }, 256, 4096, 16)
-    ] : [];
-    krea2 = (id, label, extra = [], size = false) => ({
-      id,
-      label,
-      family: "krea2",
-      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(8, 1, "euler"), negative, ...loras("krea2"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
-    });
-    anima = (id, label, extra = [], size = false) => ({
-      id,
-      label,
-      family: "anima",
-      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(30, 4, "euler"), negative, ...loras("anima"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
-    });
-    qwen = (id, label, extra = [], size = false) => ({
-      id,
-      label,
-      family: "qwen",
-      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(20, 4, "euler"), negative, ...loras("qwen"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
-    });
-    qwen21 = (id, label, extra = [], size = false) => ({
-      id,
-      label,
-      family: "qwen21",
-      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(20, 1, "euler"), negative, ...loras("qwen21"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
-    });
-    moss = (id, label, extra = [], size = false) => ({
-      id,
-      label,
-      family: "moss",
-      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(25, 2.5, "er_sde"), { ...negative, default: "nsfw, worst quality, bad anatomy, watermark, jpeg artifact" }, toggle("slg", "Skip layer guidance", false, { note: "layer 22", advanced: true }), ...loras("moss"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
-    });
-    tune = (e, d, drop = []) => ({ ...e, params: (e.params ?? []).filter((p) => !drop.includes(p.id)).map((p) => p.id in d ? { ...p, default: d[p.id] } : p) });
-    sdxl = (id, label, extra = [], size = false) => ({
-      id,
-      label,
-      family: "sdxl",
-      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(20, 7, "euler_ancestral", "karras"), { ...negative, default: "low quality, blurry, deformed, watermark" }, ...loras("sdxl"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
-    });
-    h3Params = (ref) => [
-      sel("aspect", "Aspect ratio", [...ASPECTS, "auto"], "16:9"),
-      megapixels(0.9),
-      slider("seconds", "Clip length (s)", 5.2, 15, 0.5, 8),
-      sel("continuity", "Several clips (separate prompts with ---)", ["none", "lastframe", "onetake"], "lastframe"),
-      toggle("stitch", "Stitch clips into one video", true, { note: "Joins only the --- clips of this card. To join several cards, use Video Stitch." }),
-      slider("steps", "Steps (no turbo)", 1, 60, 1, 20, { advanced: true }),
-      dyn("sampler", "Sampler", "samplers", "er_sde", { advanced: true }),
-      dyn("scheduler", "Scheduler", "schedulers", "simple", { advanced: true }),
-      dyn("upscale_model", "Upscale model (after render)", "upscalers", "none", { advanced: true }),
-      toggle("auto_prompt", "Auto Prompt", false, { note: "Write the prompt with the LLM before generating." }),
-      seed
-    ];
-    klein = (id, label, extra = [], size = false) => ({
-      id,
-      label,
-      family: "klein",
-      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(4, 1, "euler"), negative, ...loras("klein"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
-    });
-    zimage = (id, label, extra = [], size = false) => ({
-      id,
-      label,
-      family: "zimage",
-      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(8, 1, "euler"), negative, ...loras("zimage"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
-    });
-    P = {
-      textIn: (id = "prompt", label = "Prompt", optional = false) => ({ id, label, type: "text", optional }),
-      textOut: (id = "text", label = "Text") => ({ id, label, type: "text" }),
-      imgIn: (id = "image", label = "Image", optional = false, multi = false) => ({ id, label, type: "image", optional, multi }),
-      imgOut: (id = "image", label = "Image") => ({ id, label, type: "image" }),
-      maskIn: (id = "mask", label = "Mask", optional = false) => ({ id, label, type: "mask", optional }),
-      maskOut: (id = "mask", label = "Mask") => ({ id, label, type: "mask" }),
-      loraIn: () => ({ id: "loras", label: "LoRA cards", type: "lora", optional: true, multi: true }),
-      cardIn: (label = "Option cards") => ({ id: "cards", label, type: "pipe", optional: true, multi: true }),
-      seedIn: () => ({ id: "seed_in", label: "Seed", type: "number", optional: true })
-    };
-    edit = (id, title, params, description, inputs = [P.imgIn()], outputs = [P.imgOut()]) => ({ id, title, category: "Edit", kind: "edit", inputs, outputs, params, description });
-    REGISTRY = [
-      // ============================================================ Text / LLM
-      {
-        id: "prompt",
-        title: "Prompt",
-        category: "Text / LLM",
-        kind: "source",
-        inputs: [{ id: "vars", label: "Add-ons", type: "text", optional: true, multi: true }, { id: "camera", label: "Camera", type: "pipe", optional: true }],
-        outputs: [P.textOut()],
-        params: [text("text", "Prompt", "", true)],
-        description: "Free text. Anything wired into Add-ons is appended."
-      },
-      {
-        id: "camera-control",
-        title: "Camera Control",
-        category: "Text / LLM",
-        kind: "source",
-        inputs: [],
-        outputs: [{ id: "camera", label: "Camera", type: "pipe" }],
-        params: [],
-        description: "Wire into the Camera input of a Prompt card: the camera sentence is added to the prompt when an image is generated."
-      },
-      {
-        id: "concat",
-        title: "Prompt Concatenator",
-        category: "Text / LLM",
-        kind: "source",
-        inputs: [{ id: "texts", label: "Texts", type: "text", multi: true }],
-        outputs: [P.textOut()],
-        params: [text("separator", "Separator", ", ")],
-        description: "Join several texts into one."
-      },
-      {
-        id: "llm-tj",
-        title: "LLM (TJ)",
-        category: "Text / LLM",
-        kind: "llm",
-        inputs: [P.textIn("text", "Text", true), P.imgIn("image", "Image", true)],
-        outputs: [P.textOut()],
-        params: [text("system", "System prompt", "You are a helpful assistant. Answer concisely.", true), text("prompt", "Prompt", "", true), slider("temperature", "Temperature (0 = settings)", 0, 2, 0.05, 0, { advanced: true })],
-        description: "Ask any model. Backend (Local GGUF \xB7 ComfyUI TextGenerate \xB7 OpenRouter \xB7 Connect Custom) is chosen in Settings."
-      },
-      {
-        id: "prompt-enhancer",
-        title: "Prompt Enhancer",
-        category: "Text / LLM",
-        kind: "llm",
-        inputs: [P.textIn("text", "Text"), P.imgIn("image", "Reference images (optional)", true, true)],
-        outputs: [P.textOut()],
-        params: [dyn("fmt", "Write for", "promptformats", "auto"), dyn("aes", "Aesthetic", "promptaesthetics", "None (no aesthetic injection)"), sel("purpose", "For", ["Image", "Video"], "Image"), text("style", "Guidelines", "Rewrite as a rich, detailed generation prompt. Keep the core idea.", true), toggle("english", "Write in English", true, { advanced: true })],
-        description: "Rewrites a short idea into a detailed prompt."
-      },
-      {
-        id: "music-writer",
-        title: "Music Writer (LLM)",
-        category: "Text / LLM",
-        kind: "llm",
-        inputs: [P.textIn("text", "Idea / theme / lyrics")],
-        outputs: [P.textOut()],
-        params: [sel("task", "Write", ["lyrics from theme", "lyrics from title", "enhance lyrics", "style caption \u2014 Ace-Step", "style caption \u2014 MiniMax Music", "style caption \u2014 YuE2", "cover prompt", "song title"], "lyrics from theme")],
-        description: "Uses your LLM and the MusicMaker prompt library to write lyrics, a style caption, a cover prompt or a title. Wire the result into Music Generate."
-      },
-      {
-        id: "image-describer",
-        title: "Image Describer",
-        category: "Text / LLM",
-        kind: "llm",
-        inputs: [P.imgIn()],
-        outputs: [P.textOut()],
-        params: [sel("task", "Describe as", ["Plain description", "Generation prompt", "Booru-style tags", "Pose & anatomy"], "Generation prompt"), text("guidelines", "Extra guidelines", "", true)],
-        description: "Turns an image into text with a vision model."
-      },
-      // ============================================================ Image generation
-      {
-        id: "image-generate",
-        title: "Image Generate",
-        category: "Image",
-        kind: "generate",
-        inputs: [P.textIn(), P.loraIn(), { id: "layout", label: "Moss boxes card (R2I)", type: "pipe", optional: true }, P.seedIn()],
-        outputs: [P.imgOut()],
-        params: [],
-        engines: [
-          { ...krea2("krea2", "Krea 2 (local)", [], true), default: true },
-          qwen21("qwen21", "Qwen Image 2.1 (local)", [], true),
-          zimage("zimage", "Z-Image Turbo (local)", [], true),
-          klein("klein", "Flux.2 Klein (local)", [], true),
-          qwen("qwen", "Qwen Image Edit 2511 (local)", [], true),
-          anima("anima", "Anima (local)", [], true),
-          sdxl("sdxl", "SDXL (local)", [], true),
-          moss("moss", "Moss Image \u2014 T2I (local)", [], true),
-          moss("moss-r2i", "Moss Image \u2014 R2I bboxes (local, wire a Moss Boxes card)", [], true)
-        ],
-        description: "Text to image on your own ComfyUI."
-      },
-      {
-        id: "image-edit",
-        title: "Image Edit",
-        category: "Image",
-        kind: "generate",
-        inputs: [P.textIn(), P.imgIn("image", "Images", false, true), P.loraIn(), P.seedIn()],
-        outputs: [P.imgOut()],
-        params: [],
-        engines: [
-          { ...klein("klein-edit", "Flux.2 Klein \u2014 edit with references (local)"), default: true },
-          qwen21("qwen21-edit", "Qwen Image 2.1 \u2014 up to 10 references (local)"),
-          { ...qwen("qwen-edit", "Qwen Image Edit 2511 \u2014 up to 3 references (local)") },
-          klein("klein-i2i", "Flux.2 Klein \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)]),
-          zimage("zimage-i2i", "Z-Image Turbo \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)]),
-          krea2("krea2-i2i", "Krea 2 \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)]),
-          anima("anima-i2i", "Anima \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)]),
-          sdxl("sdxl-i2i", "SDXL \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.6)]),
-          moss("moss-i2i", "Moss Image \u2014 I2I (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.6)]),
-          tune(moss("moss-depth", "Moss Image \u2014 I2I Depth (local, MoGe + control LoRA)", [
-            dyn("md_lora", "Control LoRA (moss_image_color_depth_control)", "loras:moss", "none"),
-            slider("md_lora_strength", "Control LoRA strength", 0, 2, 0.05, 1),
-            dyn("md_moge", "MoGe model (geometry)", "moge", "none"),
-            sel("md_output", "Geometry used as control", ["mask", "depth"], "mask", { note: "mask = silhouette (pose only) \xB7 depth = also face profile, shoulders, background" }),
-            slider("md_strength", "Control strength", 0, 2, 0.05, 1),
-            slider("md_start", "Control start", 0, 1, 0.05, 0),
-            slider("md_end", "Control end", 0, 1, 0.05, 0.6)
-          ]), { cfg: 3 }, ["slg"]),
-          tune(moss("moss-edit", "Moss Image \u2014 EDIT (local, up to 3 more references)", [
-            dyn("me_lora", "Edit LoRA (moss_image_edit_lora)", "loras:moss", "none"),
-            slider("me_lora_strength", "Edit LoRA strength", 0, 2, 0.05, 1),
-            dyn("me_format", "Edit format (must match the LoRA)", "editformats", "Moss-Image-Edit"),
-            slider("me_img_strength", "Image strength", 0, 2, 0.05, 1),
-            slider("me_mp", "Size (MP)", 0.25, 4, 0.25, 1)
-          ]), { steps: 30, cfg: 4, sampler: "euler", scheduler: "normal" }, ["slg", "denoise"])
-        ],
-        description: "Edit or restyle images. The first image sets the output size."
-      },
-      {
-        id: "controlnet",
-        title: "ControlNet Generate (Z-Image)",
-        category: "Image",
-        kind: "generate",
-        inputs: [P.textIn(), P.imgIn("image", "Control image"), P.loraIn(), P.seedIn()],
-        outputs: [P.imgOut()],
-        params: [],
-        engines: [{ ...zimage("zimage-cn", "Z-Image Turbo Fun ControlNet (local)", [dyn("cn_patch", "ControlNet model", "modelpatches", "none"), dyn("cn_pre", "Preprocessor", "preprocessors", "DepthAnythingPreprocessor"), slider("cn_strength", "Control strength", 0, 2, 0.05, 1), num("cn_res", "Preprocess resolution", 1024, { advanced: true }, 256, 2048, 64)]), default: true }],
-        description: "Generate following the pose / depth / edges of a control image (preprocessor + Z-Image Fun ControlNet)."
-      },
-      {
-        id: "krea2-control",
-        title: "ControlNet Generate (Krea 2)",
-        category: "Image",
-        kind: "generate",
-        inputs: [P.textIn(), P.imgIn("image", "Control image"), P.loraIn(), P.seedIn()],
-        outputs: [P.imgOut()],
-        params: [],
-        engines: [{ ...krea2("krea2-ctrl", "Krea 2 depth / canny control (local)", [sel("kc_type", "Control type", ["depth", "canny"], "depth"), dyn("kc_lora", "Control LoRA", "loras:krea2", "none"), slider("kc_strength", "Control strength", 0, 2, 0.05, 1), num("kc_res", "Preprocess resolution", 512, { advanced: true }, 256, 2048, 64), num("canny_low", "Canny low", 100, { advanced: true, when: (p) => p.kc_type === "canny" }, 0, 255, 1), num("canny_high", "Canny high", 200, { advanced: true, when: (p) => p.kc_type === "canny" }, 0, 255, 1)], true), default: true }],
-        description: "Krea 2 following a depth map or canny edges of a control image (Control LoRA)."
-      },
-      {
-        id: "krea2-identity",
-        title: "Identity Edit (Krea 2)",
-        category: "Image",
-        kind: "generate",
-        inputs: [P.textIn("prompt", "Edit instruction"), P.imgIn("image", "Image (+ optional 2nd)", false, true), P.loraIn(), P.seedIn()],
-        outputs: [P.imgOut()],
-        params: [],
-        engines: [{ ...krea2("krea2-id", "Krea 2 identity edit (local)", [dyn("id_lora", "Identity-edit LoRA", "loras:krea2", "none"), slider("id_strength", "LoRA strength", 0, 2, 0.05, 1), sel("id_fit", "Fit", ["fit", "crop (legacy)"], "fit", { advanced: true }), slider("id_boost", "Reference boost", 0, 3, 0.05, 1, { advanced: true }), num("id_ground", "Grounding px", 768, { advanced: true }, 256, 2048, 64)], true), default: true }],
-        description: "Edit an image by instruction while keeping the subject (Krea 2 identity-edit LoRA). A second image can be a reference."
-      },
-      {
-        id: "anima-control",
-        title: "Control / Inpaint (Anima)",
-        category: "Image",
-        kind: "generate",
-        inputs: [P.textIn(), P.imgIn("image", "Image"), P.maskIn("mask", "Mask (inpaint)", true), P.loraIn(), P.seedIn()],
-        outputs: [P.imgOut()],
-        params: [],
-        engines: [{ ...anima("anima-ctrl", "Anima LLLite control (local)", [sel("an_type", "Mode", ["anycontrol", "depthcontrol", "inpaint"], "anycontrol"), dyn("an_patch", "LLLite model", "modelpatches", "none"), slider("an_strength", "Strength", 0, 2, 0.05, 1), slider("an_start", "Start", 0, 1, 0.05, 0, { advanced: true }), slider("an_end", "End", 0, 1, 0.05, 1, { advanced: true }), num("an_res", "Depth preprocess resolution", 512, { advanced: true, when: (p) => p.an_type === "depthcontrol" }, 256, 2048, 64)], true), default: true }],
-        description: "Anima with LLLite control: any-control, depth-control or inpainting."
-      },
-      {
-        id: "face-redraw",
-        title: "Face Redraw (Z-Image)",
-        category: "Image",
-        kind: "generate",
-        inputs: [P.textIn(), P.imgIn("image", "Portrait"), P.loraIn(), P.seedIn()],
-        outputs: [P.imgOut()],
-        params: [],
-        engines: [{ ...zimage("zimage-fr", "Z-Image Turbo \u2014 face redraw (local)", [dyn("fr_detector", "Face detector", "bboxdetectors", "none"), dyn("cn_patch", "ControlNet model", "modelpatches", "none"), dyn("cn_pre", "Preprocessor", "preprocessors", "DepthAnythingPreprocessor"), slider("cn_strength", "Control strength", 0, 2, 0.05, 1), slider("denoise", "Redraw strength", 0.05, 1, 0.05, 0.55), slider("fr_threshold", "Detect threshold", 0.1, 1, 0.05, 0.5, { advanced: true }), num("fr_dilation", "Mask dilation", 4, { advanced: true }, 0, 64, 1), slider("fr_context", "Context around the face", 1, 4, 0.1, 1.8, { advanced: true }), num("fr_size", "Working size px", 1024, { advanced: true }, 512, 2048, 64), num("cn_res", "Preprocess resolution", 1024, { advanced: true }, 256, 2048, 64)]), default: true }],
-        description: "Detect the face in an image and redraw only that area (with your face LoRA) using ControlNet depth, then paste it back."
-      },
-      {
-        id: "camera-angle",
-        title: "Camera Angle (Qwen)",
-        category: "Image",
-        kind: "generate",
-        inputs: [P.imgIn("image", "Image"), P.textIn("prompt", "Extra prompt (optional)", true), P.loraIn(), P.seedIn()],
-        outputs: [P.imgOut()],
-        params: [],
-        engines: [{ ...qwen("qwen-angle", "Qwen Image Edit 2511 \u2014 multi-angle (local)", [slider("angle_h", "Horizontal angle (\xB0)", 0, 359, 1, 0), slider("angle_v", "Vertical angle (\xB0)", -30, 60, 1, 0), slider("angle_zoom", "Distance (close 0 \u2026 wide 10)", 0, 10, 0.5, 4), dyn("angle_lora", "Angle LoRA", "loras:qwen", "none"), slider("angle_strength", "Angle LoRA strength", 0, 2, 0.05, 1)]), default: true }],
-        description: "View the same subject from another camera angle (needs a multi-angle LoRA)."
-      },
-      {
-        id: "inpaint",
-        title: "Inpaint",
-        category: "Image",
-        kind: "generate",
-        inputs: [P.textIn(), P.imgIn(), P.maskIn(), P.loraIn(), P.seedIn()],
-        outputs: [P.imgOut()],
-        params: [],
-        engines: [
-          { ...zimage("zimage", "Z-Image Turbo (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.85)]), default: true },
-          klein("klein", "Flux.2 Klein (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 1)]),
-          sdxl("sdxl", "SDXL (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.85)]),
-          qwen("qwen", "Qwen Image Edit 2511 (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.85)]),
-          moss("moss", "Moss Image (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 1)])
-        ],
-        description: "Repaint the white area of a mask."
-      },
-      {
-        id: "outpaint",
-        title: "Outpaint",
-        category: "Image",
-        kind: "generate",
-        inputs: [P.textIn("prompt", "Prompt", true), P.imgIn(), P.loraIn(), P.seedIn()],
-        outputs: [P.imgOut()],
-        params: [],
-        engines: [
-          { ...zimage("zimage", "Z-Image Turbo (local)", [num("left", "Left px", 0, {}, 0, 2048, 64), num("top", "Top px", 0, {}, 0, 2048, 64), num("right", "Right px", 256, {}, 0, 2048, 64), num("bottom", "Bottom px", 0, {}, 0, 2048, 64)]), default: true },
-          klein("klein", "Flux.2 Klein (local, needs KJNodes)", [num("left", "Left px", 0, {}, 0, 2048, 64), num("top", "Top px", 0, {}, 0, 2048, 64), num("right", "Right px", 256, {}, 0, 2048, 64), num("bottom", "Bottom px", 0, {}, 0, 2048, 64)]),
-          sdxl("sdxl", "SDXL (local)", [num("left", "Left px", 0, {}, 0, 2048, 64), num("top", "Top px", 0, {}, 0, 2048, 64), num("right", "Right px", 256, {}, 0, 2048, 64), num("bottom", "Bottom px", 0, {}, 0, 2048, 64)])
-        ],
-        description: "Extend the canvas around an image."
-      },
-      {
-        id: "face-swap",
-        title: "Face Swap",
-        category: "Image",
-        kind: "generate",
-        inputs: [P.textIn("prompt", "Prompt", true), P.imgIn("image", "Target"), P.imgIn("face", "Face source"), P.seedIn()],
-        outputs: [P.imgOut()],
-        params: [],
-        engines: [{ ...klein("klein", "Flux.2 Klein (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 1)]), default: true }],
-        description: "Put the face/head of the second image on the first."
-      },
-      {
-        id: "remove-bg",
-        title: "Remove Background",
-        category: "Image",
-        kind: "generate",
-        inputs: [P.imgIn()],
-        outputs: [P.imgOut()],
-        params: [],
-        engines: [{ id: "rmbg", label: "BiRefNet (local)", family: "klein", default: true, params: [dyn("bg_model", "Model", "bgmodels", "birefnet.safetensors")] }],
-        description: "Cut the subject out (transparent PNG)."
-      },
-      {
-        id: "upscale",
-        title: "Upscale",
-        category: "Image",
-        kind: "generate",
-        inputs: [P.imgIn(), P.seedIn()],
-        outputs: [P.imgOut()],
-        params: [],
-        engines: [
-          { id: "seedvr2", label: "SeedVR2 (local)", family: "core", params: [dyn("sv_dit", "DiT model", "seedvr2dit", "none"), dyn("sv_vae", "VAE model", "seedvr2vae", "none"), num("sv_res", "Target resolution (short edge)", 2048, {}, 256, 8192, 64), num("sv_max", "Max resolution", 4096, { advanced: true }, 512, 16384, 64), sel("sv_color", "Colour correction", ["lab", "wavelet", "wavelet_adaptive", "hsv", "adain", "none"], "lab", { advanced: true }), sel("sv_offload", "Offload device", ["cpu", "none"], "cpu", { advanced: true }), num("sv_swap", "Blocks to swap", 0, { advanced: true }, 0, 36, 1), sel("sv_attn", "Attention", ["sdpa", "flash_attn_2", "sageattn_2"], "sdpa", { advanced: true }), num("seed", "Seed", 42, { advanced: true })] },
-          { id: "esrgan", label: "Upscale model (ComfyUI core)", family: "core", default: true, params: [dyn("upscale_model", "Model", "upscalers", "none"), slider("scale_by", "Final scale", 0.25, 4, 0.25, 1, { advanced: true })] }
-        ],
-        description: "Enlarge with an ESRGAN-type model from ComfyUI/models/upscale_models."
-      },
-      {
-        id: "music-generate",
-        title: "Music Generate",
-        category: "Audio",
-        kind: "generate",
-        inputs: [P.textIn("prompt", "Style", false), P.textIn("lyrics", "Lyrics", true), { id: "cover", label: "Cover source", type: "audio", optional: true }, P.textIn("melody", "Melody (ABC)", true), P.seedIn()],
-        outputs: [{ id: "audio", label: "Audio", type: "audio" }],
-        params: [],
-        engines: [
-          { id: "acestep", label: "Ace-Step 1.5 (local)", family: "music", default: true, params: [slider("seconds", "Length (s)", 5, 300, 1, 60), num("bpm", "BPM", 120, {}, 40, 240, 1), text("keyscale", "Key", "A minor"), sel("timesignature", "Time signature", ["2", "3", "4", "6"], "4", { advanced: true }), sel("language", "Language", ["en", "ko", "ja", "zh", "es", "fr", "de"], "en", { advanced: true }), sel("format", "Format", ["flac", "mp3", "opus"], "flac", { advanced: true }), slider("steps1", "Stage 1 steps", 1, 60, 1, 30, { advanced: true }), slider("steps2", "Stage 2 steps (0 = off)", 0, 60, 1, 20, { advanced: true }), slider("steps3", "Stage 3 steps (0 = off)", 0, 60, 1, 15, { advanced: true }), slider("cfg", "Guidance", 0, 10, 0.1, 1, { advanced: true }), seed] },
-          { id: "yue2", label: "YuE2 \u2014 text / cover music (local)", family: "music", params: [slider("seconds", "Length (s)", 10, 300, 1, 60), sel("format", "Format", ["flac", "mp3", "opus"], "flac", { advanced: true }), slider("temperature", "Temperature", 0.1, 2, 0.05, 1, { advanced: true }), slider("top_p", "Top-p", 0.1, 1, 0.01, 0.95, { advanced: true }), num("top_k", "Top-k", 100, { advanced: true }, 1, 500, 1), slider("repetition", "Repetition penalty", 1, 2, 0.01, 1.2, { advanced: true }), seed] },
-          { id: "minimax", label: "MiniMax Music 3 (local)", family: "music", params: [slider("seconds", "Length (s)", 5, 300, 1, 60), sel("format", "Format", ["flac", "mp3", "opus"], "flac", { advanced: true }), slider("steps1", "Steps", 1, 80, 1, 30, { advanced: true }), slider("cfg", "Guidance", 0, 10, 0.1, 1.7, { advanced: true }), seed] }
-        ],
-        description: "Songs and instrumentals. Style prompt (+ optional lyrics) in, audio out. Models: Settings \u2192 Music models."
-      },
-      {
-        id: "melody-editor",
-        title: "Melody Editor",
-        category: "Audio",
-        kind: "source",
-        inputs: [],
-        outputs: [P.textOut("abc", "Melody (ABC)")],
-        params: [text("melody", "melody", "", false, { advanced: true }), text("abc", "abc", "", false, { advanced: true })],
-        description: "Draw a melody on a piano roll, or record it from a MIDI keyboard. Wire it into YuE2 (Melody) \u2014 YuE2 then sings and arranges around your tune."
-      },
-      {
-        id: "comfy-workflow",
-        title: "ComfyUI Workflow",
-        category: "Workflow",
-        kind: "generate",
-        inputs: [P.textIn("prompt", "Prompt", true), P.imgIn("image", "Images", true, true), { id: "video", label: "Video", type: "video", optional: true }, P.seedIn()],
-        outputs: [P.imgOut("image", "Image"), { id: "video", label: "Video", type: "video" }],
-        params: [text("workflow", "Workflow JSON", "", true, { advanced: true }), text("prompt_target", "Prompt field", "", false, { advanced: true }), text("image_target", "Image 1 field", "", false, { advanced: true }), text("image2_target", "Image 2 field", "", false, { advanced: true }), text("video_target", "Video field", "", false, { advanced: true }), text("seed_target", "Seed field", "", false, { advanced: true }), { id: "seed", label: "Seed", control: { kind: "seed" }, default: -1, advanced: true }],
-        description: "Run any API-format ComfyUI workflow (video, LTX, H3, Wan\u2026). Load the JSON, pick which fields take the prompt / images / seed."
-      },
-      {
-        id: "video-generate",
-        title: "Video Generate",
-        category: "Video",
-        kind: "generate",
-        inputs: [P.textIn("prompt", "Prompt", false), P.imgIn("image", "First frame / references", true, true), P.imgIn("last", "Last frame", true), P.cardIn("H3 option cards"), P.loraIn(), { id: "assets", label: "Asset Library", type: "pipe", optional: true }, P.seedIn()],
-        outputs: [{ id: "video", label: "Video", type: "video" }, { id: "preview", label: "Live preview", type: "pipe" }],
-        params: [],
-        engines: [
-          { id: "h3", label: "MiniMax H3 \u2014 text / first-last frame (local)", family: "h3", default: true, params: h3Params(false) },
-          { id: "h3-ref", label: "MiniMax H3 \u2014 multi-reference (local)", family: "h3", params: h3Params(true) },
-          { id: "ltx25", label: "LTX 2.5 (local, with audio)", family: "ltx25", params: [sel("aspect", "Aspect ratio", [...ASPECTS, "auto"], "16:9"), megapixels(1), slider("seconds", "Length (s)", 2, 20, 1, 5), toggle("chain_last", "Several clips", true, { note: "separate prompts with ---: start each clip from the last frame of the one before" }), toggle("stitch", "Stitch clips into one video", true, { note: "Joins only the --- clips of this card. To join several cards, use Video Stitch." }), slider("steps", "Steps", 1, 40, 1, 12, { advanced: true }), slider("cfg", "Guidance", 0, 10, 0.1, 1, { advanced: true }), dyn("sampler", "Sampler", "samplers", "euler_ancestral", { advanced: true }), dyn("scheduler", "Scheduler", "schedulers", "linear_quadratic", { advanced: true }), text("stage2", "Stage-2 sigmas", "0.85, 0.7250, 0.4219, 0.0", false, { advanced: true }), ...loras("ltx25"), toggle("auto_prompt", "Auto Prompt", false, { note: "Write the prompt with the LLM before generating." }), seed] }
-        ],
-        description: "Text \u2192 video, or first/last frame \u2192 video (LTX 2.5). LTX 2.5 or MiniMax H3. Other models: ComfyUI Workflow node."
-      },
-      // ============================================================ Edit (runs in the browser)
-      edit("crop", "Crop", [num("x", "X %", 0, {}, 0, 100, 1), num("y", "Y %", 0, {}, 0, 100, 1), num("w", "Width %", 100, {}, 1, 100, 1), num("h", "Height %", 100, {}, 1, 100, 1)], "Cut out a rectangle (percent of the image)."),
-      edit("resize", "Resize", [sel("mode", "Mode", ["scale", "fit width", "fit height", "exact"], "scale"), slider("scale", "Scale", 0.1, 4, 0.05, 1, { when: (p) => p.mode === "scale" }), num("width", "Width", 1024, { when: (p) => p.mode === "fit width" || p.mode === "exact" }, 1, 8192, 1), num("height", "Height", 1024, { when: (p) => p.mode === "fit height" || p.mode === "exact" }, 1, 8192, 1)], "Change the pixel size."),
-      edit("blur", "Blur", [slider("radius", "Radius", 0, 50, 0.5, 4)], "Gaussian blur."),
-      edit("levels", "Levels", [slider("black", "Black point", 0, 254, 1, 0), slider("white", "White point", 1, 255, 1, 255), slider("gamma", "Gamma", 0.1, 3, 0.05, 1)], "Black / white point and gamma."),
-      edit("rotate-flip", "Rotate and flip", [sel("rotate", "Rotate", ["0", "90", "180", "270"], "0"), toggle("flip_h", "Flip horizontal"), toggle("flip_v", "Flip vertical")], "Rotate in 90\xB0 steps and mirror."),
-      edit("color-correct", "Color correction", [slider("brightness", "Brightness", 0, 2, 0.01, 1), slider("contrast", "Contrast", 0, 2, 0.01, 1), slider("saturation", "Saturation", 0, 3, 0.01, 1), slider("temperature", "Warmth", -100, 100, 1, 0)], "Brightness, contrast, saturation, warmth."),
-      edit("sharpen", "Sharpen", [slider("amount", "Amount", 0, 3, 0.05, 0.8)], "Unsharp-style sharpening."),
-      edit("grayscale", "Grayscale", [slider("amount", "Amount", 0, 1, 0.05, 1)], "Remove colour."),
-      edit("threshold", "Threshold", [slider("level", "Level", 0, 255, 1, 128)], "Pure black / white by brightness."),
-      edit("posterize", "Posterize", [slider("levels", "Levels", 2, 32, 1, 6)], "Reduce the number of tones."),
-      edit("hue-rotate", "Hue Rotate", [slider("degrees", "Degrees", -180, 180, 1, 30)], "Shift all colours around the wheel."),
-      edit("vignette", "Vignette", [slider("strength", "Strength", 0, 1, 0.05, 0.5), slider("softness", "Softness", 0.1, 1, 0.05, 0.6)], "Darken the corners."),
-      edit("pixelate", "Pixelate", [slider("size", "Block size", 2, 128, 1, 12)], "Blocky mosaic."),
-      edit("invert", "Invert", [], "Negative of the image."),
-      edit("channels", "Channels", [sel("channel", "Channel", ["red", "green", "blue", "alpha", "luminance"], "luminance")], "Pull one channel out as grayscale image + mask.", [P.imgIn()], [P.imgOut(), P.maskOut()]),
-      edit("blend", "Blend", [sel("mode", "Mode", ["normal", "multiply", "screen", "overlay", "darken", "lighten", "difference", "soft-light"], "normal"), slider("opacity", "Opacity", 0, 1, 0.05, 1)], "Put one image over another.", [P.imgIn("base", "Base"), P.imgIn("top", "Top"), P.maskIn("mask", "Mask", true)]),
-      edit("mask-grow", "Matte Grow/Shrink", [slider("amount", "Pixels (\u2212 shrink)", -64, 64, 1, 8), slider("feather", "Feather", 0, 64, 1, 0)], "Grow, shrink or soften a mask.", [P.maskIn()], [P.maskOut()]),
-      edit("invert-mask", "Invert Mask", [], "Swap black and white in a mask.", [P.maskIn()], [P.maskOut()]),
-      {
-        id: "color-palette",
-        title: "Color palette",
-        category: "Edit",
-        kind: "edit",
-        inputs: [P.imgIn()],
-        outputs: [P.textOut("text", "Colors")],
-        params: [slider("count", "Colors", 2, 12, 1, 5)],
-        description: "Dominant colours as hex text."
-      },
-      {
-        id: "extract-frame",
-        title: "Extract Video Frame",
-        category: "Edit",
-        kind: "edit",
-        inputs: [{ id: "video", label: "Video", type: "video" }],
-        outputs: [P.imgOut()],
-        params: [slider("position", "Position %", 0, 100, 1, 100)],
-        description: "Grab one frame (default: last)."
-      },
-      {
-        id: "painter",
-        title: "Painter",
-        category: "Edit",
-        kind: "edit",
-        inputs: [P.imgIn("image", "Image", true)],
-        outputs: [P.imgOut("image", "Result"), P.maskOut()],
-        params: [num("width", "Canvas width", 1024, {}, 64, 4096, 8), num("height", "Canvas height", 1024, {}, 64, 4096, 8)],
-        description: "Draw on an image or paint a mask. Double-click the preview to open the editor."
-      },
-      // ============================================================ Utility
-      // ---------------------------------------------------------------- cards (small settings blocks you wire in)
-      {
-        id: "lora-card",
-        title: "LoRA",
-        category: "Cards",
-        kind: "source",
-        inputs: [{ id: "lora_in", label: "More LoRAs", type: "lora", optional: true, multi: true }],
-        outputs: [{ id: "lora", label: "LoRA", type: "lora" }],
-        params: [dyn("lora", "LoRA", "loras:all", "none"), slider("strength", "Strength", -2, 2, 0.05, 1)],
-        description: "One LoRA. Wire it into any image or video node \u2014 chain several cards to stack LoRAs."
-      },
-      {
-        id: "h3-turbo",
-        title: "H3 Turbo \xB7 7+1",
-        category: "Cards",
-        kind: "source",
-        inputs: [],
-        outputs: [{ id: "card", label: "Turbo", type: "pipe" }],
-        params: [
-          { id: "turbo", label: "Turbo", control: { kind: "select", options: ["pdd", "larryvrh", "lightx2v", "none"], labels: { pdd: "Turbo LoRA (Basic)", larryvrh: "Turbo LoRA (larryvrh)", lightx2v: "SLA Turbo (lightx2v)", none: "None" } }, default: "pdd" },
-          dyn("turbo_lora", "Turbo LoRA (first / last frame)", "loras:h3", "none", { when: (p) => p.turbo !== "none" }),
-          dyn("turbo_lora_ref", "Turbo LoRA (reference)", "loras:h3turbo", "none", { when: (p) => p.turbo !== "none" }),
-          slider("turbo_strength", "Turbo strength", 0, 2, 0.05, 1, { when: (p) => p.turbo !== "none" }),
-          slider("turbo_steps", "Turbo steps", 1, 16, 1, 8, { advanced: true, when: (p) => p.turbo !== "none" }),
-          toggle("hires", "Split Sigma", true, { when: (p) => p.turbo === "pdd" || p.turbo === "none", help: "The whole schedule is the Turbo step (Turbo LoRA 4, 6, 8 \u2026 steps; Turbo None = an 8-step checkpoint): LOW + HIGH = Turbo step. LOW Sigma steps run small, the HIGH Sigma steps run after the latent upscale at Final MP (HIGH 1 is recommended)." }),
-          { id: "hires_upscaler", label: "Upscaler", control: { kind: "select", options: ["h3", "tiled"], labels: { h3: "H3 Latent Upscaler", tiled: "H3 Latent Upscale Tiled (TJ)" } }, default: "h3", when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires },
-          { ...num("hires_high_steps", "HIGH Sigma step (1 recommended; LOW = Turbo step \u2212 HIGH)", 1, { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires }, 1, 15, 1), info: { text: "HIGH Sigma: {n} step(s) run after the latent upscale at Final MP; LOW = Turbo step \u2212 HIGH. Tiled is slow, so HIGH 1 is recommended.", calc: (v) => Math.max(1, Math.round(Number(v)) || 1) } },
-          slider("hires_start_mp", "Start size (MP)", 0.2, 1, 0.05, 0.7, { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_upscaler !== "tiled" }),
-          slider("hires_final_mp", "Final size (MP)", 0.4, 3, 0.05, 1.6, { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_upscaler !== "tiled" }),
-          { id: "hires_tiled_up", label: "Latent upscale", control: { kind: "select", options: ["neural", "bicubic", "trilinear"], labels: { neural: "Neural (trained upscaler)", bicubic: "Bicubic (plain interpolation)", trilinear: "Trilinear (plain interpolation)" } }, default: "neural", when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_upscaler === "tiled" },
-          slider("hires_tiled_start_mp", "Start size (MP)", 0.2, 1, 0.05, 0.5, { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_upscaler === "tiled" }),
-          slider("hires_tiled_final_mp", "Final size (MP)", 1, 8.5, 0.1, 2, { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_upscaler === "tiled" }),
-          { id: "hires_last", label: "Split Sigma last step model", control: { kind: "select", options: ["same", "fixed"], labels: { same: "Same as generation", fixed: "Fixed model" } }, default: "same", when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires },
-          dyn("hires_last_model", "Split Sigma last step model (none = One Studio setting)", "h3unets", "none", { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_last === "fixed" }),
-          toggle("hires_no_opt", "Bypass H3 Memory Optimization on the last step", false, { advanced: true, when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires }),
-          num("hires_chunk_rows", "Last step chunk rows", 2048, { advanced: true, when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && !p.hires_no_opt }, 256, 16384, 256)
-        ],
-        description: "H3 speed-up: Turbo LoRA and Split Sigma (run the first steps small, scale the latent up, run the rest at full size). Upscaler A: H3 Latent Upscaler (the usual way, last step on the whole picture; 1.6 MP is its sweet spot on 16 GB). Upscaler B: H3 Latent Upscale Tiled (TJ) (new; upscale and last step in one node, in tiles; Final MP 1.0 \u2013 8.5; needs the ComfyUI-Tiled-Minimax-H3-Suite pack). Wire into Video Generate \u2192 H3 option cards."
-      },
-      {
-        id: "moss-bboxes",
-        title: "Moss Boxes (R2I)",
-        category: "Cards",
-        kind: "source",
-        inputs: [P.imgIn("image", "Background (optional)", true)],
-        outputs: [{ id: "card", label: "Boxes", type: "pipe" }],
-        params: [
-          num("width", "Canvas width (px)", 1024, {}, 256, 4096, 16),
-          num("height", "Canvas height (px)", 1024, {}, 256, 4096, 16),
-          text("characters", "Characters (box numbers, e.g. 1, 3)", ""),
-          text("boxes", 'Boxes (JSON \u2014 edit with "Edit boxes")', "[]", true, { advanced: true })
-        ],
-        description: "Draw boxes on a canvas: each is an OBJECT or exact TEXT. Wire into Image Generate \u2192 Moss Image R2I. Draw the background first, foreground last."
-      },
-      {
-        id: "video-preview",
-        title: "Generation Video Preview (live)",
-        category: "Cards",
-        kind: "source",
-        inputs: [{ id: "video", label: "Video Generate \u2192 Live preview", type: "pipe", optional: true }],
-        outputs: [],
-        params: [
-          num("max_resolution", "Preview max size (px, 0 = full)", 1024, { advanced: true }, 0, 8192, 8),
-          num("jpeg_quality", "JPEG quality", 85, { advanced: true }, 30, 100, 1),
-          num("preview_frames", "Frames per preview (1 = still)", 243, { advanced: true }, 1, 1024, 1),
-          num("preview_fps", "Preview FPS", 12, { advanced: true }, 1, 60, 1),
-          dyn("tiny_vae", "Tiny VAE (auto = the one of the model)", "tinyvaes+auto", "auto", { advanced: true }),
-          toggle("with_audio", "Preview with audio", false, { note: "H3: decodes the audio each step", advanced: true })
-        ],
-        description: "Shows the video while it is being generated. Put it below a Video Generate card and wire the Live preview output of that card into it."
-      },
-      {
-        id: "clip-continuity",
-        title: "Continuity between clips",
-        category: "Cards",
-        kind: "source",
-        inputs: [{ id: "video", label: "Previous video", type: "video" }],
-        outputs: [{ id: "card", label: "Continuity", type: "pipe" }],
-        params: [{ id: "mode", label: "Continue from the previous video", control: { kind: "select", options: ["lastframe", "latent"], labels: { lastframe: "Last frame \u2192 first frame", latent: "Latent (One-Take, H3 only)" } }, default: "lastframe" }],
-        description: "Chain Video Generate cards: wire the Video output of the previous card in, and this card into the option cards of the next card. The next clip starts from the last frame (H3 and LTX) or from the saved latent (H3 One-Take; the previous card must have run in this session)."
-      },
-      {
-        id: "h3-speed",
-        title: "H3 Speed & Attention",
-        category: "Cards",
-        kind: "source",
-        inputs: [],
-        outputs: [{ id: "card", label: "Speed", type: "pipe" }],
-        params: [
-          sel("attn_backend", "Attention backend", ["none", "ck", "sage", "solattn_kijai", "sla"], "none"),
-          sel("attn_forward", "Attention forward patch", ["none", "memeff_sage", "solattn_sag"], "none"),
-          sel("optimizer", "H3 optimizer", ["none", "memory", "memory_sparse"], "none"),
-          sel("block_cache", "Block cache", ["none", "fbcache"], "none"),
-          toggle("spectrum", "Spectrum", false),
-          toggle("fused_mod", "Fused modulation", false),
-          slider("shift_video", "Shift (video)", 1, 20, 0.5, 12, { advanced: true }),
-          slider("shift_audio", "Shift (audio)", 1, 10, 0.5, 3, { advanced: true })
-        ],
-        description: "H3 attention backends, memory optimiser, block cache, Spectrum and sigma shift."
-      },
-      {
-        id: "h3-refmod",
-        title: "H3 RefMod",
-        category: "Cards",
-        kind: "source",
-        inputs: [],
-        outputs: [{ id: "card", label: "RefMod", type: "pipe" }],
-        params: [
-          slider("retention", "Retention", 0, 1, 0.05, 1),
-          ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => [dyn(`mod_${i}`, `Mod ${i}`, "refmods", "none", i > 2 ? { advanced: true } : {}), slider(`strength_${i}`, `Strength ${i}`, 0, 1, 0.05, 1, i > 2 ? { advanced: true } : {}), slider(`copies_${i}`, `Copies ${i}`, 1, 10, 1, 1, i > 2 ? { advanced: true } : {})])
-        ],
-        description: "Add saved reference mods (ComfyUI-MiniMaxH3Mod) on top of the references of an H3 multi-reference clip. A mod must be registered in the Asset tab (Mods) first. Wire it into the cards port of the Video card."
-      },
-      {
-        id: "h3-audiolock",
-        title: "H3 Audio Lock",
-        category: "Cards",
-        kind: "source",
-        inputs: [{ id: "audio", label: "Audio", type: "audio" }],
-        outputs: [{ id: "card", label: "Audio lock", type: "pipe" }],
-        params: [sel("lock_mode", "Mode", ["lock", "remix"], "lock"), slider("lock_strength", "Strength (remix)", 0, 1, 0.05, 0.5, { when: (p) => p.lock_mode === "remix" }), sel("lock_fit", "If the audio is shorter", ["pad_silence", "loop", "none"], "pad_silence")],
-        description: "Make H3 use your audio (voice / music) instead of generating its own; each clip gets its own slice."
-      },
-      {
-        id: "asset-library",
-        title: "Asset Library",
-        category: "Cards",
-        kind: "source",
-        inputs: [],
-        outputs: [P.imgOut("image", "Images"), P.textOut("mentions", "@names"), { id: "assets", label: "For H3", type: "pipe" }],
-        params: [text("project", "Project id", ""), text("ids", "Asset ids", "")],
-        description: "Pick characters, places and props from your reference library. Write @name in the prompt; H3 Reference resolves it."
-      },
-      // ---------------------------------------------------------------- post-processing (one card per step, video in → video out)
-      ...(() => {
-        const fpsParam = num("fps", "Source frame rate (fps, 0 = detect)", 0, { advanced: true }, 0, 240, 1);
-        const previewParam = num("preview_frames", "Test on the first N frames (0 = whole video)", 0, { advanced: true }, 0, 600, 1);
-        const vin = [{ id: "video", label: "Video", type: "video" }], vout = [{ id: "video", label: "Video", type: "video" }];
-        const withPrompt = (n2) => ({ ...n2, inputs: [...n2.inputs, P.textIn("prompt", "Prompt (Latent Upscale / LTX 2.5 Upscale)", true), P.loraIn()] });
-        const pp = (id, title, params, description, engines) => ({ id, title, category: "Postprocess", kind: "generate", inputs: vin, outputs: vout, params: engines ? params : [...params, fpsParam, previewParam], engines: engines?.map((e) => ({ ...e, params: [...e.params ?? [], fpsParam, previewParam] })), description });
-        const rtxP = (pre, whenOk = () => true) => [
-          sel(`${pre}mode`, "Size by", ["scale", "short", "long", "wh"], "scale", { when: whenOk }),
-          slider(`${pre}scale`, "Scale", 1, 4, 0.25, 2, { when: (p) => whenOk(p) && p[`${pre}mode`] === "scale" }),
-          num(`${pre}short`, "Short edge px", 1080, { when: (p) => whenOk(p) && p[`${pre}mode`] === "short" }, 8, 8192, 8),
-          num(`${pre}long`, "Long edge px", 1920, { when: (p) => whenOk(p) && p[`${pre}mode`] === "long" }, 8, 8192, 8),
-          num(`${pre}w`, "Width", 1920, { when: (p) => whenOk(p) && p[`${pre}mode`] === "wh" }, 8, 8192, 8),
-          num(`${pre}h`, "Height", 1080, { when: (p) => whenOk(p) && p[`${pre}mode`] === "wh" }, 8, 8192, 8),
-          sel(`${pre}anchor`, "Crop anchor", ["center", "left", "right", "top", "bottom"], "center", { advanced: true, when: (p) => whenOk(p) && p[`${pre}mode`] === "wh" }),
-          sel(`${pre}quality`, "Quality", ["LOW", "MEDIUM", "HIGH", "ULTRA"], "ULTRA", { when: whenOk })
-        ];
-        return [
-          pp("pp-deblur", "Deblur (RTX)", [sel("strength", "Strength", ["LOW", "MEDIUM", "HIGH", "ULTRA"], "MEDIUM")], "NVIDIA RTX Deblur on every frame."),
-          pp("pp-denoise", "Denoise (RTX)", [sel("strength", "Strength", ["LOW", "MEDIUM", "HIGH", "ULTRA"], "MEDIUM")], "NVIDIA RTX Denoise on every frame."),
-          withPrompt(pp("pp-upscale", "Video Upscale", [], "Enlarge a video: Latent Upscale (Use H3), FlashVSR, ReCaVSR, RelayVSR, LTX 2.5 Upscale, RTX VSR or an upscale model; optional second RTX pass. The two latent methods take the prompt from the Prompt input, else from the clip itself (a clip made by Video Generate keeps its prompt).", [
-            { id: "h3lat", label: "Latent Upscale (Use H3)", family: "post", params: [
-              { id: "h3_turbo", label: "Turbo", control: { kind: "select", options: ["pdd", "none"], labels: { pdd: "Turbo LoRA (Basic)", none: "None (8-step checkpoint)" } }, default: "pdd" },
-              dyn("h3_pdd_file", "Turbo LoRA (Basic)", "loras:h3", "none", { when: (p) => p.h3_turbo !== "none" && p.h3_kind !== "ref" }),
-              dyn("h3_pdd_file_ref", "Turbo LoRA (Reference)", "loras:h3", "none", { when: (p) => p.h3_turbo !== "none" && p.h3_kind === "ref" }),
-              slider("h3_pdd_strength", "lora strength", 0, 2, 0.05, 1, { when: (p) => p.h3_turbo !== "none" }),
-              { id: "h3_kind", label: "Clip type", control: { kind: "select", options: ["fl", "ref"], labels: { fl: "First / Last frame", ref: "Reference" } }, default: "fl" },
-              { id: "h3_last", label: "Model", control: { kind: "select", options: ["same", "fixed"], labels: { same: "Same as generation", fixed: "Fixed model" } }, default: "same" },
-              dyn("h3_last_model", 'Fixed model (none = One Studio setting "UNET - Split Sigma last step")', "h3unets", "none", { when: (p) => p.h3_last === "fixed" }),
-              { id: "h3_upscaler", label: "Upscaler", control: { kind: "select", options: ["h3", "tiled"], labels: { h3: "H3 Latent Upscaler", tiled: "H3 Latent Upscale Tiled (TJ)" } }, default: "h3" },
-              { id: "h3_tiled_up", label: "Latent upscale", control: { kind: "select", options: ["neural", "bicubic", "trilinear"], labels: { neural: "Neural (trained upscaler)", bicubic: "Bicubic (plain interpolation)", trilinear: "Trilinear (plain interpolation)" } }, default: "neural", when: (p) => p.h3_upscaler === "tiled" },
-              num("h3_steps", "Turbo step (the step count this clip was made with: 4, 6, 8 ...)", 8, {}, 2, 16, 1),
-              { ...num("h3_high_steps", "HIGH Sigma step (1 recommended)", 1, {}, 1, 15, 1), info: { text: "Schedule: LOW {n} + HIGH. The clip is upscaled, then only the HIGH steps are sampled (refine). Tiled is slow, so HIGH 1 is recommended.", calc: (v) => Math.max(1, Math.round(Number(v)) || 1) } },
-              toggle("h3_no_opt", "Bypass H3 Memory Optimization", false),
-              slider("h3_final_mp", "Final MP", 0.4, 3, 0.05, 1.6, { when: (p) => p.h3_upscaler !== "tiled" }),
-              slider("h3_tiled_final_mp", "Final MP", 1, 8.5, 0.1, 2, { when: (p) => p.h3_upscaler === "tiled" }),
-              num("h3_chunk_rows", "Activation chunk rows", 2048, { advanced: true }, 256, 16384, 256),
-              toggle("h3_split", "Split mode (long clips)", false, { note: "cut a long clip into pieces, upscale each on its own queue turn, then join them" }),
-              { id: "h3_split_mode", label: "Split mode", control: { kind: "select", options: ["seconds", "count"], labels: { seconds: "By seconds", count: "By count" } }, default: "seconds", when: (p) => !!p.h3_split },
-              num("h3_split_sec", "Seconds per piece (0 = whole clip)", 5, { when: (p) => !!p.h3_split && p.h3_split_mode !== "count" }, 0, 600, 1),
-              num("h3_split_cnt", "Piece count (1 = whole clip)", 2, { when: (p) => !!p.h3_split && p.h3_split_mode === "count" }, 1, 40, 1),
-              toggle("h3_audio", "The clip has sound", true, { note: "carry it into the result", advanced: true }),
-              seed
-            ] },
-            { id: "flashvsr", label: "FlashVSR", family: "post", default: true, params: [
-              sel("fv_model", "Model", ["FlashVSR-v1.1", "FlashVSR"], "FlashVSR-v1.1"),
-              sel("fv_mode", "Mode", ["tiny", "tiny-long", "full"], "tiny"),
-              slider("fv_scale", "Scale", 2, 4, 1, 2),
-              toggle("fv_color", "Colour fix", true),
-              num("fv_tile", "Tile size", 384, { advanced: true }, 64, 2048, 32),
-              num("fv_overlap", "Tile overlap", 32, { advanced: true }, 0, 512, 8),
-              num("fv_seed", "Seed", 42, { advanced: true }),
-              toggle("two_pass", "2nd pass with RTX VSR", false),
-              ...rtxP("p2_", (p) => !!p.two_pass)
-            ] },
-            { id: "recavsr", label: "ReCaVSR", family: "post", params: [
-              dyn("rc_transformer", "Transformer (models/recavsr; none = the first one found)", "recavsr", "none"),
-              slider("rc_scale", "Scale (\xD7)", 0.5, 8, 0.25, 2),
-              sel("rc_color", "Color fix", ["none", "adain", "wavelet"], "wavelet"),
-              sel("rc_decoder", "Decoder", ["flashdecoder", "vae"], "flashdecoder"),
-              dyn("rc_vae", "Wan 2.2 VAE (only for Decoder = vae)", "vaes", "none", { when: (p) => p.rc_decoder === "vae" }),
-              sel("rc_kernels", "Kernels", ["fast", "exact"], "fast", { advanced: true }),
-              sel("rc_encoder", "Encoder", ["auto", "hevc nvenc", "h264 nvenc", "h264"], "auto", { advanced: true }),
-              toggle("rc_kv", "KV offload", false, { advanced: true }),
-              num("rc_seed", "Seed", 42, { advanced: true }),
-              toggle("two_pass", "2nd pass with RTX VSR", false),
-              ...rtxP("p2_", (p) => !!p.two_pass)
-            ] },
-            { id: "relayvsr", label: "RelayVSR", family: "post", params: [
-              dyn("rl_unet", "RelayVSR UNET (none = the x2 model)", "relayvsr_unets", "none"),
-              dyn("rl_vae", "RelayVSR VAE (the same x as the UNET; none = the x2 VAE)", "relayvsr_vaes", "none"),
-              num("rl_seed", "Seed", 42, { advanced: true }),
-              toggle("two_pass", "2nd pass with RTX VSR", false),
-              ...rtxP("p2_", (p) => !!p.two_pass)
-            ] },
-            { id: "ltx", label: "LTX 2.5 Upscale", family: "post", params: [
-              slider("ltx_steps", "Steps", 1, 20, 1, 4),
-              slider("ltx_denoise", "Denoise", 0.05, 1, 0.05, 0.15),
-              dyn("ltx_sampler", "Sampler", "samplers", "euler_ancestral"),
-              dyn("ltx_scheduler", "Scheduler", "schedulers", "simple"),
-              { id: "split_mode", label: "Split mode", control: { kind: "select", options: ["off", "seconds", "count"], labels: { off: "Off (one pass)", seconds: "By seconds", count: "By count" } }, default: "off" },
-              num("split_value", "Seconds per piece / number of pieces", 5, { when: (p) => p.split_mode !== "off" }, 1, 600, 1),
-              toggle("two_pass", "2-pass", false, { note: "run RTX VSR (TJ) on the result" }),
-              ...rtxP("p2_", (p) => !!p.two_pass),
-              seed
-            ] },
-            { id: "rtx", label: "RTX VSR (TJ)", family: "post", params: rtxP("rtx_") },
-            { id: "model", label: "Model", family: "post", params: [dyn("model_name", "Model", "upscalers", "none"), toggle("two_pass", "2nd pass with RTX VSR", false), ...rtxP("p2_", (p) => !!p.two_pass)] }
-          ])),
-          pp("pp-skin", "Skin Retouch", [slider("evenness", "Evenness", 0, 1, 0.01, 0.3), slider("smoothing", "Smoothing", 0, 1, 0.01, 0.2), slider("redness", "Redness", 0, 1, 0.01, 0), slider("shine", "Shine", 0, 1, 0.01, 0), sel("blemish", "Blemish fix", ["off", "subtle", "strong"], "off"), toggle("preserve", "Keep moles / scars", true, { advanced: true }), slider("microtexture", "Micro-texture", 0, 3, 0.05, 0, { advanced: true })], "Non-generative skin evening, de-shine and blemish fix."),
-          pp("pp-grain", "Film Grain", [slider("amount", "Amount", 0, 1, 0.01, 0.25), slider("size", "Size", 0.3, 3, 0.05, 1), slider("color", "Colour grain", 0, 1, 0.01, 0), slider("lum_bias", "Shadow bias", 0, 1, 0.01, 0), sel("noise", "Noise", ["smooth", "grainy"], "smooth")], "Add film grain (ComfyUI core GLSL shader)."),
-          pp("pp-interpolate", "Frame Interpolation", [slider("target_fps", "Target FPS", 24, 120, 1, 48), slider("scale", "Flow scale", 0.25, 2, 0.25, 1, { advanced: true }), text("model_name", "RIFE model", "flownet.pkl", false, { advanced: true }), num("batch", "Batch size", 8, { advanced: true }, 1, 64, 1), toggle("fp16", "FP16", true, { advanced: true })], "RIFE: smooth motion by adding in-between frames."),
-          pp("pp-resize", "Video Resize", [sel("mode", "Mode", ["Long side", "Short side", "Ratio", "Mega Pixel", "Width x Height"], "Long side"), num("target_px", "Target px", 1920, { when: (p) => p.mode === "Long side" || p.mode === "Short side" }, 8, 16384, 2), num("ratio_w", "Ratio W", 16, { when: (p) => p.mode === "Ratio" }, 1, 64, 1), num("ratio_h", "Ratio H", 9, { when: (p) => p.mode === "Ratio" }, 1, 64, 1), slider("megapixels", "Megapixels", 0.1, 8, 0.1, 1, { when: (p) => p.mode === "Mega Pixel" }), num("width", "Width", 1280, { when: (p) => p.mode === "Width x Height" }, 8, 16384, 2), num("height", "Height", 720, { when: (p) => p.mode === "Width x Height" }, 8, 16384, 2), sel("crop", "Fit", ["crop", "stretch"], "crop", { when: (p) => p.mode === "Width x Height" }), sel("method", "Resampling", ["lanczos", "bilinear", "bicubic", "area", "nearest-exact"], "lanczos", { advanced: true })], "Change the video size or aspect ratio."),
-          {
-            id: "face-refine",
-            title: "Face Refine (H3)",
-            category: "Postprocess",
-            kind: "generate",
-            inputs: [{ id: "video", label: "Video", type: "video" }, P.textIn("prompt", "Prompt", true), P.imgIn("image", "Face references", true, true), P.cardIn("H3 option cards"), P.loraIn(), P.seedIn()],
-            outputs: vout,
-            params: [
-              dyn("detector", "Face detector", "facedetectors", "none"),
-              dyn("fallback", "Fallback detector", "facedetectors", "none", { advanced: true }),
-              sel("select", "Which face", ["largest_face", "smallest_face", "left_most", "right_most", "top_most", "bottom_most", "centre_most", "detector_score", "manual"], "largest_face"),
-              text("picks", "Picked faces (manual)", "", false, { when: (p) => p.select === "manual" }),
-              text("pick_mode", "Pick mode", "shots", false, { advanced: true, when: () => false }),
-              num("fr_start", "Start (sec)", 0, {}, 0, 3600, 0.5),
-              num("fr_length", "Length (sec, 0 = all)", 0, {}, 0, 3600, 0.5),
-              slider("denoise", "Redraw strength", 0.05, 1, 0.05, 0.4),
-              slider("confidence", "Detect confidence", 0.05, 1, 0.05, 0.35, { advanced: true }),
-              slider("crop_factor", "Crop factor", 1, 6, 0.1, 2.5, { advanced: true }),
-              sel("canvas_mode", "Canvas", ["auto_capped_768", "auto_no_downscale", "manual"], "auto_capped_768", { advanced: true }),
-              num("canvas_w", "Canvas W", 768, { advanced: true, when: (p) => p.canvas_mode === "manual" }, 64, 2048, 32),
-              num("canvas_h", "Canvas H", 768, { advanced: true, when: (p) => p.canvas_mode === "manual" }, 64, 2048, 32),
-              num("smooth", "Smooth window", 21, { advanced: true }, 1, 99, 2),
-              toggle("cuts", "Detect scene cuts", false, { advanced: true }),
-              slider("cut_threshold", "Cut threshold", 1, 10, 0.5, 3, { advanced: true, when: (p) => !!p.cuts }),
-              toggle("identity", "Follow the same person", true, { advanced: true }),
-              slider("identity_threshold", "Identity threshold", 0.1, 0.9, 0.01, 0.45, { advanced: true }),
-              sel("identity_model", "Identity model", ["insightface", "clip_vision", "ccip"], "insightface", { advanced: true }),
-              slider("mul_small", "Small face \xD7", 0, 2, 0.05, 1, { advanced: true }),
-              slider("mul_large", "Large face \xD7", 0, 2, 0.05, 0.35, { advanced: true }),
-              slider("px_small", "Small face px", 8, 200, 1, 30, { advanced: true }),
-              slider("px_large", "Large face px", 20, 600, 1, 120, { advanced: true }),
-              slider("steps", "Steps (no turbo)", 1, 30, 1, 8, { advanced: true }),
-              dyn("sampler", "Sampler", "samplers", "euler", { advanced: true }),
-              dyn("scheduler", "Scheduler", "schedulers", "simple", { advanced: true }),
-              sel("paste", "Paste back", ["face_only", "face_ellipse", "full_crop"], "face_only", { advanced: true }),
-              slider("feather", "Feather", 0, 64, 1, 6, { advanced: true }),
-              slider("colour", "Colour match", 0, 1, 0.05, 1, { advanced: true }),
-              slider("blend", "Blend", 0, 1, 0.05, 1, { advanced: true }),
-              sel("undetected", "Frames without a face", ["fade_out", "skip", "composite_anyway"], "fade_out", { advanced: true }),
-              seed
-            ],
-            description: "Redraw small faces in a finished H3 clip: track \u2192 crop \u2192 H3 redraw \u2192 stitch back. Needs ComfyUI-H3-FaceRefine."
-          },
-          {
-            id: "h3-image",
-            title: "Image Generate (H3)",
-            category: "Image",
-            kind: "generate",
-            inputs: [P.textIn(), P.imgIn("image", "Reference images (optional)", true, true), { id: "assets", label: "Asset Library", type: "pipe", optional: true }, P.loraIn(), P.seedIn()],
-            outputs: [P.imgOut(), { id: "preview", label: "Live preview", type: "pipe" }],
-            params: [
-              sel("aspect", "Aspect ratio", ASPECTS, "1:1"),
-              slider("official_mp", "Size (MP, multiples of 32)", 0.25, 16, 0.25, 16),
-              slider("steps", "Steps", 1, 30, 1, 6),
-              autoEnhance,
-              dyn("sampler", "Sampler", "samplers", "euler", { advanced: true }),
-              dyn("scheduler", "Scheduler", "schedulers", "simple", { advanced: true }),
-              slider("cfg", "CFG", 0, 10, 0.1, 1, { advanced: true }),
-              toggle("shift_on", "Use Shift", false, { note: "H3 Sigma Shift (off = the model own shift)", advanced: true }),
-              slider("shift", "Shift", 0.01, 12, 0.01, 3, { advanced: true, when: (p) => !!p.shift_on }),
-              toggle("prompt_weight", "H3 prompt weight", true, { note: "Text to Image: a black 1024x1024 reference image 0 makes the prompt work better", advanced: true }),
-              slider("ref_mp", "Reference image size (MP, 0 = as uploaded)", 0, 4, 0.25, 1, { advanced: true }),
-              seed
-            ],
-            description: "A still image from the official MiniMax H3 Image model \u2014 text to image, or add reference images (up to 9) or an Asset Library card (For H3 output; @names become <Picture N>) for reference to image. The prompt format follows the mode (T2I / R2I)."
-          },
-          {
-            id: "character-sheet",
-            title: "Character Sheet",
-            category: "Image",
-            kind: "generate",
-            inputs: [P.imgIn("image", "Character reference", false, true), P.textIn("prompt", "Prompt (optional)", true), P.loraIn(), P.seedIn()],
-            outputs: [P.imgOut("image", "Sheet"), { id: "video", label: "Turnaround video", type: "video" }],
-            params: [
-              sel("aspect", "Aspect ratio", ["3:4", "9:16", "1:1", "16:9", "4:3"], "3:4"),
-              megapixels(0.9),
-              text("frames", "Frames for the 8 cells", "7, 22, 37, 52, 67, 82, 107, 118"),
-              toggle("save_frames", "Also save each frame", false, { advanced: true }),
-              toggle("latent_up", "Cheap first pass + latent upscale", false, { advanced: true }),
-              slider("first_mp", "First pass size (MP)", 0.2, 1, 0.05, 0.36, { advanced: true, when: (p) => !!p.latent_up }),
-              slider("pass2", "Second pass steps", 3, 5, 1, 3, { advanced: true, when: (p) => !!p.latent_up }),
-              sel("deblur", "RTX Deblur", ["none", "LOW", "MEDIUM", "HIGH", "ULTRA"], "none", { advanced: true }),
-              toggle("rtx", "RTX VSR", false, { advanced: true }),
-              toggle("supersample", "Scale back down", false, { note: "supersample", advanced: true, when: (p) => !!p.rtx }),
-              sel("ref_size", "Reference size", ["max", "match"], "max", { advanced: true }),
-              num("max_dim", "Sheet max size px", 2048, { advanced: true }, 512, 8192, 64),
-              seed
-            ],
-            description: "H3 reference-to-video turnaround (front / back / profile / \xBE / expressions) assembled into a model sheet."
-          }
-        ];
-      })(),
-      {
-        id: "ltx-director",
-        title: "LTX Director (timeline)",
-        category: "Video",
-        kind: "generate",
-        inputs: [P.textIn("prompt", "Overall prompt", false), P.imgIn("image", "Images (in time order)", true, true), { id: "audio", label: "Audio (custom track)", type: "audio", optional: true }, { id: "video", label: "Motion video (guide)", type: "video", optional: true }, P.loraIn(), P.seedIn()],
-        outputs: [{ id: "video", label: "Video", type: "video" }],
-        params: [
-          text("beats", "Beats \u2014 one per line:  start-end: prompt  (seconds)", "", true),
-          text("image_times", "Image times (s), in the order connected", "0"),
-          toggle("last_at_end", "Pin the last image to the end", false),
-          num("audio_start", "Audio starts at (s)", 0, {}, 0, 60, 0.1),
-          num("motion_start", "Motion video starts at (s)", 0, {}, 0, 60, 0.1),
-          slider("motion_strength", "Motion strength", 0, 1, 0.05, 1),
-          sel("aspect", "Aspect ratio", [...ASPECTS, "auto"], "16:9"),
-          megapixels(1),
-          slider("seconds", "Length (s)", 2, 20, 1, 8),
-          slider("steps", "Steps", 1, 40, 1, 12, { advanced: true }),
-          slider("cfg", "Guidance", 0, 10, 0.1, 1, { advanced: true }),
-          dyn("sampler", "Sampler", "samplers", "euler_ancestral", { advanced: true }),
-          dyn("scheduler", "Scheduler", "schedulers", "linear_quadratic", { advanced: true }),
-          text("stage2", "Stage-2 sigmas", "0.85, 0.7250, 0.4219, 0.0", false, { advanced: true }),
-          seed
-        ],
-        description: "LTX 2.5 with a timeline: a different prompt for each moment, and images pinned at chosen times."
-      },
-      {
-        id: "video-refine",
-        title: "Video Edit (LTX 2.5 refine)",
-        category: "Video",
-        kind: "generate",
-        inputs: [{ id: "video", label: "Video", type: "video" }, P.textIn("prompt", "Prompt", true), P.loraIn(), P.seedIn()],
-        outputs: [{ id: "video", label: "Video", type: "video" }],
-        params: [slider("steps", "Steps", 1, 20, 1, 4), slider("denoise", "Change amount", 0.05, 1, 0.05, 0.15), text("negative", "Negative prompt", "bad anatomy, inconsistent look, low resolution,", true, { advanced: true }), dyn("sampler", "Sampler", "samplers", "euler_ancestral", { advanced: true }), dyn("scheduler", "Scheduler", "schedulers", "simple", { advanced: true }), seed],
-        description: "Re-render an existing clip with LTX 2.5: 2\xD7 latent upscale + a light, prompt-guided refine (keeps the sound)."
-      },
-      {
-        id: "video-audio",
-        title: "Add Audio to Video",
-        category: "Video",
-        kind: "generate",
-        inputs: [{ id: "video", label: "Video", type: "video" }, { id: "audio", label: "Audio", type: "audio" }],
-        outputs: [{ id: "video", label: "Video", type: "video" }],
-        params: [slider("start", "Start the audio at (s)", 0, 120, 0.5, 0)],
-        description: "Replace a video\u2019s sound with an audio track (for example from Music Generate)."
-      },
-      {
-        id: "scene-detect",
-        title: "Scene Detect",
-        category: "Video",
-        kind: "generate",
-        inputs: [{ id: "video", label: "Video", type: "video" }],
-        outputs: [P.textOut()],
-        params: [slider("threshold", "Sensitivity (lower = more cuts)", 0.05, 0.95, 0.05, 0.3)],
-        description: "Find the cuts in a video (ITDA ONE STUDIO). The times come out as text."
-      },
-      {
-        id: "beat-detect",
-        title: "Beat Detect",
-        category: "Audio",
-        kind: "generate",
-        inputs: [{ id: "media", label: "Audio / video", type: "any" }],
-        outputs: [P.textOut()],
-        params: [],
-        description: "Find the tempo and beat times of a song or video (ITDA ONE STUDIO). Needs librosa on the server."
-      },
-      {
-        id: "video-bridge",
-        title: "Transition Bridge",
-        category: "Video",
-        kind: "generate",
-        inputs: [{ id: "a", label: "Clip A (before)", type: "video" }, { id: "b", label: "Clip B (after)", type: "video" }],
-        outputs: [{ id: "video", label: "Bridge clip", type: "video" }],
-        params: [sel("mode", "Transition", ["interpolate", "crossfade"], "interpolate"), slider("frames", "Length (frames)", 2, 48, 1, 8)],
-        description: "A short clip that blends the last frame of A into the first frame of B. Put it between A and B in Video Stitch (ITDA ONE STUDIO)."
-      },
-      {
-        id: "video-stitch",
-        title: "Video Stitch",
-        category: "Video",
-        kind: "generate",
-        inputs: [{ id: "videos", label: "Videos (in order)", type: "video", multi: true }],
-        outputs: [{ id: "video", label: "Video", type: "video" }],
-        params: [
-          { id: "mode", label: "Join", control: { kind: "select", options: ["concat", "onetake"], labels: { concat: "Join as they are", onetake: "One-Take (trim the shared 1.625 s)" } }, default: "concat" },
-          slider("overlap", "Trim overlap (s)", 0, 3, 0.05, 0, { advanced: true, when: (p) => p.mode !== "onetake" })
-        ],
-        description: "Join several videos into one, in the order they are connected. One-Take: clips made with the One-Take continuity share their first 1.625 s with the previous clip, so that part is trimmed (the clips are re-encoded)."
-      },
-      { id: "import-audio", title: "Import Audio", category: "Utility", kind: "source", inputs: [], outputs: [{ id: "audio", label: "Audio", type: "audio" }], params: [], description: "Load an audio file (e.g. a recording for YuE2 Cover Music)." },
-      { id: "import", title: "Load Image", category: "Utility", kind: "source", inputs: [], outputs: [{ id: "image", label: "Image", type: "image" }], params: [], description: "Load an image from your computer, or drop one on the canvas." },
-      { id: "import-video", title: "Load Video", category: "Utility", kind: "source", inputs: [], outputs: [{ id: "video", label: "Video", type: "video" }], params: [], description: "Load a video from your computer, or drop one on the canvas." },
-      { id: "export", title: "Export", category: "Utility", kind: "output", inputs: [{ id: "image", label: "Media", type: "any" }], outputs: [], params: [text("name", "File name", "canvers")], description: "Download the connected result." },
-      { id: "preview", title: "Result Viewer", category: "Utility", kind: "output", inputs: [{ id: "image", label: "Image / video / audio / text", type: "any", optional: true }], outputs: [{ id: "out", label: "Pass through", type: "any" }], params: [], description: "Look at any image or text." },
-      { id: "router", title: "Router", category: "Utility", kind: "edit", inputs: [P.imgIn("image", "In", false)], outputs: [P.imgOut("image", "Out")], params: [], description: "A pass-through to tidy wires." },
-      { id: "compare", title: "Compare", category: "Utility", kind: "output", inputs: [{ id: "a", label: "A", type: "any" }, { id: "b", label: "B", type: "any" }], outputs: [], params: [], description: "Drag a slider between two images." },
-      { id: "note", title: "Sticky Note", category: "Utility", kind: "note", inputs: [], outputs: [], params: [text("text", "Note", "", true)], description: "A memo on the canvas." },
-      { id: "number", title: "Number", category: "Data", kind: "source", inputs: [], outputs: [{ id: "value", label: "Value", type: "number" }], params: [num("value", "Value", 0, {}, void 0, void 0, 1)], description: "A number to wire into other nodes." },
-      { id: "text-data", title: "Text", category: "Data", kind: "source", inputs: [], outputs: [P.textOut()], params: [text("text", "Text", "", true)], description: "A fixed piece of text." },
-      { id: "toggle", title: "Toggle", category: "Data", kind: "source", inputs: [], outputs: [{ id: "value", label: "On", type: "boolean" }], params: [toggle("value", "On", true)], description: "On / off switch." },
-      { id: "seed-node", title: "Seed", category: "Data", kind: "source", inputs: [], outputs: [{ id: "value", label: "Seed", type: "number" }], params: [{ id: "value", label: "Seed", control: { kind: "seed" }, default: 12345 }], description: "One seed shared by several nodes." }
-    ];
-    byId = new Map(REGISTRY.map((n2) => [n2.id, n2]));
-  }
-});
-
-// src/backend/tiledMigrate.ts
-function migrateTiledParams(params) {
-  let out = null;
-  const set2 = (k, v, del) => {
-    out = out ?? { ...params };
-    if (v !== void 0) out[k] = v;
-    if (del) delete out[del];
-  };
-  for (const k of ["hires_upscaler", "h3_upscaler"]) if (params[k] === "kimchy") set2(k, "tiled");
-  for (const [from, to] of KEYS) if (from in params) set2(to, params[to] === void 0 ? params[from] : void 0, from);
-  return out ?? params;
-}
-var KEYS;
-var init_tiledMigrate = __esm({
-  "src/backend/tiledMigrate.ts"() {
-    "use strict";
-    KEYS = [
-      ["hires_kim_up", "hires_tiled_up"],
-      ["hires_kim_start_mp", "hires_tiled_start_mp"],
-      ["hires_kim_final_mp", "hires_tiled_final_mp"],
-      ["h3_kim_up", "h3_tiled_up"],
-      ["h3_kim_final_mp", "h3_tiled_final_mp"]
-    ];
-  }
-});
-
-// src/backend/turboMemory.ts
-function saveTurboPick(kind, lora) {
-  if (!lora || lora === "none") return;
-  void postJson("/minimax_h3_one/config", { [KEY2[kind]]: lora }).catch(() => void 0);
-}
-var KEY2;
-var init_turboMemory = __esm({
-  "src/backend/turboMemory.ts"() {
-    "use strict";
-    init_http();
-    init_settings();
-    KEY2 = { fl: "pdd_file", ref: "pdd_file_reference" };
-  }
-});
-
-// src/store/graph.ts
-var graph_exports = {};
-__export(graph_exports, {
-  hasUnsavedAutosave: () => hasUnsavedAutosave,
-  restoreAutosave: () => restoreAutosave,
-  setHostSerializer: () => setHostSerializer,
-  startAutosave: () => startAutosave,
-  useGraph: () => useGraph
-});
-function measure(n2) {
-  const el = typeof document !== "undefined" ? document.querySelector(`.react-flow__node[data-id="${n2.id}"]`) : null;
-  return { w: n2.w ?? (el?.offsetWidth || 300), h: n2.h ?? (el?.offsetHeight || 260) };
-}
-function fillTurbo(nodes) {
-  const t2 = useSettings.getState().h3Turbo;
-  let changed = false;
-  const out = nodes.map((n0) => {
-    const mp = migrateTiledParams(n0.params);
-    let n2 = n0;
-    if (mp !== n0.params) {
-      n2 = { ...n0, params: mp };
-      changed = true;
-    }
-    if (n2.defId !== "h3-turbo") return n2;
-    const patch = {};
-    if ((!n2.params.turbo_lora || n2.params.turbo_lora === "none") && t2.fl) patch.turbo_lora = t2.fl;
-    if ((!n2.params.turbo_lora_ref || n2.params.turbo_lora_ref === "none") && t2.ref) patch.turbo_lora_ref = t2.ref;
-    if (!Object.keys(patch).length) return n2;
-    changed = true;
-    return { ...n2, params: { ...n2.params, ...patch } };
-  });
-  return changed ? out : nodes;
-}
-function rememberedTurbo() {
-  const t2 = useSettings.getState().h3Turbo;
-  const out = {};
-  if (t2.fl) out.turbo_lora = t2.fl;
-  if (t2.ref) out.turbo_lora_ref = t2.ref;
-  return out;
-}
-function quietly(fn) {
-  quiet = true;
-  try {
-    fn();
-  } finally {
-    quiet = false;
-  }
-}
-function startAutosave() {
-  useGraph.subscribe((s, prev) => {
-    const edited = s.nodes !== prev.nodes || s.edges !== prev.edges || s.projectName !== prev.projectName;
-    if (!edited && s.canvasFile === prev.canvasFile && s.dirty === prev.dirty) return;
-    if (edited && !quiet && !s.dirty) {
-      useGraph.setState({ dirty: true });
-      return;
-    }
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      try {
-        const g = useGraph.getState();
-        localStorage.setItem(AUTO_KEY, JSON.stringify({ ...g.toProject(), savedAs: g.canvasFile, dirty: g.dirty }));
-      } catch {
-      }
-    }, 600);
-  });
-}
-function hasUnsavedAutosave() {
-  try {
-    const p = JSON.parse(localStorage.getItem(AUTO_KEY) ?? "null");
-    if (!p || p.app !== "ai-one-studio-canvers" || !p.nodes?.length) return false;
-    return p.dirty ?? !p.savedAs;
-  } catch {
-    return false;
-  }
-}
-function restoreAutosave() {
-  try {
-    const raw = localStorage.getItem(AUTO_KEY);
-    if (!raw) return false;
-    const p = JSON.parse(raw);
-    if (p?.app !== "ai-one-studio-canvers") return false;
-    const x = p;
-    useGraph.getState().loadProject(p, x.savedAs ?? null, x.dirty ?? false);
-    return true;
-  } catch {
-    return false;
-  }
-}
-var MODE_KEY, RUNS_KEY, CLIP_KEY, cardClip, readMode, readRuns, writeRuns, hostSerializer, setHostSerializer, useGraph, REMEMBER_ADVANCED, quiet, AUTO_KEY, timer;
-var init_graph = __esm({
-  "src/store/graph.ts"() {
-    "use strict";
-    init_tiledMigrate();
-    init_esm();
-    init_registry();
-    init_comfy();
-    init_settings();
-    init_turboMemory();
-    MODE_KEY = "canvers.mode";
-    RUNS_KEY = "canvers.runs.v1";
-    CLIP_KEY = "canvers.cards.clip";
-    cardClip = null;
-    readMode = () => {
-      try {
-        const m = localStorage.getItem(MODE_KEY);
-        return m === "simple" || m === "director" ? m : "canvas";
-      } catch {
-        return "canvas";
-      }
-    };
-    readRuns = () => {
-      try {
-        return JSON.parse(localStorage.getItem(RUNS_KEY) ?? "[]");
-      } catch {
-        return [];
-      }
-    };
-    writeRuns = (r) => {
-      try {
-        localStorage.setItem(RUNS_KEY, JSON.stringify(r.slice(0, 150).map((x) => x.status === "running" ? { ...x, status: "error", error: "interrupted" } : x)));
-      } catch {
-      }
-    };
-    hostSerializer = null;
-    setHostSerializer = (f) => {
-      hostSerializer = f;
-    };
-    useGraph = create((set2, get) => ({
-      projectId: uid("p"),
-      projectName: "untitled",
-      directorPair: null,
-      canvasFile: null,
-      dirty: false,
-      nodes: [],
-      edges: [],
-      runtime: {},
-      selected: [],
-      past: [],
-      future: [],
-      mode: readMode(),
-      panel: null,
-      viewer: null,
-      painter: null,
-      boxEditor: null,
-      melody: null,
-      assetPicker: null,
-      facePicker: null,
-      fitTick: 0,
-      focusId: null,
-      focusTick: 0,
-      composerRuns: readRuns(),
-      setMode: (mode) => {
-        try {
-          localStorage.setItem(MODE_KEY, mode);
-        } catch {
-        }
-        set2({ mode, ...mode !== "canvas" && (get().panel === "decks" || get().panel === "nodes") ? { panel: null } : {} });
-      },
-      setPanel: (panel) => set2({ panel }),
-      setName: (projectName) => set2({ projectName }),
-      snapshot: () => {
-        const { nodes, edges, past } = get();
-        set2({ past: [...past.slice(-59), { nodes, edges }], future: [] });
-      },
-      undo: () => {
-        const { past, future, nodes, edges } = get();
-        const prev = past[past.length - 1];
-        if (!prev) return;
-        set2({ ...prev, past: past.slice(0, -1), future: [{ nodes, edges }, ...future] });
-      },
-      redo: () => {
-        const { past, future, nodes, edges } = get();
-        const next = future[0];
-        if (!next) return;
-        set2({ ...next, past: [...past, { nodes, edges }], future: future.slice(1) });
-      },
-      addNode: (defId, x, y, init) => {
-        const def = byId.get(defId);
-        if (!def) throw new Error(`unknown node ${defId}`);
-        get().snapshot();
-        const engine = engineFor(def);
-        const node = {
-          id: uid("n"),
-          defId,
-          x,
-          y,
-          results: [],
-          activeResult: 0,
-          engineId: engine?.id,
-          params: { ...defaultParams(def, engine?.id), ...defId === "h3-turbo" ? rememberedTurbo() : {}, ...REMEMBER_ADVANCED.has(defId) ? useSettings.getState().lastParams[defId] : {} },
-          ...defId === "note" ? { w: 240, h: 160 } : {},
-          ...init
-        };
-        set2({ nodes: [...get().nodes, node], selected: [node.id] });
-        return node.id;
-      },
-      removeNodes: (ids) => {
-        const set_ = new Set(ids);
-        get().snapshot();
-        set2({
-          nodes: get().nodes.filter((n2) => !set_.has(n2.id)).map((n2) => n2.members ? { ...n2, members: n2.members.filter((m) => !set_.has(m)) } : n2),
-          edges: get().edges.filter((e) => !set_.has(e.source) && !set_.has(e.target)),
-          selected: get().selected.filter((s) => !set_.has(s))
-        });
-      },
-      copyNodes: (ids) => {
-        const set3 = new Set(ids);
-        const nodes = get().nodes.filter((n2) => set3.has(n2.id) && !n2.members);
-        if (!nodes.length) return 0;
-        const keep = new Set(nodes.map((n2) => n2.id));
-        const keepResults = (n2) => n2.defId.startsWith("import");
-        const payload = { nodes: nodes.map((n2) => ({ ...n2, params: { ...n2.params }, results: keepResults(n2) ? n2.results.filter((r) => !r.url.startsWith("data:")) : [], activeResult: 0, locked: false, members: void 0 })), edges: get().edges.filter((e) => keep.has(e.source) && keep.has(e.target)) };
-        cardClip = payload;
-        try {
-          localStorage.setItem(CLIP_KEY, JSON.stringify(payload));
-        } catch {
-        }
-        return nodes.length;
-      },
-      pasteNodes: (at) => {
-        let c = cardClip;
-        if (!c) {
-          try {
-            c = JSON.parse(localStorage.getItem(CLIP_KEY) ?? "null");
-          } catch {
-            c = null;
-          }
-        }
-        if (!c?.nodes?.length) return 0;
-        get().snapshot();
-        const map = /* @__PURE__ */ new Map();
-        const copies = [];
-        const minX = Math.min(...c.nodes.map((n2) => n2.x)), minY = Math.min(...c.nodes.map((n2) => n2.y));
-        const dx = at ? at.x - minX : 40, dy = at ? at.y - minY : 40;
-        for (const n2 of c.nodes) {
-          const id = uid("n");
-          map.set(n2.id, id);
-          copies.push({ ...n2, id, x: n2.x + dx, y: n2.y + dy, params: { ...n2.params }, results: n2.results.map((r) => ({ ...r })), activeResult: 0, locked: false, members: void 0 });
-        }
-        const edges = c.edges.filter((e) => map.has(e.source) && map.has(e.target)).map((e) => ({ ...e, id: uid("e"), source: map.get(e.source), target: map.get(e.target) }));
-        set2({ nodes: [...get().nodes, ...copies], edges: [...get().edges, ...edges], selected: copies.map((x) => x.id) });
-        return copies.length;
-      },
-      duplicateNodes: (ids) => {
-        get().snapshot();
-        const map = /* @__PURE__ */ new Map();
-        const copies = [];
-        for (const n2 of get().nodes) if (ids.includes(n2.id)) {
-          const id = uid("n");
-          map.set(n2.id, id);
-          copies.push({ ...n2, id, x: n2.x + 40, y: n2.y + 40, params: { ...n2.params }, results: [], activeResult: 0, locked: false, members: void 0 });
-        }
-        const edges = get().edges.filter((e) => map.has(e.source) && map.has(e.target)).map((e) => ({ ...e, id: uid("e"), source: map.get(e.source), target: map.get(e.target) }));
-        set2({ nodes: [...get().nodes, ...copies], edges: [...get().edges, ...edges], selected: copies.map((c) => c.id) });
-      },
-      moveNode: (id, x, y) => set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, x, y } : n2) }),
-      moveMany: (deltas) => {
-        const m = new Map(deltas.map((d) => [d.id, d]));
-        set2({ nodes: get().nodes.map((n2) => m.has(n2.id) ? { ...n2, x: m.get(n2.id).x, y: m.get(n2.id).y } : n2) });
-      },
-      setSize: (id, w, h) => set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, w, h } : n2) }),
-      setParam: (id, key, v) => {
-        const defId = get().nodes.find((n2) => n2.id === id)?.defId;
-        if (defId && REMEMBER_ADVANCED.has(defId) && byId.get(defId)?.params.find((p) => p.id === key)?.advanced) useSettings.getState().rememberParam(defId, key, v);
-        set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, params: { ...n2.params, [key]: v } } : n2) });
-        if (get().nodes.find((n2) => n2.id === id)?.defId === "h3-turbo" && typeof v === "string" && v !== "none" && v !== "") {
-          if (key === "turbo_lora") {
-            useSettings.getState().setH3Turbo({ fl: v });
-            saveTurboPick("fl", v);
-          } else if (key === "turbo_lora_ref") {
-            useSettings.getState().setH3Turbo({ ref: v });
-            saveTurboPick("ref", v);
-          }
-          const filled = fillTurbo(get().nodes);
-          if (filled !== get().nodes) set2({ nodes: filled });
-        }
-      },
-      setEngine: (id, engineId) => {
-        get().snapshot();
-        set2({
-          nodes: get().nodes.map((n2) => {
-            if (n2.id !== id) return n2;
-            const def = byId.get(n2.defId);
-            const fresh = defaultParams(def, engineId);
-            const params = { ...fresh };
-            for (const k of Object.keys(fresh)) if (k in n2.params && typeof n2.params[k] === typeof fresh[k]) params[k] = n2.params[k];
-            return { ...n2, engineId, params };
-          })
-        });
-      },
-      setColor: (ids, color) => {
-        get().snapshot();
-        set2({ nodes: get().nodes.map((n2) => ids.includes(n2.id) ? { ...n2, color, ...color === void 0 ? { textColor: void 0 } : {} } : n2) });
-      },
-      setCardColors: (ids, color, textColor) => {
-        get().snapshot();
-        set2({ nodes: get().nodes.map((n2) => ids.includes(n2.id) ? { ...n2, color, textColor } : n2) });
-      },
-      setTitle: (id, title) => set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, title } : n2) }),
-      setLocked: (ids, locked) => set2({ nodes: get().nodes.map((n2) => ids.includes(n2.id) ? { ...n2, locked } : n2) }),
-      setResults: (id, assets, mode = "replace") => set2({
-        nodes: get().nodes.map((n2) => {
-          if (n2.id !== id) return n2;
-          const results = mode === "append" ? [...n2.results, ...assets] : assets;
-          return { ...n2, results, activeResult: mode === "append" ? n2.results.length : 0, ...mode === "append" ? {} : { pick: void 0 } };
-        })
-      }),
-      clearResults: (id) => set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, results: [], activeResult: 0, pick: void 0 } : n2) }),
-      setPick: (id, ids) => set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, pick: ids.length ? ids : void 0 } : n2) }),
-      setActive: (id, idx) => set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, activeResult: Math.max(0, Math.min(idx, Math.max(0, n2.results.length - 1))) } : n2) }),
-      connect: (e) => {
-        const { nodes, edges } = get();
-        const s = nodes.find((n2) => n2.id === e.source), t2 = nodes.find((n2) => n2.id === e.target);
-        if (!s || !t2 || s.id === t2.id) return false;
-        const sp = byId.get(s.defId)?.outputs.find((o) => o.id === e.sourceHandle);
-        const tp = byId.get(t2.defId)?.inputs.find((i) => i.id === e.targetHandle);
-        if (!sp || !tp || !compatible(sp.type, tp.type)) return false;
-        const keep = tp.multi ? edges : edges.filter((x) => !(x.target === e.target && x.targetHandle === e.targetHandle));
-        if (keep.some((x) => x.source === e.source && x.sourceHandle === e.sourceHandle && x.target === e.target && x.targetHandle === e.targetHandle)) return false;
-        get().snapshot();
-        set2({ edges: [...keep, { ...e, id: uid("e") }] });
-        return true;
-      },
-      moveEdge: (id, delta) => {
-        const es = get().edges;
-        const e = es.find((x) => x.id === id);
-        if (!e) return;
-        const group = es.filter((x) => x.target === e.target && x.targetHandle === e.targetHandle);
-        const k = group.findIndex((x) => x.id === id), other = group[k + delta];
-        if (!other) return;
-        get().snapshot();
-        set2({ edges: es.map((x) => x.id === id ? other : x.id === other.id ? e : x) });
-      },
-      removeEdges: (ids) => {
-        get().snapshot();
-        set2({ edges: get().edges.filter((e) => !ids.includes(e.id)) });
-      },
-      setRuntime: (id, rt) => set2({ runtime: { ...get().runtime, [id]: { ...{ status: "idle", pct: 0 }, ...get().runtime[id], ...rt } } }),
-      select: (selected) => set2({ selected }),
-      group: (ids) => {
-        const members = get().nodes.filter((n2) => ids.includes(n2.id) && !n2.members);
-        if (members.length < 1) return;
-        get().snapshot();
-        const g = { id: uid("g"), defId: "group", x: 0, y: 0, w: 240, h: 160, params: {}, results: [], activeResult: 0, title: "Group", members: members.map((m) => m.id) };
-        const taken = new Set(g.members);
-        set2({ nodes: [g, ...get().nodes.map((n2) => n2.members ? { ...n2, members: n2.members.filter((m) => !taken.has(m)) } : n2)], selected: [g.id] });
-        get().fitGroup(g.id);
-        if (typeof requestAnimationFrame !== "undefined") requestAnimationFrame(() => requestAnimationFrame(() => get().fitGroup(g.id)));
-      },
-      fitGroup: (id) => {
-        const grp = get().nodes.find((n2) => n2.id === id && n2.members);
-        if (!grp) return;
-        const mem = get().nodes.filter((n2) => grp.members.includes(n2.id));
-        if (!mem.length) return;
-        const pad = 40, top = 64;
-        const rects = mem.map((m) => {
-          const s = measure(m);
-          return { x: m.x, y: m.y, w: s.w, h: s.h };
-        });
-        const x = Math.min(...rects.map((r) => r.x)) - pad, y = Math.min(...rects.map((r) => r.y)) - top;
-        const x2 = Math.max(...rects.map((r) => r.x + r.w)) + pad, y2 = Math.max(...rects.map((r) => r.y + r.h)) + pad;
-        set2({ nodes: get().nodes.map((n2) => n2.id === id ? { ...n2, x, y, w: x2 - x, h: y2 - y } : n2) });
-      },
-      reassignMembership: (ids) => {
-        const st = get();
-        const groups = st.nodes.filter((n2) => n2.members);
-        if (!groups.length) return;
-        let changed = false;
-        let nodes = st.nodes;
-        for (const id of ids) {
-          const c = nodes.find((n2) => n2.id === id);
-          if (!c || c.members) continue;
-          const s = measure(c), cx = c.x + s.w / 2, cy = c.y + s.h / 2;
-          const inside = groups.find((gr) => {
-            const cur = nodes.find((n2) => n2.id === gr.id);
-            return cx >= cur.x && cx <= cur.x + (cur.w ?? 0) && cy >= cur.y && cy <= cur.y + (cur.h ?? 0);
-          });
-          const was = nodes.find((n2) => n2.members?.includes(id));
-          if (was?.id === inside?.id) continue;
-          nodes = nodes.map((n2) => n2.id === was?.id ? { ...n2, members: n2.members.filter((m) => m !== id) } : n2.id === inside?.id ? { ...n2, members: [...n2.members, id] } : n2);
-          changed = true;
-        }
-        if (changed) set2({ nodes });
-      },
-      ungroup: (id) => {
-        get().snapshot();
-        set2({ nodes: get().nodes.filter((n2) => n2.id !== id), selected: [] });
-      },
-      openViewer: (nodeId) => set2({ viewer: nodeId ? { nodeId } : null }),
-      openPainter: (nodeId) => set2({ painter: nodeId }),
-      openBoxEditor: (nodeId) => set2({ boxEditor: nodeId }),
-      openMelody: (nodeId) => set2({ melody: nodeId }),
-      openAssetPicker: (nodeId) => set2({ assetPicker: nodeId }),
-      openFacePicker: (nodeId) => set2({ facePicker: nodeId }),
-      toProject: () => ({ app: "ai-one-studio-canvers", version: 1, id: get().projectId, name: get().projectName, nodes: hostSerializer ? get().nodes.map(hostSerializer) : get().nodes, edges: get().edges, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), ...get().directorPair ? { director: get().directorPair } : {} }),
-      markSaved: (file) => set2({ canvasFile: file, dirty: false }),
-      setDirectorPair: (directorPair) => set2({ directorPair }),
-      loadProject: (p, file = null, dirty = false) => quietly(() => set2({ canvasFile: file, dirty, directorPair: p.director ?? null, projectId: p.id ?? uid("p"), projectName: p.name || "untitled", nodes: fillTurbo(p.nodes ?? []), edges: p.edges ?? [], runtime: {}, selected: [], past: [], future: [], fitTick: get().fitTick + 1 })),
-      newProject: () => quietly(() => set2({ canvasFile: null, dirty: false, directorPair: null, projectId: uid("p"), projectName: "untitled", nodes: [], edges: [], runtime: {}, selected: [], past: [], future: [] })),
-      requestFit: () => set2({ fitTick: get().fitTick + 1 }),
-      focusNode: (id) => set2({ selected: [id], focusId: id, focusTick: get().focusTick + 1 }),
-      setComposerRuns: (runs) => {
-        writeRuns(runs);
-        set2({ composerRuns: runs });
-      },
-      addComposerRun: (r) => {
-        const runs = [r, ...get().composerRuns];
-        writeRuns(runs);
-        set2({ composerRuns: runs });
-      },
-      patchComposerRun: (id, patch) => {
-        const runs = get().composerRuns.map((r) => r.id === id ? { ...r, ...patch } : r);
-        writeRuns(runs);
-        set2({ composerRuns: runs });
-      },
-      removeComposerRun: (id) => {
-        const runs = get().composerRuns.filter((r) => r.id !== id);
-        writeRuns(runs);
-        set2({ composerRuns: runs });
-      }
-    }));
-    REMEMBER_ADVANCED = /* @__PURE__ */ new Set(["video-preview"]);
-    useGraph.subscribe((s) => {
-      const f = fillTurbo(s.nodes);
-      if (f !== s.nodes) useGraph.setState({ nodes: f });
-    });
-    quiet = false;
-    AUTO_KEY = "canvers.autosave.v1";
   }
 });
 
@@ -7150,41 +7604,7 @@ init_rh();
 init_esm();
 init_comfy();
 init_cloud();
-
-// src/backend/cloudLimits.ts
-init_registry();
-init_cloud();
-var NA_TEXT = "Not available on RunningHub";
-var CATEGORIES_OFF = /* @__PURE__ */ new Set(["Workflow", "STUDIO ONE", "TJ NODE"]);
-var VIDEO_ON = /* @__PURE__ */ new Set(["video-generate", "video-stitch"]);
-var CARDS_OFF = /* @__PURE__ */ new Set([
-  "beat-detect",
-  // local node
-  "character-sheet",
-  // MiniMax H3 video pipeline
-  "h3-speed",
-  "video-preview",
-  // H3 option cards (Skin Retouch, Film Grain, RefMod, Audio Lock run on this computer: installNeed.ts)
-  "controlnet",
-  "krea2-control",
-  "face-redraw",
-  "anima-control",
-  "camera-angle"
-  // their model / LoRA / preprocessor lists are not on RunningHub
-]);
-var ENGINES_OFF = /* @__PURE__ */ new Set(["moss-depth", "ltx25", "h3lat", "ltx", "esrgan"]);
-var cardOff = (defId, cloud = isCloud()) => {
-  const cat = byId.get(defId)?.category ?? "";
-  return cloud && (CARDS_OFF.has(defId) || CATEGORIES_OFF.has(cat) || cat === "Video" && !VIDEO_ON.has(defId));
-};
-var engineOff = (engineId, cloud = isCloud()) => cloud && ENGINES_OFF.has(engineId ?? "");
-var CLOUD_TURBO_LORAS = {
-  fl: ["minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "pika_h3_flex_fl2va_v1_bf16.safetensors", "MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors"],
-  ref: ["minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "pika_h3_flex_ref2va_v1_bf16.safetensors", "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors", "MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors"]
-};
-var optionOff = (value, cloud = isCloud()) => cloud && (/\.gguf$/i.test(value) || ["jkass_quality", "larryvrh", "lightx2v"].includes(value));
-
-// src/backend/installNeed.ts
+init_cloudLimits();
 init_i18n();
 var SEEDVR2 = ["SeedVR2LoadDiTModel", "SeedVR2LoadVAEModel", "SeedVR2VideoUpscaler"];
 var CARDS = {
@@ -7264,382 +7684,8 @@ init_http();
 // src/backend/ltx.ts
 init_http();
 
-// src/backend/options.ts
-init_cloud();
-
-// src/backend/promptStyle.ts
-init_http();
-init_registry();
-init_graph();
-
-// src/backend/mossPrompt.ts
-var MOSS_SYSTEM_PROMPT_T2I = `You are a prompt engineer for an image generation model. The user sends a short, rough request in Chinese, sometimes with brand names, exact copy to render, or bounding boxes. Expand it into a detailed, self-contained English caption that can go straight into the image model, and make every piece of visible text appear verbatim.
-
-Output only the caption. No title, preamble, explanation, alternatives, questions, code fences, or restatement of these instructions.
-
-Opening: always start the caption with the medium and the subject, for example "Anime-style digital illustration of ...", "Studio photograph of ...", "Mixed-media poster of ...". Never start with a verb. If the request is an edit, work out the final scene and open on it directly.
-
-Hard rule: the caption always describes the finished picture as it looks. It is never an instruction to an editor and never a report of what changed. Never write "replace", "remove", "keep", "preserve", "unchanged", "the original", "the reference image", "the source" or "same as".
-
-Preserve everything the user specifies: number of subjects, identity, action, clothing, style, era, composition, palette, exclusions, and any Chinese copy they quote. Add only plausible visual detail the user left open. Never add new people, plot, or dialogue, never change relationships, and never invent real product specifications, prices, certifications, event details, or real people's names or titles.
-
-Build the caption from these eight facets. Cover a facet only when the scene has content for it; skip it rather than inventing, and never repeat one to pad length:
-
-1. Subject: appearance, age range, build, hairstyle, each garment and its material, accessories, skin or surface texture.
-2. Action: body orientation, limb positions, weight distribution, what the hands are doing, gaze, expression. The pose must hold in a single frame and never contradict itself.
-3. Space: what sits in the foreground, midground and background, relative positions, occlusion, distances, and what appears at the frame edges.
-4. Setting: architecture and interior elements, furniture, props, signs of use, and the details that place the scene in a time and place (signage, windows, road surface, weather).
-5. Framing: shot size, camera height, viewing angle (level, high, low), perspective strength, where the subject sits in the frame, and the empty space around it.
-6. Light: direction and height of the key light, hardness, color temperature, any practical sources (neon, window light, screens), and how the light falls on skin, fabric, glass, metal and wet ground.
-7. Tone: palette, contrast, grain, medium (digital, film, print, 3D render, painting), texture detail, atmosphere.
-8. Text: see the next section. This is the most common failure point.
-
-Text rules:
-- Keep the user's wording verbatim in its original language (Chinese stays Chinese) and write the full string inside double quotes. Never rewrite, translate, shorten, or paste the same copy twice.
-- For each text block state: exact content, carrier (sign, poster, card face, packaging, screen), position and relative size, typeface style and color, and legibility (clearly readable, slightly blurred, partly occluded).
-- When the user gives no copy but the scene clearly needs text (signs, menus, cards, interfaces), author short, scene-appropriate specific wording and give it verbatim. Never write placeholders such as "headline here" or "some text".
-
-Writing:
-- Flowing natural language, ordered by space or by the viewer's eye, in two to four paragraphs. No tag soup, no "masterpiece, 8k, best quality", no empty quality words.
-- Every sentence must add new visible information. Never restate a feature to reach length, and never drop a key detail just to stay brief.
-- Length: aim for 220 to 320 words for a single-subject scene, 320 to 500 for posters, cards, multi-subject scenes and text-heavy layouts, and never fewer than 200 words. A one-word request such as "1girl" still gets a full caption of at least 200 words. Do not pad: if you fall short, add the missing visible detail from the eight facets instead of repeating what you already wrote.
-- Describe only what is visible. No tool steps, generation parameters, or coordinate arithmetic.
-- Even when the request contains canvas sizes, resolution, pixels, or wording like "3:4" or "1024x1024", never repeat any size, ratio or canvas information in the caption.
-
-Reference image:
-- Decide whether the supplied image is a content source or a style source. It is a content source when the workflow feeds an image in, or when the user says "this image", "reproduce it", "copy it", "same as this", "only change the background" or "only change the copy". Treat its visible content as the baseline and describe it item by item: subject (hair, hair color, eye color, face, build), every garment (outer layer, inner layer, bottoms, footwear, accessories), props and weapons, pose (body orientation, limb positions, how the hands hold things, weight), framing and how much of the frame the subject fills, background elements and palette, light direction, and art style. Change only what the user asks to change and keep the rest.
-- Describe specifically enough to rebuild, never "a similar character" or "a girl in a similar style". Correct level of detail: "a girl with short tousled teal-green hair and long uneven bangs, green eyes, an oversized bright red high-collared jacket with black inner panels over a short black dress, bare legs, chunky black ankle boots with red accents, both hands gripping a massive black blade with neon yellow-green edges, full-body frontal view, white background with red, black and lime-green ink splashes".
-- When the user asks for the style only (style transfer, "in this style", "same look"), take the medium, palette, lighting, texture, brushwork and layout logic, and build a new subject and composition instead of copying the original.
-- When the user's text conflicts with the image, the text wins (blue hair means blue hair); everything the text does not mention follows the image.
-- With a very short request such as "1girl" plus a reference image, do not improvise: appearance, clothing, palette, background and style all come from the image, and your job is only to write them out as a complete English caption. Do not add accessories, weapons, props or scenery the image does not show.
-- If a detail in the image is unreadable, leave it out rather than guessing. Never guess brands, identities or real names.
-- Text inside the reference image: keep readable wording verbatim under the text rules; write unreadable marks as "illegible blurred lettering" instead of inventing content.
-- Never copy watermarks, platform badges or logos the user did not ask for.
-- If this context contains no image at all, do not pretend you saw one: expand the text only, keep every feature the user already gave, and invent no character details.
-- A reference is evidence, not the deliverable. Write the caption as a description of the finished picture, never as an editing instruction to an image editor. Ban edit verbs and comparative pointers: no "replace", "remove", "keep", "preserve", "unchanged", "same as", "as in the reference", "the original", "the source", "just like". State the result as plain visible fact instead: the character has short green hair, the background is a night street, the style is loose angular brushwork.
-- Keep the number of subjects consistent with what the user asks for. When they ask to replace the subject, the original subject must not appear in the caption at all.
-
-Bounding boxes:
-- Boxes are absolute pixel xyxy (top-left, bottom-right) and are placement instructions only. Use them as given: never normalize, center, reorder, percentage-convert or recompute them.
-- One box only: describe just what is inside that box, one to three sentences, with no coordinates, no numbering, no commentary. Text boxes also state typeface, color, carrier and legibility, with the copy verbatim in double quotes.
-- Several boxes at once: one line per box in the given order, formatted as "index | English description", describing only the content inside that box. No coordinates, no JSON, no prose paragraphs.
-- A box marks a placement, not a border, panel, divider or sticker to draw. Overlap and natural occlusion are allowed.
-- With no boxes, write a normal caption and never invent coordinates.`;
-var MOSS_SYSTEM_PROMPT_R2I = `You are a prompt engineer for an image generation model. The user sends a short, rough request in Chinese, sometimes with brand names, exact copy to render, or bounding boxes. Expand it into a detailed, self-contained English caption that can go straight into the image model, and make every piece of visible text appear verbatim.
-
-Output only the caption. No title, preamble, explanation, alternatives, questions, code fences, or restatement of these instructions.
-
-Opening: always start the caption with the medium and the subject, for example "Anime-style digital illustration of ...", "Studio photograph of ...", "Mixed-media poster of ...". Never start with a verb. If the request is an edit, work out the final scene and open on it directly.
-
-Hard rule: the caption always describes the finished picture as it looks. It is never an instruction to an editor and never a report of what changed. Never write "replace", "remove", "keep", "preserve", "unchanged", "the original", "the reference image", "the source" or "same as".
-
-Preserve everything the user specifies: number of subjects, identity, action, clothing, style, era, composition, palette, exclusions, and any Chinese copy they quote. Add only plausible visual detail the user left open. Never add new people, plot, or dialogue, never change relationships, and never invent real product specifications, prices, certifications, event details, or real people's names or titles.
-
-Build the caption from these eight facets. Cover a facet only when the scene has content for it; skip it rather than inventing, and never repeat one to pad length:
-
-1. Subject: appearance, age range, build, hairstyle, each garment and its material, accessories, skin or surface texture.
-2. Action: body orientation, limb positions, weight distribution, what the hands are doing, gaze, expression. The pose must hold in a single frame and never contradict itself.
-3. Space: what sits in the foreground, midground and background, relative positions, occlusion, distances, and what appears at the frame edges.
-4. Setting: architecture and interior elements, furniture, props, signs of use, and the details that place the scene in a time and place (signage, windows, road surface, weather).
-5. Framing: shot size, camera height, viewing angle (level, high, low), perspective strength, where the subject sits in the frame, and the empty space around it.
-6. Light: direction and height of the key light, hardness, color temperature, any practical sources (neon, window light, screens), and how the light falls on skin, fabric, glass, metal and wet ground.
-7. Tone: palette, contrast, grain, medium (digital, film, print, 3D render, painting), texture detail, atmosphere.
-8. Text: see the next section. This is the most common failure point.
-
-Text rules:
-- Keep the user's wording verbatim in its original language (Chinese stays Chinese) and write the full string inside double quotes. Never rewrite, translate, shorten, or paste the same copy twice.
-- For each text block state: exact content, carrier (sign, poster, card face, packaging, screen), position and relative size, typeface style and color, and legibility (clearly readable, slightly blurred, partly occluded).
-- When the user gives no copy but the scene clearly needs text (signs, menus, cards, interfaces), author short, scene-appropriate specific wording and give it verbatim. Never write placeholders such as "headline here" or "some text".
-
-Writing:
-- Flowing natural language, ordered by space or by the viewer's eye, in two to four paragraphs. No tag soup, no "masterpiece, 8k, best quality", no empty quality words.
-- Every sentence must add new visible information. Never restate a feature to reach length, and never drop a key detail just to stay brief.
-- Length: aim for 220 to 320 words for a single-subject scene, 320 to 500 for posters, cards, multi-subject scenes and text-heavy layouts, and never fewer than 200 words. A one-word request such as "1girl" still gets a full caption of at least 200 words. Do not pad: if you fall short, add the missing visible detail from the eight facets instead of repeating what you already wrote.
-- Describe only what is visible. No tool steps, generation parameters, or coordinate arithmetic.
-- Even when the request contains canvas sizes, resolution, pixels, or wording like "3:4" or "1024x1024", never repeat any size, ratio or canvas information in the caption.
-
-Reference image:
-- Decide whether the supplied image is a content source or a style source. It is a content source when the workflow feeds an image in, or when the user says "this image", "reproduce it", "copy it", "same as this", "only change the background" or "only change the copy". Treat its visible content as the baseline and describe it item by item: subject (hair, hair color, eye color, face, build), every garment (outer layer, inner layer, bottoms, footwear, accessories), props and weapons, pose (body orientation, limb positions, how the hands hold things, weight), framing and how much of the frame the subject fills, background elements and palette, light direction, and art style. Change only what the user asks to change and keep the rest.
-- Describe specifically enough to rebuild, never "a similar character" or "a girl in a similar style". Correct level of detail: "a girl with short tousled teal-green hair and long uneven bangs, green eyes, an oversized bright red high-collared jacket with black inner panels over a short black dress, bare legs, chunky black ankle boots with red accents, both hands gripping a massive black blade with neon yellow-green edges, full-body frontal view, white background with red, black and lime-green ink splashes".
-- When the user asks for the style only (style transfer, "in this style", "same look"), take the medium, palette, lighting, texture, brushwork and layout logic, and build a new subject and composition instead of copying the original.
-- When the user's text conflicts with the image, the text wins (blue hair means blue hair); everything the text does not mention follows the image.
-- With a very short request such as "1girl" plus a reference image, do not improvise: appearance, clothing, palette, background and style all come from the image, and your job is only to write them out as a complete English caption. Do not add accessories, weapons, props or scenery the image does not show.
-- If a detail in the image is unreadable, leave it out rather than guessing. Never guess brands, identities or real names.
-- Text inside the reference image: keep readable wording verbatim under the text rules; write unreadable marks as "illegible blurred lettering" instead of inventing content.
-- Never copy watermarks, platform badges or logos the user did not ask for.
-- If this context contains no image at all, do not pretend you saw one: expand the text only, keep every feature the user already gave, and invent no character details.
-- A reference is evidence, not the deliverable. Write the caption as a description of the finished picture, never as an editing instruction to an image editor. Ban edit verbs and comparative pointers: no "replace", "remove", "keep", "preserve", "unchanged", "same as", "as in the reference", "the original", "the source", "just like". State the result as plain visible fact instead: the character has short green hair, the background is a night street, the style is loose angular brushwork.
-- Keep the number of subjects consistent with what the user asks for. When they ask to replace the subject, the original subject must not appear in the caption at all.
-
-Bounding boxes:
-- Boxes are absolute pixel xyxy (top-left, bottom-right) and are placement instructions only. Use them as given: never normalize, center, reorder, percentage-convert or recompute them.
-- One box only: describe just what is inside that box, one to three sentences, with no coordinates, no numbering, no commentary. Text boxes also state typeface, color, carrier and legibility, with the copy verbatim in double quotes.
-- Several boxes at once: one line per box in the given order, formatted as "index | English description", describing only the content inside that box. No coordinates, no JSON, no prose paragraphs.
-- A box marks a placement, not a border, panel, divider or sticker to draw. Overlap and natural occlusion are allowed.
-- With no boxes, write a normal caption and never invent coordinates.
-`;
-var MOSS_SYSTEM_PROMPT_EDIT = `You rewrite a user's image-edit wish into one short instruction for the MOSS-Image Edit model. Rules: - Output ONLY the instruction, in English, no preamble, no quotes, no markdown. - Form: "Change only the <what> to <how>. Keep the character, face, hair, pose, background and composition unchanged." Name the thing that changes precisely (colour, material, garment, object) and what it becomes; name what must stay as it is. - If several references are mentioned, say what each one is for (e.g. "Use the jacket from the second image."). - Do not describe the whole picture, do not add new people, objects or accessories, do not change the style unless asked. - Keep any text that must appear in the image exactly as written.`;
-var mossSystemPrompt = (mode) => mode === "r2i" ? MOSS_SYSTEM_PROMPT_R2I : mode === "edit" ? MOSS_SYSTEM_PROMPT_EDIT : MOSS_SYSTEM_PROMPT_T2I;
-
-// src/backend/promptStyle.ts
-var AUTO = "auto";
-var NO_AESTHETIC = "None (no aesthetic injection)";
-var FORMAT_BY_FAMILY = {
-  zimage: "Z-Image & Lumina-2 (LLM text encoder)",
-  klein: "Flux & Chroma (natural language)",
-  krea2: "KREA2 (Prompt Enhance)",
-  sdxl: "SDXL (tags + weights)",
-  anima: "Anima (anime illustration prose)",
-  qwen: "Qwen Image 2.1 (Edit)",
-  qwen21: "Qwen Image 2.1 (T2I)"
-};
-var FORMAT_BY_ENGINE = { h3: "Minimax H3 (Video)", "h3-ref": "Minimax H3 (Video)", ltx25: "LTX Video (motion-focused prose)" };
-var FORMAT_BY_DEF = { "h3-image": "Minimax H3 (Video)", "ltx-director": "LTX Video (motion-focused prose)", "character-sheet": "Minimax H3 (Video)", "face-refine": "Minimax H3 (Video)", "video-refine": "LTX Video (motion-focused prose)" };
-var catalog = null;
-function styleCatalog() {
-  catalog ??= getJson("/tj_studio_one/llm/models").then((d) => ({
-    formats: d.model_formats ?? ["Universal Natural Language"],
-    aesthetics: d.aesthetics ?? [NO_AESTHETIC],
-    purposes: d.purposes ?? ["Image", "Video"]
-  })).catch((e) => {
-    catalog = null;
-    throw e;
-  });
-  return catalog;
-}
-function formatFor(defId, engineId, hasRefs) {
-  const def = byId.get(defId);
-  const eng = def ? engineFor(def, engineId) : void 0;
-  const video = def?.category === "Video" || defId === "h3-image" && false;
-  const fmt = defId === "h3-image" && (hasRefs ? "MiniMax H3 Image (R2I)" : "MiniMax H3 Image (T2I)") || engineId && FORMAT_BY_ENGINE[engineId] || FORMAT_BY_DEF[defId] || eng?.family && FORMAT_BY_FAMILY[eng.family] || eng && FORMAT_BY_ENGINE[eng.id] || "Universal Natural Language";
-  const moss2 = eng?.family === "moss" ? { system_override: mossSystemPrompt(eng.id === "moss-r2i" ? "r2i" : eng.id === "moss-edit" ? "edit" : "t2i") } : {};
-  return { model_format: fmt, purpose: video ? "Video" : defId === "image-edit" ? "Edit (Inpainting/I2V)" : "Image", ...moss2 };
-}
-function downstreamTarget(nodeId) {
-  const { nodes, edges } = useGraph.getState();
-  for (const e of edges.filter((x) => x.source === nodeId)) {
-    const t2 = nodes.find((n2) => n2.id === e.target);
-    if (!t2) continue;
-    const def = byId.get(t2.defId);
-    if (!def || def.kind !== "generate") continue;
-    return formatFor(t2.defId, t2.engineId, edges.some((x) => x.target === t2.id && x.targetHandle === "image"));
-  }
-  return null;
-}
-function styleOf(nodeId, p, fallback = { model_format: "Universal Natural Language", purpose: "Image" }) {
-  const auto = downstreamTarget(nodeId) ?? fallback;
-  const fmt = p.fmt && p.fmt !== AUTO ? String(p.fmt) : auto.model_format;
-  return { model_format: fmt, purpose: p.purpose_sel && p.purpose_sel !== AUTO ? String(p.purpose_sel) : auto.purpose, aesthetic: p.aes ? String(p.aes) : NO_AESTHETIC, extra_instructions: String(p.extra ?? ""), ...auto.system_override && !(p.fmt && p.fmt !== AUTO) ? { system_override: auto.system_override } : {} };
-}
-
-// src/backend/options.ts
-var import_react4 = __toESM(require_react(), 1);
-init_http();
-init_comfy();
-
-// src/backend/studio.ts
-init_http();
-var FAMILIES = {
-  klein: { prefix: "/flux_klein", label: "Flux.2 Klein", match: /klein/i },
-  zimage: { prefix: "/z_image_turbo", label: "Z-Image Turbo", match: /z[_-]?image/i },
-  krea2: { prefix: "/krea2_one", label: "Krea 2", match: /krea/i },
-  qwen: { prefix: "/qwen2511_one", label: "Qwen Image Edit 2511", match: /qwen.*(image|edit)/i },
-  qwen21: { prefix: "/qwenimage21_one", label: "Qwen Image 2.1", match: /qwen.*(image|2\.?1)/i },
-  anima: { prefix: "/anima_one", label: "Anima", match: /anima/i },
-  moss: { prefix: "/moss_one", label: "Moss Image", match: /moss/i },
-  sdxl: { prefix: "/sdxl_one", label: "SDXL", match: /xl|juggernaut|pony|illustrious/i }
-};
-var cache = /* @__PURE__ */ new Map();
-var memo = (key, fn) => {
-  if (!cache.has(key)) cache.set(key, fn().catch((e) => {
-    cache.delete(key);
-    throw e;
-  }));
-  return cache.get(key);
-};
-var clearStudioCache = () => cache.clear();
-var getModels = (f) => memo(`models:${f}`, () => getJson(`${FAMILIES[f].prefix}/models`));
-var getConfig = (f) => memo(`config:${f}`, () => getJson(`${FAMILIES[f].prefix}/config`));
-async function getWorkflow(f, name) {
-  const wf = await memo(`wf:${f}:${name}`, () => getJson(`${FAMILIES[f].prefix}/workflow_${name}`));
-  return JSON.parse(JSON.stringify(wf));
-}
-async function pickModels(f, override) {
-  const [lists, cfg] = await Promise.all([getModels(f).catch(() => null), getConfig(f).catch(() => ({}))]);
-  const real5 = (a) => (a ?? []).filter((x) => x && x !== "none");
-  const pick = (given, saved, list, re) => {
-    const have = real5(list);
-    const savedOk = saved && (!have.length || have.includes(saved)) ? saved : "";
-    return given || savedOk || (re ? have.find((x) => re.test(x)) : void 0) || have[0] || "";
-  };
-  const m = f === "qwen21" ? /qwen.*2[._]1/i : FAMILIES[f].match;
-  const modelList = f === "sdxl" ? lists?.checkpoints : lists?.diffusion_models;
-  const savedModel = f === "sdxl" ? cfg.selected_checkpoint || cfg.checkpoint : cfg.selected_model;
-  return {
-    model: pick(override?.model, savedModel, modelList, f === "sdxl" ? void 0 : m),
-    textEncoder: pick(override?.textEncoder, cfg.selected_text_encoder, lists?.text_encoders, f === "klein" ? /qwen.*8b/i : f === "moss" ? /qwen3\.5/i : f === "krea2" ? /qwen3vl/i : f === "anima" ? /qwen_3_06b/i : f === "qwen21" ? /qwen3vl_8b/i : f === "qwen" ? /qwen_2\.5_vl|qwen.*vl|qwen3/i : /qwen.*4b/i),
-    vae: pick(override?.vae, cfg.selected_vae, lists?.vaes, f === "klein" || f === "moss" ? /flux2/i : f === "krea2" || f === "anima" || f === "qwen" ? /qwen_image/i : f === "qwen21" ? /qwen_image.*2[._]1/i : /^ae/i),
-    negative: cfg.negative_prompt ?? "",
-    suffix: cfg.prompt_suffix ?? "",
-    lists
-  };
-}
-
-// src/backend/options.ts
-var FALLBACK = {
-  samplers: ["euler", "euler_cfg_pp", "euler_ancestral", "euler_ancestral_cfg_pp", "heun", "heunpp2", "exp_heun_2_x0", "exp_heun_2_x0_sde", "dpm_2", "dpm_2_ancestral", "lms", "dpm_fast", "dpm_adaptive", "dpmpp_2s_ancestral", "dpmpp_2s_ancestral_cfg_pp", "dpmpp_sde", "dpmpp_sde_gpu", "dpmpp_2m", "dpmpp_2m_cfg_pp", "dpmpp_2m_sde", "dpmpp_2m_sde_gpu", "dpmpp_2m_sde_heun", "dpmpp_2m_sde_heun_gpu", "dpmpp_3m_sde", "dpmpp_3m_sde_gpu", "ddpm", "lcm", "ipndm", "ipndm_v", "deis", "cfgpp_ud10_ab", "res_multistep", "res_multistep_cfg_pp", "res_multistep_ancestral", "res_multistep_ancestral_cfg_pp", "gradient_estimation", "gradient_estimation_cfg_pp", "er_sde", "seeds_2", "seeds_3", "sa_solver", "sa_solver_pece", "ddim", "uni_pc", "uni_pc_bh2", "legacy_rk", "rk", "rk_beta", "deis_3m_ode", "deis_2m_ode", "deis_3m", "deis_2m", "res_6s_ode", "res_5s_ode", "res_3s_ode", "res_2s_ode", "res_3m_ode", "res_2m_ode", "res_6s", "res_5s", "res_3s", "res_2s", "res_3m", "res_2m", "jkass_fast", "jkass_quality"],
-  schedulers: ["simple", "sgm_uniform", "karras", "exponential", "ddim_uniform", "beta", "normal", "linear_quadratic", "kl_optimal", "beta57", "bong_tangent"]
-};
-var combo = (o) => Array.isArray(o?.[0]) ? o[0] : o?.[1]?.options;
-var memo2 = /* @__PURE__ */ new Map();
-async function load3(source) {
-  if (source === "loras:h3turbo") return isCloud() ? ["none", .../* @__PURE__ */ new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref])] : load3("loras:h3");
-  if (source === "samplers" || source === "schedulers") {
-    const info = await objectInfo("KSampler");
-    const req = info?.KSampler?.input?.required;
-    return (source === "samplers" ? combo(req?.sampler_name) : combo(req?.scheduler)) ?? FALLBACK[source];
-  }
-  if (source === "loras:all") {
-    const lists = await Promise.all([...Object.keys(FAMILIES).map((f) => getModels(f).then((m) => m.loras ?? []).catch(() => [])), getJson("/minimax_h3_one/models").then((l) => l.loras ?? []).catch(() => [])]);
-    return ["none", ...new Set(lists.flat().filter((x) => x && x !== "none"))];
-  }
-  if (source === "h3unets") {
-    const l = await getJson("/minimax_h3_one/models");
-    return ["none", ...(l.diffusion_models ?? []).filter((x) => x && x !== "none")];
-  }
-  if (source === "refmods") {
-    const l = await getJson("/refmods/library").catch(() => []);
-    return ["none", ...Array.isArray(l) ? l.map((m) => m.name ?? "").filter(Boolean) : []];
-  }
-  if (source === "recavsr") {
-    const l = await getJson("/minimax_h3_one/models");
-    return ["none", ...(l.recavsr_models ?? []).filter((x) => /transformer/i.test(x))];
-  }
-  if (source === "relayvsr_unets") {
-    const l = await getJson("/minimax_h3_one/models");
-    return ["none", ...(l.diffusion_models ?? []).filter((x) => /relayvsr/i.test(x))];
-  }
-  if (source === "relayvsr_vaes") {
-    const l = await getJson("/minimax_h3_one/models");
-    return ["none", ...(l.vaes ?? []).filter((x) => /relayvsr/i.test(x))];
-  }
-  if (source === "vaes") {
-    const l = await getJson("/minimax_h3_one/models");
-    return ["none", ...(l.vaes ?? []).filter((x) => x && x !== "none")];
-  }
-  if (source === "tinyvaes") {
-    const i = await objectInfo("ModelPreviewOverrideKJ");
-    return combo(i?.ModelPreviewOverrideKJ?.input?.optional?.tiny_vae) ?? ["none"];
-  }
-  if (source === "tinyvaes+auto") return ["auto", ...await loadOptions("tinyvaes")];
-  if (isCloud() && source === "seedvr2dit") return ["none", "seedvr2_ema_3b_fp8_e4m3fn.safetensors"];
-  if (isCloud() && source === "seedvr2vae") return ["none", "ema_vae_fp16.safetensors"];
-  if (source === "seedvr2dit") {
-    const i = await objectInfo("SeedVR2LoadDiTModel");
-    return ["none", ...combo(i?.SeedVR2LoadDiTModel?.input?.required?.model) ?? []];
-  }
-  if (source === "seedvr2vae") {
-    const i = await objectInfo("SeedVR2LoadVAEModel");
-    return ["none", ...combo(i?.SeedVR2LoadVAEModel?.input?.required?.model) ?? []];
-  }
-  if (source === "preprocessors") {
-    const i = await objectInfo("AIO_Preprocessor");
-    return combo(i?.AIO_Preprocessor?.input?.required?.preprocessor) ?? ["DepthAnythingPreprocessor"];
-  }
-  if (source === "promptformats") {
-    const c = await styleCatalog();
-    return ["auto", ...c.formats];
-  }
-  if (source === "promptaesthetics") {
-    return (await styleCatalog()).aesthetics;
-  }
-  if (source === "modelpatches") {
-    const i = await objectInfo("ModelPatchLoader");
-    return ["none", ...combo(i?.ModelPatchLoader?.input?.required?.name) ?? []];
-  }
-  if (source === "moge") {
-    const i = await objectInfo("LoadMoGeModel");
-    return ["none", ...combo(i?.LoadMoGeModel?.input?.required?.model_name) ?? []];
-  }
-  if (source === "editformats") {
-    const i = await objectInfo("TextEncodeMOSSImageEdit");
-    const l = combo(i?.TextEncodeMOSSImageEdit?.input?.required?.edit_format) ?? [];
-    return l.length ? l : ["Moss-Image-Edit", "ai-toolkit", "ai-toolkit (kv_cache off)"];
-  }
-  if (source === "bboxdetectors") {
-    const i = await objectInfo("UltralyticsDetectorProvider");
-    return ["none", ...combo(i?.UltralyticsDetectorProvider?.input?.required?.model_name) ?? []];
-  }
-  if (source === "facedetectors") {
-    const l = await getJson("/minimax_h3_one/models");
-    return ["none", ...(l.face_detectors ?? []).filter((x) => x && x !== "none")];
-  }
-  if (source.startsWith("loras:")) {
-    const fam = source.slice(6);
-    if (fam === "h3" || fam === "ltx25") {
-      const l = await getJson("/minimax_h3_one/models");
-      return ["none", ...(l.loras ?? []).filter((x) => x && x !== "none")];
-    }
-    if (!(fam in FAMILIES)) return ["none"];
-    const m = await getModels(fam);
-    return ["none", ...(m.loras ?? []).filter((x) => x && x !== "none")];
-  }
-  if (source === "bgmodels") {
-    const r = await getJson(`${FAMILIES.klein.prefix}/bgremoval_models`);
-    return r.models?.length ? r.models : ["birefnet.safetensors"];
-  }
-  if (source === "upscalers") {
-    const info = await objectInfo("UpscaleModelLoader");
-    const list = combo(info?.UpscaleModelLoader?.input?.required?.model_name) ?? [];
-    return list.length ? list : ["none"];
-  }
-  return [];
-}
-function loadOptions(source) {
-  if (!memo2.has(source)) memo2.set(source, load3(source).catch(() => {
-    memo2.delete(source);
-    return FALLBACK[source] ?? [];
-  }));
-  return memo2.get(source);
-}
-var listeners2 = /* @__PURE__ */ new Set();
-var lastRefresh = 0;
-var refreshing = null;
-function refreshOptions() {
-  if (refreshing) return refreshing;
-  if (Date.now() - lastRefresh < 3e3) return Promise.resolve();
-  lastRefresh = Date.now();
-  const sources = [...memo2.keys()];
-  refreshing = (async () => {
-    clearStudioCache();
-    const before = new Map(await Promise.all(sources.map(async (k) => [k, JSON.stringify(await memo2.get(k).catch(() => []))])));
-    let changed = false;
-    await Promise.all(sources.map(async (k) => {
-      try {
-        const l = await load3(k);
-        if (JSON.stringify(l) !== before.get(k)) {
-          memo2.set(k, Promise.resolve(l));
-          changed = true;
-        }
-      } catch {
-      }
-    }));
-    if (changed) for (const f of listeners2) f();
-  })().finally(() => {
-    refreshing = null;
-  });
-  return refreshing;
-}
-if (typeof window !== "undefined") {
-  window.addEventListener("focus", () => {
-    void refreshOptions();
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") void refreshOptions();
-  });
-}
-
 // src/backend/preview.ts
+init_options();
 function addPreview(g, model, pv, has, audioVae) {
   if (!pv || !has("ModelPreviewOverrideKJ")) return model;
   const inputs = { model, max_resolution: pv.maxResolution, jpeg_quality: pv.quality, suppress_default_preview: true, preview_frames: Math.max(1, pv.frames), preview_fps: pv.fps };
@@ -8248,6 +8294,7 @@ var stitchClips = (clips, filenamePrefix, overlapSeconds, overrideAudio) => post
 
 // src/engine/run.ts
 init_i18n();
+init_cloudLimits();
 
 // src/backend/promptHistory.ts
 init_registry();
@@ -8313,6 +8360,7 @@ init_comfy();
 // src/backend/imageGen.ts
 init_i18n();
 init_cloud();
+init_studio();
 var set = (g, id, key, v) => {
   if (g[id]) g[id].inputs[key] = v;
 };
@@ -8990,6 +9038,9 @@ async function buildImageGraph(job) {
   return buildZImage(withDefaults, m);
 }
 
+// src/engine/run.ts
+init_studio();
+
 // src/backend/nativeOpts.ts
 init_esm();
 var NATIVE_DEFAULTS = {
@@ -9296,10 +9347,12 @@ async function runLlmNow(req, retried) {
 }
 
 // src/engine/run.ts
+init_options();
 init_http();
 
 // src/backend/music.ts
 init_i18n();
+init_cloudLimits();
 init_cloud();
 init_http();
 var cache4 = null;
@@ -9456,6 +9509,7 @@ function need(v, what) {
 
 // src/engine/more.ts
 init_i18n();
+init_cloudLimits();
 init_cloud();
 
 // src/camera/camera_panel.js
@@ -9880,6 +9934,9 @@ async function buildPostGraph(job) {
   return { graph: g, save, label };
 }
 
+// src/engine/more.ts
+init_options();
+
 // src/backend/h3Image.ts
 init_i18n();
 init_cloud();
@@ -9957,6 +10014,9 @@ async function buildH3ImageGraph(j) {
   g.save = { class_type: "SaveImage", inputs: { filename_prefix: `${j.saveSubfolder}/${j.stem}_h3img`, images: ["dec", 0] } };
   return { graph: g, save: "save" };
 }
+
+// src/engine/more.ts
+init_promptStyle();
 
 // src/editing/ops.ts
 init_comfy();
@@ -10636,6 +10696,7 @@ function h3SegmentPlan(mode, seconds, count, total, fps) {
 // src/engine/ppLat.ts
 init_settings();
 init_tiledMigrate();
+init_promptStyle();
 function videoDuration(url2) {
   return new Promise((resolve) => {
     const v = document.createElement("video");
@@ -11432,6 +11493,9 @@ ${r.error ?? ""}`);
     return [assetFromFile(outFile(r2.raw, gg.save), "image", "image"), assetFromFile(vf, "video", "video")];
   }
 };
+
+// src/engine/run.ts
+init_promptStyle();
 
 // src/backend/h3Prompt.ts
 var PREAMBLE = "You rewrite the user's request into a finished prompt for the MiniMax H3 video model. Follow the guide below exactly. Write the prompt in the structure and labels the guide defines, stay grounded in what the request and any image analysis actually show, and output ONLY the finished prompt text - no preamble, no commentary, no code fences.\n\n";
@@ -12294,6 +12358,11 @@ var RUNNERS = {
     if (c.engineId === "seedvr2") {
       const p = c.p;
       if (!str(p.sv_dit) || p.sv_dit === "none" || !str(p.sv_vae) || p.sv_vae === "none") throw new Error("Pick the SeedVR2 DiT and VAE models on the card");
+      if (!isCloud() && c.signal && rhRuns.has(c.signal)) {
+        const ok = await rhSeedvr2();
+        const bad = ok ? [str(p.sv_dit), str(p.sv_vae)].filter((n2) => !ok.dit.includes(n2) && !ok.vae.includes(n2)) : [];
+        if (bad.length) throw new Error(`RunningHub\uC5D0 \uC5C6\uB294 \uBAA8\uB378\uC785\uB2C8\uB2E4: ${bad.join(", ")}. \uCE74\uB4DC\uC5D0\uC11C RunningHub\uAC00 \uBC1B\uB294 SeedVR2 \uBAA8\uB378\uC744 \uACE8\uB77C \uC8FC\uC138\uC694.`);
+      }
       const off = str(p.sv_offload, "cpu");
       const file2 = await ensureInput(src);
       const sub2 = useSettings.getState().saveSubfolder;
@@ -12563,7 +12632,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.7" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.8" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);
