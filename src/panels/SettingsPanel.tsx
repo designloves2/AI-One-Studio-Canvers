@@ -24,7 +24,8 @@ function Row({ label, children, hint }: { label: string; children: React.ReactNo
 }
 
 function Select({ value, onChange, options, blank, kind }: { value: string; onChange(v: string): void; options: string[]; blank?: string; kind?: PickKind }) {
-  if (kind && isCloud()) return <RhPick kind={kind} onChange={onChange} plain={<Select value={value} onChange={onChange} options={options} blank={blank} />} />;
+  const rhOn = useRh((s) => s.def === 'rh' && s.comfy) || useCloud((s) => s.cloud);
+  if (kind && rhOn) return <RhPick kind={kind} onChange={onChange} plain={<Select value={value} onChange={onChange} options={options} blank={blank} />} />;
   const list = [...(blank !== undefined ? [''] : []), ...options.filter((o) => o && o !== 'none')];
   const withCur = value && !list.includes(value) ? [value, ...list] : list;
   return <select value={value} onChange={(e) => onChange(e.target.value)}>{withCur.map((o) => <option key={o} value={o}>{o === '' ? blank : o}</option>)}</select>;

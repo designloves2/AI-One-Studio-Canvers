@@ -17,14 +17,18 @@ export async function setCloudMode(on: boolean): Promise<void> {
   useCloud.setState({ cloud: d.mode === 'cloud' });
 }
 
+if (typeof window !== 'undefined') {
+  void loadCloudMode();
+  window.addEventListener('focus', () => { void loadCloudMode(); });
+}
+
 /**
  * The model settings of the local backend and of RunningHub are remembered apart: picking a RunningHub model never overwrites the local one.
  * Whenever the backend really changes, the current values are kept under the old mode and the other mode's are put back (none yet: kept as they are).
  */
 const MEM = 'canvers.models.mem.v1';
 let seenMode: 'local' | 'rh' | null = null;
-useCloud.subscribe((s) => {
-  const mode = s.cloud ? 'rh' : 'local';
+export function applyModelMode(mode: 'local' | 'rh') {
   try {
     const mem = JSON.parse(localStorage.getItem(MEM) ?? '{}') as { last?: string; local?: unknown; rh?: unknown };
     const was = (seenMode ?? mem.last) as 'local' | 'rh' | undefined;
@@ -37,15 +41,13 @@ useCloud.subscribe((s) => {
       localStorage.setItem(MEM, JSON.stringify(next));
       const back = mem[mode] as { models?: typeof st.models; video?: typeof st.video; music?: typeof st.music } | undefined;
       if (back) {
-        for (const [fam, c] of Object.entries(back.models ?? {})) st.setModel(fam, c);
-        for (const [k, v] of Object.entries(back.video ?? {})) st.setVideo(k, v);
-        for (const [k, v] of Object.entries(back.music ?? {})) st.setMusic(k, v);
+        // what the other mode never had stays empty (nothing is chosen for the user)
+        for (const fam of Object.keys(st.models)) st.setModel(fam, back.models?.[fam] ?? { model: '', textEncoder: '', vae: '', turboLora: '' });
+        for (const [fam, c] of Object.entries(back.models ?? {})) if (!(fam in st.models)) st.setModel(fam, c);
+        for (const k of new Set([...Object.keys(st.video), ...Object.keys(back.video ?? {})])) st.setVideo(k, back.video?.[k] ?? '');
+        for (const k of new Set([...Object.keys(st.music), ...Object.keys(back.music ?? {})])) st.setMusic(k, back.music?.[k] ?? '');
       }
     });
   } catch { /* storage not available */ }
-});
-
-if (typeof window !== 'undefined') {
-  void loadCloudMode();
-  window.addEventListener('focus', () => { void loadCloudMode(); });
 }
+

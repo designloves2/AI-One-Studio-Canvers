@@ -2453,6 +2453,31 @@ async function loadCloudMode() {
   } catch {
   }
 }
+function applyModelMode(mode) {
+  try {
+    const mem = JSON.parse(localStorage.getItem(MEM) ?? "{}");
+    const was = seenMode ?? mem.last;
+    seenMode = mode;
+    if (was === mode) return;
+    if (!was) {
+      localStorage.setItem(MEM, JSON.stringify({ ...mem, last: mode }));
+      return;
+    }
+    void Promise.resolve().then(() => (init_settings(), settings_exports)).then(({ useSettings: useSettings2 }) => {
+      const st = useSettings2.getState();
+      const next = { ...mem, last: mode, [was]: { models: st.models, video: st.video, music: st.music } };
+      localStorage.setItem(MEM, JSON.stringify(next));
+      const back = mem[mode];
+      if (back) {
+        for (const fam of Object.keys(st.models)) st.setModel(fam, back.models?.[fam] ?? { model: "", textEncoder: "", vae: "", turboLora: "" });
+        for (const [fam, c] of Object.entries(back.models ?? {})) if (!(fam in st.models)) st.setModel(fam, c);
+        for (const k of /* @__PURE__ */ new Set([...Object.keys(st.video), ...Object.keys(back.video ?? {})])) st.setVideo(k, back.video?.[k] ?? "");
+        for (const k of /* @__PURE__ */ new Set([...Object.keys(st.music), ...Object.keys(back.music ?? {})])) st.setMusic(k, back.music?.[k] ?? "");
+      }
+    });
+  } catch {
+  }
+}
 var useCloud, isCloud, MEM, seenMode;
 var init_cloud = __esm({
   "src/backend/cloud.ts"() {
@@ -2461,39 +2486,14 @@ var init_cloud = __esm({
     init_http();
     useCloud = create(() => ({ cloud: false }));
     isCloud = () => useCloud.getState().cloud;
-    MEM = "canvers.models.mem.v1";
-    seenMode = null;
-    useCloud.subscribe((s) => {
-      const mode = s.cloud ? "rh" : "local";
-      try {
-        const mem = JSON.parse(localStorage.getItem(MEM) ?? "{}");
-        const was = seenMode ?? mem.last;
-        seenMode = mode;
-        if (was === mode) return;
-        if (!was) {
-          localStorage.setItem(MEM, JSON.stringify({ ...mem, last: mode }));
-          return;
-        }
-        void Promise.resolve().then(() => (init_settings(), settings_exports)).then(({ useSettings: useSettings2 }) => {
-          const st = useSettings2.getState();
-          const next = { ...mem, last: mode, [was]: { models: st.models, video: st.video, music: st.music } };
-          localStorage.setItem(MEM, JSON.stringify(next));
-          const back = mem[mode];
-          if (back) {
-            for (const [fam, c] of Object.entries(back.models ?? {})) st.setModel(fam, c);
-            for (const [k, v] of Object.entries(back.video ?? {})) st.setVideo(k, v);
-            for (const [k, v] of Object.entries(back.music ?? {})) st.setMusic(k, v);
-          }
-        });
-      } catch {
-      }
-    });
     if (typeof window !== "undefined") {
       void loadCloudMode();
       window.addEventListener("focus", () => {
         void loadCloudMode();
       });
     }
+    MEM = "canvers.models.mem.v1";
+    seenMode = null;
   }
 });
 
@@ -5039,6 +5039,11 @@ var init_points = __esm({
 });
 
 // src/backend/rh.ts
+function syncModelMode() {
+  const s = useRh.getState();
+  if (!isCloud() && s.def === "rh" && !s.comfy) return;
+  applyModelMode(rhActive() ? "rh" : "local");
+}
 async function loadComfy() {
   const cloud = isCloud();
   const comfy = await (cloud ? getJson("/object_info/TJ_H3Reference").then((d) => !!d.TJ_H3Reference) : getJson("/system_stats").then((d) => !!d.system)).catch(() => false);
@@ -5160,7 +5165,7 @@ ${missing}`))?.trim() : "";
   remember(id);
   return followRh(id, signal, progress);
 }
-var BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, backendOf, BASE, ALIAS_KEY, KNOWN_NAMES, aliases, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, warned2, cancelRefused, pause, clockSince;
+var BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, rhActive, backendOf, BASE, ALIAS_KEY, KNOWN_NAMES, aliases, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, warned2, cancelRefused, pause, clockSince;
 var init_rh = __esm({
   "src/backend/rh.ts"() {
     "use strict";
@@ -5180,6 +5185,9 @@ var init_rh = __esm({
       }
     };
     useRh = create(() => ({ def: readDefault(), comfy: false, down: false }));
+    rhActive = () => isCloud() || useRh.getState().comfy && useRh.getState().def === "rh";
+    useRh.subscribe(syncModelMode);
+    useCloud.subscribe(syncModelMode);
     backendOf = (own) => isCloud() ? "rh" : own === "rh" || own === "local" ? own : useRh.getState().def;
     if (typeof window !== "undefined") {
       void loadComfy();
@@ -12541,7 +12549,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.4" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.5" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);
