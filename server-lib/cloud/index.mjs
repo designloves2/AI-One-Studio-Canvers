@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 // The cloud (RunningHub) backend of this server. Used by serve.mjs and by the Vite dev server.
 //   GET/POST /aos/cloud/mode    {mode: "local" | "cloud"}  - which backend the whole server uses (never switched by itself)
 //   GET/POST /aos/cloud/files   {names: {kind: [..]}}      - model file names the user added for RunningHub
@@ -64,6 +66,10 @@ async function seedvr2Names(refresh) {
   if (!refresh && Date.now() - seedvr2Cache.at < 86_400_000 && seedvr2Cache.dit.length) return { ok: true, dit: seedvr2Cache.dit, vae: seedvr2Cache.vae };
   const cand = { dit: new Set(SEEDVR2_KNOWN.dit), vae: new Set(SEEDVR2_KNOWN.vae) };
   for (const page of [1, 2]) { try { for (const x of (await searchModels('UNET', 'seedvr', page)).items) if (x.file) cand.dit.add(x.file); } catch { break; } }
+  // files in a SEEDVR2 folder of the models folders set in Settings (the node reads its own models/SEEDVR2); none set = no folder candidates
+  for (const root of String(load('rh_models_dir').dir ?? '').split(/[\n;]/).map((r) => r.trim()).filter(Boolean)) {
+    try { for (const f of fs.readdirSync(path.join(root, 'SEEDVR2'))) cand[/vae/i.test(f) ? 'vae' : 'dit'].add(f); } catch { /* no such folder */ }
+  }
   const out = {};
   for (const kind of ['dit', 'vae']) {
     const names = [...cand[kind]].filter((n) => /\.(safetensors|pth|gguf)$/i.test(n));

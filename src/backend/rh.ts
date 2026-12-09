@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import { getJson, postJson } from './http';
 import { resetOptions } from './options';
 import { applyModelMode, isCloud, setCloudMode, useCloud } from './cloud';
-import { askConfirm, askText, dropAsk, notify } from '../ui/dialog';
+import { askConfirm, notify } from '../ui/dialog';
 import { t } from '../i18n';
 import { pointsAfterTask, refreshPoints } from '../ui/points';
 
@@ -76,11 +76,9 @@ export async function chooseBackend(next: Backend): Promise<boolean> {
 }
 
 // ---- a run on RunningHub
-// local file name -> the name the same model has on RunningHub, typed by the user when a run is refused
-const ALIAS_KEY = 'canvers.rh.model-names';
+// local file name -> the name the same model has on RunningHub
 // the same file under the name RunningHub knows it by (a name the user typed wins)
 const KNOWN_NAMES: Record<string, string> = { 'z-Image-Vae.safetensors': 'ae.safetensors' };
-const aliases = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(ALIAS_KEY) || '{}'); } catch { return {}; } };
 
 // model files RunningHub does not have: asked once per page, shown greyed with a note (the node's rh_models.js `mark`)
 const useMissing = create<{ set: Set<string>; asked: boolean }>(() => ({ set: new Set(), asked: false }));
@@ -95,7 +93,7 @@ export function useRhMissing(on: boolean): (name: string) => string {
       .then((d) => useMissing.setState({ set: new Set(d.missing ?? []), asked: d.ok !== false || isCloud() }))
       .catch(() => useMissing.setState({ asked: false }));
   }, [on]);
-  return (name) => (on && MODEL_FILE.test(name) && m.set.has(baseName(name)) && !{ ...KNOWN_NAMES, ...aliases() }[baseName(name)] ? t('Not on RunningHub') : '');
+  return (name) => (on && MODEL_FILE.test(name) && m.set.has(baseName(name)) && !KNOWN_NAMES[baseName(name)] ? t('Not on RunningHub') : '');
 }
 
 /** RunningHub GPU choice of an H3 card: 'plus' = 48 GB. Everything else always runs on 24 GB. */
@@ -191,7 +189,7 @@ export async function runOnRunningHub(graph: Graph, signal: AbortSignal | undefi
   if (check.local) return null;
 
   const g = structuredClone(graph);
-  const named = { ...KNOWN_NAMES, ...aliases() };
+  const named = KNOWN_NAMES;
   for (const n of Object.values(g)) for (const [k, v] of Object.entries(n.inputs)) if (typeof v === 'string' && named[baseName(v)]) n.inputs[k] = named[baseName(v)];
   // a "preview only" output has no file to fetch: save it to its own folder
   if (!Object.values(g).some((n) => n.class_type === 'SaveImage')) for (const n of Object.values(g)) if (n.class_type === 'PreviewImage') { n.class_type = 'SaveImage'; n.inputs.filename_prefix = 'runninghub_preview/RH'; }
@@ -214,13 +212,8 @@ export async function runOnRunningHub(graph: Graph, signal: AbortSignal | undefi
   }
   if (!task.ok) {
     const missing = String(task.error).match(/_name\d?: '([^']+\.(?:safetensors|ckpt|gguf|pt|pth))' not in|Model not found in [^:]+: ([^"\\]+?\.(?:safetensors|ckpt|gguf|pt|pth))|with filename '([^']+)' not found/)?.slice(1).find(Boolean);
-    signal?.addEventListener('abort', dropAsk);
-    const name = missing && !signal?.aborted ? (await askText(`${t('RunningHub does not have this file. Type the name the same model has on RunningHub (it is remembered).')}\n${missing}`))?.trim() : '';
-    signal?.removeEventListener('abort', dropAsk);
-    stop();
-    if (!missing || !name) throw new Error(task.error || 'RunningHub submit failed');
-    try { localStorage.setItem(ALIAS_KEY, JSON.stringify({ ...aliases(), [baseName(missing)]: name })); } catch { /* ignore */ }
-    return runOnRunningHub(graph, signal, progress, remember, plus);
+    if (missing) throw new Error(`RunningHub에 없는 모델입니다: ${baseName(missing)}. 모델 설정에서 🔎 RunningHub로 골라 주세요.`);
+    throw new Error(task.error || 'RunningHub submit failed');
   }
   const id = rhTaskId({ taskId: task.taskId, ids: task.ids, prefixes: task.prefixes });
   remember(id);

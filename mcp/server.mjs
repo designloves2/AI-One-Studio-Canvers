@@ -5284,14 +5284,7 @@ var require_jsx_runtime = __commonJS({
 });
 
 // src/ui/dialog.tsx
-function dropAsk() {
-  const { req, close } = useDialog.getState();
-  if (req?.kind === "prompt") {
-    close();
-    req.resolve(null);
-  }
-}
-var import_react3, import_jsx_runtime, useDialog, askConfirm, askText, notify, askAction, dialogOpen;
+var import_react3, import_jsx_runtime, useDialog, askConfirm, notify, askAction, dialogOpen;
 var init_dialog = __esm({
   "src/ui/dialog.tsx"() {
     "use strict";
@@ -5300,7 +5293,6 @@ var init_dialog = __esm({
     import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
     useDialog = create((set2) => ({ open: (req) => set2({ req }), close: () => set2({ req: void 0 }) }));
     askConfirm = (message) => new Promise((resolve) => useDialog.getState().open({ kind: "confirm", message, resolve }));
-    askText = (message) => new Promise((resolve) => useDialog.getState().open({ kind: "prompt", message, resolve }));
     notify = (message) => new Promise((resolve) => useDialog.getState().open({ kind: "alert", message, resolve }));
     askAction = (message, yes, no) => new Promise((resolve) => useDialog.getState().open({ kind: "confirm", message, yes, no, resolve }));
     dialogOpen = () => !!useDialog.getState().req;
@@ -6988,7 +6980,7 @@ async function runOnRunningHub(graph, signal, progress, remember, plus = false) 
   if (!check) throw new Error(t("RunningHub needs the STUDIO ONE node pack v1.76 or newer."));
   if (check.local) return null;
   const g = structuredClone(graph);
-  const named = { ...KNOWN_NAMES, ...aliases() };
+  const named = KNOWN_NAMES;
   for (const n2 of Object.values(g)) for (const [k, v] of Object.entries(n2.inputs)) if (typeof v === "string" && named[baseName(v)]) n2.inputs[k] = named[baseName(v)];
   if (!Object.values(g).some((n2) => n2.class_type === "SaveImage")) {
     for (const n2 of Object.values(g)) if (n2.class_type === "PreviewImage") {
@@ -7015,23 +7007,14 @@ async function runOnRunningHub(graph, signal, progress, remember, plus = false) 
   }
   if (!task.ok) {
     const missing = String(task.error).match(/_name\d?: '([^']+\.(?:safetensors|ckpt|gguf|pt|pth))' not in|Model not found in [^:]+: ([^"\\]+?\.(?:safetensors|ckpt|gguf|pt|pth))|with filename '([^']+)' not found/)?.slice(1).find(Boolean);
-    signal?.addEventListener("abort", dropAsk);
-    const name = missing && !signal?.aborted ? (await askText(`${t("RunningHub does not have this file. Type the name the same model has on RunningHub (it is remembered).")}
-${missing}`))?.trim() : "";
-    signal?.removeEventListener("abort", dropAsk);
-    stop();
-    if (!missing || !name) throw new Error(task.error || "RunningHub submit failed");
-    try {
-      localStorage.setItem(ALIAS_KEY, JSON.stringify({ ...aliases(), [baseName(missing)]: name }));
-    } catch {
-    }
-    return runOnRunningHub(graph, signal, progress, remember, plus);
+    if (missing) throw new Error(`RunningHub\uC5D0 \uC5C6\uB294 \uBAA8\uB378\uC785\uB2C8\uB2E4: ${baseName(missing)}. \uBAA8\uB378 \uC124\uC815\uC5D0\uC11C \u{1F50E} RunningHub\uB85C \uACE8\uB77C \uC8FC\uC138\uC694.`);
+    throw new Error(task.error || "RunningHub submit failed");
   }
   const id = rhTaskId({ taskId: task.taskId, ids: task.ids, prefixes: task.prefixes });
   remember(id);
   return followRh(id, signal, progress);
 }
-var import_react5, BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, rhActive, lastActive, backendOf, BASE, ALIAS_KEY, KNOWN_NAMES, aliases, useMissing, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, warned2, cancelRefused, pause, clockSince;
+var import_react5, BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, rhActive, lastActive, backendOf, BASE, KNOWN_NAMES, useMissing, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, warned2, cancelRefused, pause, clockSince;
 var init_rh = __esm({
   "src/backend/rh.ts"() {
     "use strict";
@@ -7070,15 +7053,7 @@ var init_rh = __esm({
       }, 8e3);
     }
     BASE = "/tj_studio_one/runninghub/";
-    ALIAS_KEY = "canvers.rh.model-names";
     KNOWN_NAMES = { "z-Image-Vae.safetensors": "ae.safetensors" };
-    aliases = () => {
-      try {
-        return JSON.parse(localStorage.getItem(ALIAS_KEY) || "{}");
-      } catch {
-        return {};
-      }
-    };
     useMissing = create(() => ({ set: /* @__PURE__ */ new Set(), asked: false }));
     GPU_PARAM = "__gpu";
     isH3Card = (defId, engineId) => defId === "h3-image" || defId === "video-generate" && (engineId ?? "h3").startsWith("h3");
@@ -12645,7 +12620,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.9" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.10" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);
