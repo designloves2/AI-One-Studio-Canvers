@@ -2,6 +2,14 @@
 
 형식: 버전 · 날짜 / 추가 · 변경 · 수정. 버전은 `package.json`, `mcp/server.ts`와 같습니다.
 
+## 2.53.7 — 2026-12-09
+
+### 추가
+- 이미지 업스케일(Upscale) 카드의 SeedVR2 엔진이 RunningHub에서 됩니다(DiT seedvr2_ema_3b_fp8_e4m3fn, VAE ema_vae_fp16). 로컬 모델 목록이 필요한 ESRGAN 엔진은 RunningHub에서 꺼져 있습니다.
+
+### 확인
+- 실제 RunningHub 실행: 384x512 → 1536x2048, 22초. VOSR 업스케일은 Canvers에 없습니다.
+
 ## 2.53.6 — 2026-12-09
 
 ### 수정

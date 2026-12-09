@@ -12,9 +12,9 @@ const CARDS_OFF = new Set([
   'beat-detect',   // local node
   'character-sheet',   // MiniMax H3 video pipeline
   'h3-speed', 'video-preview',   // H3 option cards (Skin Retouch, Film Grain, RefMod, Audio Lock run on this computer: installNeed.ts)
-  'upscale', 'controlnet', 'krea2-control', 'face-redraw', 'anima-control', 'camera-angle',   // their model / LoRA / preprocessor lists are not on RunningHub
+  'controlnet', 'krea2-control', 'face-redraw', 'anima-control', 'camera-angle',   // their model / LoRA / preprocessor lists are not on RunningHub
 ]);
-const ENGINES_OFF = new Set(['moss-depth', 'ltx25', 'h3lat', 'ltx']);   // MoGe; LTX and latent upscales stay off
+const ENGINES_OFF = new Set(['moss-depth', 'ltx25', 'h3lat', 'ltx', 'esrgan']);   // MoGe; LTX and latent upscales stay off; ESRGAN needs a local model list (the Upscale card runs SeedVR2 here)
 
 export const cardOff = (defId: string, cloud = isCloud()): boolean => {
   const cat = byId.get(defId)?.category ?? '';

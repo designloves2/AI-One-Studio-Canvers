@@ -37,6 +37,8 @@ async function load(source: string): Promise<string[]> {
   if (source === 'vaes') { const l = await getJson<{ vaes?: string[] }>('/minimax_h3_one/models'); return ['none', ...(l.vaes ?? []).filter((x) => x && x !== 'none')]; }
   if (source === 'tinyvaes') { const i = await objectInfo('ModelPreviewOverrideKJ'); return combo(i?.ModelPreviewOverrideKJ?.input?.optional?.tiny_vae) ?? ['none']; }
   if (source === 'tinyvaes+auto') return ['auto', ...(await loadOptions('tinyvaes'))];
+  if (isCloud() && source === 'seedvr2dit') return ['none', 'seedvr2_ema_3b_fp8_e4m3fn.safetensors'];   // the files RunningHub was checked to run
+  if (isCloud() && source === 'seedvr2vae') return ['none', 'ema_vae_fp16.safetensors'];
   if (source === 'seedvr2dit') { const i = await objectInfo('SeedVR2LoadDiTModel'); return ['none', ...(combo(i?.SeedVR2LoadDiTModel?.input?.required?.model) ?? [])]; }
   if (source === 'seedvr2vae') { const i = await objectInfo('SeedVR2LoadVAEModel'); return ['none', ...(combo(i?.SeedVR2LoadVAEModel?.input?.required?.model) ?? [])]; }
   if (source === 'preprocessors') { const i = await objectInfo('AIO_Preprocessor'); return combo(i?.AIO_Preprocessor?.input?.required?.preprocessor) ?? ['DepthAnythingPreprocessor']; }

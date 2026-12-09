@@ -7165,7 +7165,6 @@ var CARDS_OFF = /* @__PURE__ */ new Set([
   "h3-speed",
   "video-preview",
   // H3 option cards (Skin Retouch, Film Grain, RefMod, Audio Lock run on this computer: installNeed.ts)
-  "upscale",
   "controlnet",
   "krea2-control",
   "face-redraw",
@@ -7173,7 +7172,7 @@ var CARDS_OFF = /* @__PURE__ */ new Set([
   "camera-angle"
   // their model / LoRA / preprocessor lists are not on RunningHub
 ]);
-var ENGINES_OFF = /* @__PURE__ */ new Set(["moss-depth", "ltx25", "h3lat", "ltx"]);
+var ENGINES_OFF = /* @__PURE__ */ new Set(["moss-depth", "ltx25", "h3lat", "ltx", "esrgan"]);
 var cardOff = (defId, cloud = isCloud()) => {
   const cat = byId.get(defId)?.category ?? "";
   return cloud && (CARDS_OFF.has(defId) || CATEGORIES_OFF.has(cat) || cat === "Video" && !VIDEO_ON.has(defId));
@@ -7533,6 +7532,8 @@ async function load3(source) {
     return combo(i?.ModelPreviewOverrideKJ?.input?.optional?.tiny_vae) ?? ["none"];
   }
   if (source === "tinyvaes+auto") return ["auto", ...await loadOptions("tinyvaes")];
+  if (isCloud() && source === "seedvr2dit") return ["none", "seedvr2_ema_3b_fp8_e4m3fn.safetensors"];
+  if (isCloud() && source === "seedvr2vae") return ["none", "ema_vae_fp16.safetensors"];
   if (source === "seedvr2dit") {
     const i = await objectInfo("SeedVR2LoadDiTModel");
     return ["none", ...combo(i?.SeedVR2LoadDiTModel?.input?.required?.model) ?? []];
@@ -12562,7 +12563,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.6" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.7" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);
