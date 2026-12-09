@@ -16,6 +16,13 @@ export function warnLowPoints(n: number) {
   warned = true;
   void offer('Your RunningHub points are running low', t('{n}P left (under 1000P).').replace('{n}', n.toLocaleString()), 'Recharge points', RECHARGE_URL);
 }
+let warnedSub = false;
+/** the account lookup itself says the API needs a subscription (the node shows this page once per page too) */
+export function warnNeedSubscription(error: string) {
+  if (warnedSub || dialogOpen() || !/\b(801|436)\b|APIKEY_UNSUPPORTED_FREE_USER|TASK_USER_EXCLAPI_REQUIRED/.test(error)) return;
+  warnedSub = true;
+  void offer('A RunningHub subscription is needed', t('The API works only on a paid subscription account.\nSubscribe and generate again.'), 'Open the subscription page', SUBSCRIBE_URL);
+}
 /** a refused or failed run: say what to buy */
 export function moneyError(message: string) {
   if (/NOT_ENOUGH_WALLET|(RunningHub:\s*|^)416\b/.test(message)) void offer('Your RunningHub points are running low', t('The balance is too low, so the task was not accepted.\nRecharge and generate again.'), 'Recharge points', RECHARGE_URL);

@@ -647,7 +647,7 @@ const RUNNERS: Record<string, Runner> = {
     const src = need(c.inputs('image')[0], 'Image');
     if (c.engineId === 'seedvr2') {
       const p = c.p; if (!str(p.sv_dit) || p.sv_dit === 'none' || !str(p.sv_vae) || p.sv_vae === 'none') throw new Error('Pick the SeedVR2 DiT and VAE models on the card');
-      if (!isCloud() && c.signal && rhRuns.has(c.signal)) {   // RunningHub's loaders refuse some names the library search shows
+      if (isCloud() || (c.signal && rhRuns.has(c.signal))) {   // RunningHub's loaders refuse some names the library search shows
         const ok = await rhSeedvr2();
         const bad = ok ? [str(p.sv_dit), str(p.sv_vae)].filter((n) => !ok.dit.includes(n) && !ok.vae.includes(n)) : [];
         if (bad.length) throw new Error(`RunningHub에 없는 모델입니다: ${bad.join(', ')}. 카드에서 RunningHub가 받는 SeedVR2 모델을 골라 주세요.`);

@@ -1,6 +1,7 @@
 // The per-card [Local | RunningHub] choice (same way as web rhScreen.ts / node runninghub_image.js). With a ComfyUI the app stays the
 // local one (models, settings, gallery, assets); the choice only says where a card generates, through the node pack's own routes,
 // so the result lands in the local output folder. Without a ComfyUI the server's RunningHub mode (cloud.ts) is used instead.
+import { useEffect } from 'react';
 import { create } from 'zustand';
 import { getJson, postJson } from './http';
 import { resetOptions } from './options';
@@ -80,6 +81,22 @@ const ALIAS_KEY = 'canvers.rh.model-names';
 // the same file under the name RunningHub knows it by (a name the user typed wins)
 const KNOWN_NAMES: Record<string, string> = { 'z-Image-Vae.safetensors': 'ae.safetensors' };
 const aliases = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(ALIAS_KEY) || '{}'); } catch { return {}; } };
+
+// model files RunningHub does not have: asked once per page, shown greyed with a note (the node's rh_models.js `mark`)
+const useMissing = create<{ set: Set<string>; asked: boolean }>(() => ({ set: new Set(), asked: false }));
+const MODEL_FILE = /\.(safetensors|pth|pt|ckpt)$/i;
+/** the note for a model file RunningHub lacks ('' = usable); a name the user typed for it counts as usable */
+export function useRhMissing(on: boolean): (name: string) => string {
+  const m = useMissing();
+  useEffect(() => {
+    if (!on || useMissing.getState().asked) return;
+    useMissing.setState({ asked: true });
+    getJson<{ ok?: boolean; missing?: string[] }>(isCloud() ? '/aos/cloud/files' : '/tj_studio_one/runninghub/models')
+      .then((d) => useMissing.setState({ set: new Set(d.missing ?? []), asked: d.ok !== false || isCloud() }))
+      .catch(() => useMissing.setState({ asked: false }));
+  }, [on]);
+  return (name) => (on && MODEL_FILE.test(name) && m.set.has(baseName(name)) && !{ ...KNOWN_NAMES, ...aliases() }[baseName(name)] ? t('Not on RunningHub') : '');
+}
 
 /** RunningHub GPU choice of an H3 card: 'plus' = 48 GB. Everything else always runs on 24 GB. */
 export const GPU_PARAM = '__gpu';

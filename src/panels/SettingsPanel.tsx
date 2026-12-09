@@ -1,4 +1,4 @@
-import { chooseBackend, rhConfig, saveRhConfig, setDefaultBackend, useRh, type RhConfig } from '../backend/rh';
+import { chooseBackend, rhConfig, saveRhConfig, setDefaultBackend, useRh, useRhMissing, type RhConfig } from '../backend/rh';
 import { pointsLine, useRhAccountType, useRhPoints } from '../ui/points';
 import { RECHARGE_URL, SUBSCRIBE_URL } from '../ui/money';
 import { isCloud } from '../backend/cloud';
@@ -25,10 +25,11 @@ function Row({ label, children, hint }: { label: string; children: React.ReactNo
 
 function Select({ value, onChange, options, blank, kind }: { value: string; onChange(v: string): void; options: string[]; blank?: string; kind?: PickKind }) {
   const rhOn = useRh((s) => s.def === 'rh' && s.comfy) || useCloud((s) => s.cloud);
+  const gone = useRhMissing(rhOn);
   if (kind && rhOn) return <RhPick kind={kind} onChange={onChange} plain={<Select value={value} onChange={onChange} options={options} blank={blank} />} />;
   const list = [...(blank !== undefined ? [''] : []), ...options.filter((o) => o && o !== 'none')];
   const withCur = value && !list.includes(value) ? [value, ...list] : list;
-  return <select value={value} onChange={(e) => onChange(e.target.value)}>{withCur.map((o) => <option key={o} value={o}>{o === '' ? blank : o}</option>)}</select>;
+  return <select value={value} onChange={(e) => onChange(e.target.value)}>{withCur.map((o) => <option key={o} value={o} disabled={!!gone(o) && o !== value}>{o === '' ? blank : o}{gone(o) ? ` — ${gone(o)}` : ''}</option>)}</select>;
 }
 
 const KIND_LABEL: Record<LlmKind, string> = { main: 'Brief LLM', vision: 'Vision LLM', live: 'Live Canvas LLM', director: 'Director LLM', translate: 'Translation LLM' };

@@ -13,6 +13,8 @@ const CHECK = {
   vaes: ['VAELoader', 'vae_name', ['vae']],
   loras: ['LoraLoaderModelOnly', 'lora_name', ['loras']],
   upscale_models: ['UpscaleModelLoader', 'model_name', ['upscale_models']],
+  seedvr2_dit: ['SeedVR2LoadDiTModel', 'model', []],   // its own list differs from the library search
+  seedvr2_vae: ['SeedVR2LoadVAEModel', 'model', []],
 };
 const EXT = /\.(safetensors|pth|pt|ckpt)$/i;
 const DAY = 86_400_000;
@@ -28,7 +30,7 @@ async function post(route, body) {
 }
 
 /** -> the set of names RunningHub does not have */
-async function missingOf(kind, names) {
+export async function missingOf(kind, names) {
   const [loader, field] = CHECK[kind];
   const graph = {};
   names.forEach((name, i) => {

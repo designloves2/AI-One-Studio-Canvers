@@ -10,7 +10,7 @@ import { clearStudioCache, getModels, FAMILIES, type Family } from './studio';
 
 /** SeedVR2 names RunningHub's loaders accept (the node server checks them for free and caches a day); null when it cannot say */
 export async function rhSeedvr2(): Promise<{ dit: string[]; vae: string[] } | null> {
-  try { const r = await getJson<any>('/tj_studio_one/runninghub/seedvr2'); return r?.ok && Array.isArray(r.dit) && Array.isArray(r.vae) ? { dit: r.dit, vae: r.vae } : null; } catch { return null; }
+  try { const r = await getJson<any>(isCloud() ? '/aos/cloud/seedvr2' : '/tj_studio_one/runninghub/seedvr2'); return r?.ok && Array.isArray(r.dit) && Array.isArray(r.vae) ? { dit: r.dit, vae: r.vae } : null; } catch { return null; }
 }
 
 // shown until ComfyUI own list arrives (and kept if it cannot): the complete KSampler lists, not a short selection
@@ -44,6 +44,7 @@ async function load(source: string): Promise<string[]> {
   if (source === 'tinyvaes') { const i = await objectInfo('ModelPreviewOverrideKJ'); return combo(i?.ModelPreviewOverrideKJ?.input?.optional?.tiny_vae) ?? ['none']; }
   if (source === 'tinyvaes+auto') return ['auto', ...(await loadOptions('tinyvaes'))];
   if (!isCloud() && rhActive() && (source === 'seedvr2dit' || source === 'seedvr2vae')) { const r = await rhSeedvr2(); if (r) return ['none', ...(source === 'seedvr2dit' ? r.dit : r.vae)]; }
+  if (isCloud() && (source === 'seedvr2dit' || source === 'seedvr2vae')) { const r = await rhSeedvr2(); if (r) return ['none', ...(source === 'seedvr2dit' ? r.dit : r.vae)]; }
   if (isCloud() && source === 'seedvr2dit') return ['none', 'seedvr2_ema_3b_fp8_e4m3fn.safetensors'];   // the files RunningHub was checked to run
   if (isCloud() && source === 'seedvr2vae') return ['none', 'ema_vae_fp16.safetensors'];
   if (source === 'seedvr2dit') { const i = await objectInfo('SeedVR2LoadDiTModel'); return ['none', ...(combo(i?.SeedVR2LoadDiTModel?.input?.required?.model) ?? [])]; }

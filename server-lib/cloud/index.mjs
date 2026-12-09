@@ -4,7 +4,7 @@
 //                               {modelsDir, check}        - the local model folder, and which names RunningHub has (free)
 // In "cloud" mode the ComfyUI routes are answered here (llm.mjs, comfy.mjs) instead of being forwarded.
 import { load, save, dir } from './store.mjs';
-import { checkModels, missingNames, existsOnRh } from './models.mjs';
+import { checkModels, missingNames, existsOnRh, missingOf } from './models.mjs';
 import { llmRoute } from './llm.mjs';
 export { setLocalComfy } from './local.mjs';
 import { comfyRoute, acceptSocket, modelLists } from './comfy.mjs';
@@ -55,6 +55,25 @@ async function searchModels(type, q, page) {
   return { ok: true, total: d.total ?? 0, hasNext: !!d.hasNext, items: (d.records ?? []).map((x) => ({ name: x.resourceName ?? '', file: x.nodeModelName ?? '', base: x.versions?.[0]?.baseModel ?? '', words: x.versions?.[0]?.triggerWords ?? '', thumb: x.thumbnailUrl || x.posterUrl || '' })) };
 }
 
+// SeedVR2 names RunningHub's loaders accept (port of the node's /tj_studio_one/runninghub/seedvr2): known names + library search, free check, one day
+const SEEDVR2_KNOWN = { dit: ['seedvr2_ema_3b_fp8_e4m3fn.safetensors', 'seedvr2_ema_3b_fp16.safetensors', 'seedvr2_ema_7b_fp8_e4m3fn.safetensors', 'seedvr2_ema_7b_fp16.safetensors', 'seedvr2_ema_7b_sharp_fp8_e4m3fn.safetensors', 'seedvr2_ema_7b_sharp_fp16.safetensors', 'seedvr2_3b_fp16.safetensors'], vae: ['ema_vae_fp16.safetensors'] };
+let seedvr2Cache = { at: 0, dit: [], vae: [] };
+async function seedvr2Names(refresh) {
+  const cfg = load('runninghub');
+  if (!cfg.apiKey || !cfg.workflowId) return { ok: false, error: 'Set the RunningHub API key and workflow ID first.' };
+  if (!refresh && Date.now() - seedvr2Cache.at < 86_400_000 && seedvr2Cache.dit.length) return { ok: true, dit: seedvr2Cache.dit, vae: seedvr2Cache.vae };
+  const cand = { dit: new Set(SEEDVR2_KNOWN.dit), vae: new Set(SEEDVR2_KNOWN.vae) };
+  for (const page of [1, 2]) { try { for (const x of (await searchModels('UNET', 'seedvr', page)).items) if (x.file) cand.dit.add(x.file); } catch { break; } }
+  const out = {};
+  for (const kind of ['dit', 'vae']) {
+    const names = [...cand[kind]].filter((n) => /\.(safetensors|pth|gguf)$/i.test(n));
+    const bad = await missingOf(`seedvr2_${kind}`, names);
+    out[kind] = names.filter((n) => !bad.has(n)).sort();
+  }
+  seedvr2Cache = { at: Date.now(), ...out };
+  return { ok: true, ...out };
+}
+
 /** true when the request was answered here */
 export async function handleCloud(req, res) {
   const p = new URL(req.url, 'http://x').pathname;
@@ -63,6 +82,10 @@ export async function handleCloud(req, res) {
   if (p === '/aos/cloud/exists' && req.method === 'GET') {
     const u = new URL(req.url, 'http://x').searchParams;
     try { send(res, 200, { ok: true, exists: await existsOnRh(u.get('kind') ?? '', u.get('name') ?? '') }); } catch (e) { send(res, 200, { ok: false, error: e.message }); }
+    return true;
+  }
+  if (p === '/aos/cloud/seedvr2' && req.method === 'GET') {
+    try { send(res, 200, await seedvr2Names(new URL(req.url, 'http://x').searchParams.has('refresh'))); } catch (e) { send(res, 200, { ok: false, error: e.message }); }
     return true;
   }
   if (p === '/aos/cloud/search' && req.method === 'GET') {

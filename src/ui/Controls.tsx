@@ -1,5 +1,5 @@
 import { optionDown, optionLocal, optionNeed, useInstall } from '../backend/installNeed';
-import { useRh } from '../backend/rh';
+import { useRh, useRhMissing } from '../backend/rh';
 import { useRhSide } from '../backend/rhSide';
 import { SearchSelect } from './SearchSelect';
 import { fieldFill, fieldStale } from '../backend/bilingual';
@@ -143,8 +143,9 @@ function SelectControl({ def, value, onChange, bil }: Props) {
   useInstall((s) => s.missing);
   useRh((s) => s.down);
   const rh = useRhSide(bil?.id);
+  const gone = useRhMissing(rh);
   // long lists (LoRAs, models) get a search field on top; short ones (aspect ratio ...) stay a plain list
-  return <SearchSelect value={String(value)} need={(o) => (/.gguf$/i.test(o) && !list.some((x) => /.safetensors$/i.test(String(x))) ? '' : optionNeed(def.id, o, rh))} local={(o) => optionLocal(def.id, o, rh)} off={(o) => optionDown(def.id, o, rh)} options={list} labels={def.control.labels} onChange={onChange} searchAt={def.control.source ? 0 : 8} onPeek={def.control.source ? () => void refreshOptions() : undefined} />;
+  return <SearchSelect value={String(value)} need={(o) => gone(o) || (/.gguf$/i.test(o) && !list.some((x) => /.safetensors$/i.test(String(x))) ? '' : optionNeed(def.id, o, rh))} local={(o) => optionLocal(def.id, o, rh)} off={(o) => optionDown(def.id, o, rh)} options={list} labels={def.control.labels} onChange={onChange} searchAt={def.control.source ? 0 : 8} onPeek={def.control.source ? () => void refreshOptions() : undefined} />;
 }
 
 function TextInput({ value, onChange }: { value: string; onChange(v: string): void }) {

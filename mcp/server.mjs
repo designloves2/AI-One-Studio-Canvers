@@ -1406,7 +1406,7 @@ var require_react_development = __commonJS({
           var dispatcher = resolveDispatcher();
           return dispatcher.useRef(initialValue);
         }
-        function useEffect4(create2, deps) {
+        function useEffect5(create2, deps) {
           var dispatcher = resolveDispatcher();
           return dispatcher.useEffect(create2, deps);
         }
@@ -2189,7 +2189,7 @@ var require_react_development = __commonJS({
         exports.useContext = useContext;
         exports.useDebugValue = useDebugValue;
         exports.useDeferredValue = useDeferredValue;
-        exports.useEffect = useEffect4;
+        exports.useEffect = useEffect5;
         exports.useId = useId;
         exports.useImperativeHandle = useImperativeHandle;
         exports.useInsertionEffect = useInsertionEffect;
@@ -4171,7 +4171,7 @@ var init_studio = __esm({
 // src/backend/options.ts
 async function rhSeedvr2() {
   try {
-    const r = await getJson("/tj_studio_one/runninghub/seedvr2");
+    const r = await getJson(isCloud() ? "/aos/cloud/seedvr2" : "/tj_studio_one/runninghub/seedvr2");
     return r?.ok && Array.isArray(r.dit) && Array.isArray(r.vae) ? { dit: r.dit, vae: r.vae } : null;
   } catch {
     return null;
@@ -4218,6 +4218,10 @@ async function load2(source) {
   }
   if (source === "tinyvaes+auto") return ["auto", ...await loadOptions("tinyvaes")];
   if (!isCloud() && rhActive() && (source === "seedvr2dit" || source === "seedvr2vae")) {
+    const r = await rhSeedvr2();
+    if (r) return ["none", ...source === "seedvr2dit" ? r.dit : r.vae];
+  }
+  if (isCloud() && (source === "seedvr2dit" || source === "seedvr2vae")) {
     const r = await rhSeedvr2();
     if (r) return ["none", ...source === "seedvr2dit" ? r.dit : r.vae];
   }
@@ -6563,6 +6567,7 @@ var init_i18n = __esm({
       "Search on RunningHub": "RunningHub\uC5D0\uC11C \uAC80\uC0C9",
       "account": "\uACC4\uC815",
       "points left": "\uB0A8\uC740",
+      "points are charged": "\uD3EC\uC778\uD2B8 \uCC28\uAC10",
       "Recharge needed": "\uCDA9\uC804 \uD544\uC694",
       "Recharge points": "\uD3EC\uC778\uD2B8 \uCDA9\uC804\uD558\uAE30",
       "Open the subscription page": "\uAD6C\uB3C5 \uD398\uC774\uC9C0 \uC5F4\uAE30",
@@ -6843,11 +6848,16 @@ function warnLowPoints(n2) {
   warned = true;
   void offer("Your RunningHub points are running low", t("{n}P left (under 1000P).").replace("{n}", n2.toLocaleString()), "Recharge points", RECHARGE_URL);
 }
+function warnNeedSubscription(error) {
+  if (warnedSub || dialogOpen() || !/\b(801|436)\b|APIKEY_UNSUPPORTED_FREE_USER|TASK_USER_EXCLAPI_REQUIRED/.test(error)) return;
+  warnedSub = true;
+  void offer("A RunningHub subscription is needed", t("The API works only on a paid subscription account.\nSubscribe and generate again."), "Open the subscription page", SUBSCRIBE_URL);
+}
 function moneyError(message) {
   if (/NOT_ENOUGH_WALLET|(RunningHub:\s*|^)416\b/.test(message)) void offer("Your RunningHub points are running low", t("The balance is too low, so the task was not accepted.\nRecharge and generate again."), "Recharge points", RECHARGE_URL);
   else if (/(RunningHub:\s*|^)(801|436)\b/.test(message)) void offer("A RunningHub subscription is needed", t("The API works only on a paid subscription account.\nSubscribe and generate again."), "Open the subscription page", SUBSCRIBE_URL);
 }
-var RECHARGE_URL, SUBSCRIBE_URL, LOW_POINTS, warned;
+var RECHARGE_URL, SUBSCRIBE_URL, LOW_POINTS, warned, warnedSub;
 var init_money = __esm({
   "src/ui/money.ts"() {
     "use strict";
@@ -6857,6 +6867,7 @@ var init_money = __esm({
     SUBSCRIBE_URL = "https://www.runninghub.ai/ko/vip-rights/2?defaultPlan=year_top&trackSource=nav_pricing";
     LOW_POINTS = 1e3;
     warned = false;
+    warnedSub = false;
   }
 });
 
@@ -6868,7 +6879,7 @@ function load3(now = false) {
     if (d.ok && d.coins != null && Number.isFinite(Number(d.coins))) {
       usePoints.setState({ n: Number(d.coins), type: d.type == null ? "" : String(d.type) });
       warnLowPoints(Number(d.coins));
-    }
+    } else if (!d.ok) warnNeedSubscription(String(d.error ?? ""));
   }).catch(() => {
   });
 }
@@ -7020,10 +7031,11 @@ ${missing}`))?.trim() : "";
   remember(id);
   return followRh(id, signal, progress);
 }
-var BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, rhActive, lastActive, backendOf, BASE, ALIAS_KEY, KNOWN_NAMES, aliases, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, warned2, cancelRefused, pause, clockSince;
+var import_react5, BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, rhActive, lastActive, backendOf, BASE, ALIAS_KEY, KNOWN_NAMES, aliases, useMissing, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, warned2, cancelRefused, pause, clockSince;
 var init_rh = __esm({
   "src/backend/rh.ts"() {
     "use strict";
+    import_react5 = __toESM(require_react(), 1);
     init_esm();
     init_http();
     init_options();
@@ -7067,6 +7079,7 @@ var init_rh = __esm({
         return {};
       }
     };
+    useMissing = create(() => ({ set: /* @__PURE__ */ new Set(), asked: false }));
     GPU_PARAM = "__gpu";
     isH3Card = (defId, engineId) => defId === "h3-image" || defId === "video-generate" && (engineId ?? "h3").startsWith("h3");
     baseName = (v) => v.split("\\").join("/").split("/").pop() || v;
@@ -12358,7 +12371,7 @@ var RUNNERS = {
     if (c.engineId === "seedvr2") {
       const p = c.p;
       if (!str(p.sv_dit) || p.sv_dit === "none" || !str(p.sv_vae) || p.sv_vae === "none") throw new Error("Pick the SeedVR2 DiT and VAE models on the card");
-      if (!isCloud() && c.signal && rhRuns.has(c.signal)) {
+      if (isCloud() || c.signal && rhRuns.has(c.signal)) {
         const ok = await rhSeedvr2();
         const bad = ok ? [str(p.sv_dit), str(p.sv_vae)].filter((n2) => !ok.dit.includes(n2) && !ok.vae.includes(n2)) : [];
         if (bad.length) throw new Error(`RunningHub\uC5D0 \uC5C6\uB294 \uBAA8\uB378\uC785\uB2C8\uB2E4: ${bad.join(", ")}. \uCE74\uB4DC\uC5D0\uC11C RunningHub\uAC00 \uBC1B\uB294 SeedVR2 \uBAA8\uB378\uC744 \uACE8\uB77C \uC8FC\uC138\uC694.`);
@@ -12632,7 +12645,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.8" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.9" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);
