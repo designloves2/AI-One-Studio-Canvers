@@ -8,6 +8,7 @@ import { checkModels } from './models.mjs';
 import { llmRoute } from './llm.mjs';
 export { setLocalComfy } from './local.mjs';
 import { comfyRoute, acceptSocket, modelLists } from './comfy.mjs';
+import { localAlive } from './local.mjs';
 
 const MAX_BODY = 64 * 1024 * 1024;
 // Keys are shared by the apps that use this folder, the backend switch is not: each app that copies this file sets its own name.
@@ -57,6 +58,8 @@ export async function handleCloud(req, res) {
       return true;
     }
     if (isMode) {
+      // first start with no ComfyUI to be found: RunningHub is the only backend there is
+      if (req.method === 'GET' && load(MODE_FILE).mode === undefined && !(await localAlive())) save(MODE_FILE, { mode: 'cloud' });
       if (req.method === 'POST') save(MODE_FILE, { mode: body.mode === 'cloud' ? 'cloud' : 'local' });
       send(res, 200, { ok: true, mode: cloudMode() ? 'cloud' : 'local' });
     } else if (isFiles) {

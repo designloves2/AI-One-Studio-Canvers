@@ -46,7 +46,9 @@ export const saveRhConfig = (patch: Record<string, string>) => postJson<RhConfig
 /** the user picked a side on a card (or in Simple / Director); false = not changed */
 export async function chooseBackend(next: Backend): Promise<boolean> {
   if (next === 'rh') {
-    const c = await rhConfig().catch(() => ({} as RhConfig));
+    const c = await rhConfig().catch(() => null);
+    // the key lives in the local ComfyUI's node pack: an answer that does not come is not "no key"
+    if (!c) { await notify(t('The local ComfyUI is off, so the RunningHub settings cannot be checked. Switch the app to the cloud backend in Settings.')); return false; }
     if (!c.hasKey || !c.workflowId) { await notify(t('Enter the RunningHub API key and workflow ID first (Settings).')); return false; }
   }
   if (isCloud() && next === 'local') {

@@ -52,6 +52,9 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
 
+### 2026-12-09 · 태그 v2.53.1 · 분류 A·C
+- 화면/서버만(맥 작업 없음): ComfyUI 없으면 클라우드 기본·로컬 선택 차단, 카드 RunningHub 전환 안내, Face Refine 모델 안내.
+
 ### 2026-12-09 · 태그 v2.53.0 · 분류 B
 - `macos/Canvers/WebController.swift`: RunningHub 충전/구독 페이지(`www.runninghub.ai/*vip-rights*`)는 앱 안이 아니라 시스템 브라우저로 연다.
 - 맥 할 일: 다시 빌드해 설정의 "포인트 충전하기"가 Safari 로 열리는지 확인(Windows 에서는 빌드 불가, 미확인).

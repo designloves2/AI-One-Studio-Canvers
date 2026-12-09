@@ -4643,6 +4643,8 @@ var init_i18n = __esm({
       "RunningHub: queued": "RunningHub: \uB300\uAE30 \uC911",
       "This RunningHub task was cancelled or has expired": "RunningHub\uC5D0\uC11C \uCDE8\uC18C\uB410\uAC70\uB098 \uB9CC\uB8CC\uB41C \uC791\uC5C5\uC785\uB2C8\uB2E4",
       "The refined part could not be joined back, so only that part is shown.": "\uACE0\uCE5C \uAD6C\uAC04\uC744 \uC6D0\uBCF8\uC5D0 \uC774\uC5B4 \uBD99\uC774\uC9C0 \uBABB\uD574 \uADF8 \uAD6C\uAC04\uB9CC \uBCF4\uC5EC \uC90D\uB2C8\uB2E4.",
+      "The local ComfyUI is off, so the RunningHub settings cannot be checked. Switch the app to the cloud backend in Settings.": "\uB85C\uCEEC ComfyUI\uAC00 \uAEBC\uC838 \uC788\uC5B4 RunningHub \uC124\uC815\uC744 \uD655\uC778\uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. \uC124\uC815\uC5D0\uC11C \uC571\uC744 \uD074\uB77C\uC6B0\uB4DC \uBC31\uC5D4\uB4DC\uB85C \uBC14\uAFB8\uC138\uC694.",
+      "Select the H3 models in Settings.": "\uC124\uC815\uC5D0\uC11C H3 \uBAA8\uB378\uC744 \uC120\uD0DD\uD558\uC138\uC694.",
       "account": "\uACC4\uC815",
       "points left": "\uB0A8\uC740",
       "Recharge needed": "\uCDA9\uC804 \uD544\uC694",
@@ -10234,6 +10236,7 @@ async function buildRefineGraph(j) {
 // src/backend/faceRefine.ts
 init_http();
 init_cloud();
+init_i18n();
 async function buildFaceRefineGraph(job) {
   const g = {};
   for (const [n2, why] of [["H3FaceTrackCrop", "Face tracking"], ["H3InjectVideoLatent", "Face re-generation"], ["H3PerFrameDenoise", "Per-frame denoise"], ["H3FaceStitch", "Face stitch"]])
@@ -10244,7 +10247,7 @@ async function buildFaceRefineGraph(job) {
   const avail = await h3Availability();
   const has = (n2) => !!avail[n2];
   const m = await resolveH3Models(job.models, "reference");
-  if (!m.unet || !m.clip || !m.vaeVideo || !m.vaeAudio) throw new Error("Pick the MiniMax H3 reference model, text encoder and VAEs in Settings \u2192 Video models.");
+  if (!m.unet || !m.clip || !m.vaeVideo || !m.vaeAudio) throw new Error(t("Select the H3 models in Settings."));
   const cut = job.cutDetection ? "auto (pyscenedetect)" : "none";
   let images, audio, facePick = null;
   if (manual && await hasNode("H3FaceSelect")) {
@@ -12474,7 +12477,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.1" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

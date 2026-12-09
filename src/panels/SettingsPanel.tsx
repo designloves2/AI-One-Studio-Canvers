@@ -92,6 +92,8 @@ function Connection() {
   const points = useRhPoints(cloud || (comfy && def === 'rh'));
   const switchBackend = async () => {
     if (!cloud && comfy) { const next = def === 'rh' ? 'local' : 'rh'; if (await chooseBackend(next)) setDefaultBackend(next); return; }
+    // no ComfyUI to be found: RunningHub is the only choice
+    if (cloud && !comfy) { await notify(T('There is no ComfyUI on this computer, so only RunningHub can be used.')); return; }
     if (cloud && comfy) { if (await chooseBackend('local')) setDefaultBackend('local'); resetSentKeys(); resetOptions(); return; }
     if (!cloud && !(await askConfirm(T('Switch to the cloud backend? Every image you generate there costs RunningHub points. Prompt AI and translation use OpenRouter / Connect Custom. Video and music are not connected yet.')))) return;
     try { await setCloudMode(!cloud); resetSentKeys(); resetOptions(); } catch (e) { await notify((e as Error).message); }

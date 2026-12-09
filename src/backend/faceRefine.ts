@@ -5,6 +5,7 @@ import { effectiveTurbo, h3Availability, h3ModelLists, h3ModelChain, resolveH3Mo
 import { FPS } from './ltx';
 import { getJson, postJson } from './http';
 import { isCloud } from './cloud';
+import { t } from '../i18n';
 
 export const FACE_SELECT = ['largest_face', 'smallest_face', 'left_most', 'right_most', 'top_most', 'bottom_most', 'centre_most', 'detector_score', 'manual'];
 
@@ -36,7 +37,7 @@ export async function buildFaceRefineGraph(job: FaceRefineJob): Promise<{ graph:
   const avail = await h3Availability();
   const has = (n: string) => !!avail[n];
   const m = await resolveH3Models(job.models, 'reference');
-  if (!m.unet || !m.clip || !m.vaeVideo || !m.vaeAudio) throw new Error('Pick the MiniMax H3 reference model, text encoder and VAEs in Settings → Video models.');
+  if (!m.unet || !m.clip || !m.vaeVideo || !m.vaeAudio) throw new Error(t('Select the H3 models in Settings.'));
   const cut = job.cutDetection ? 'auto (pyscenedetect)' : 'none';
 
   let images: L, audio: L, facePick: L | null = null;
