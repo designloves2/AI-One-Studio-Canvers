@@ -884,3 +884,10 @@ button.save-state.dirty { cursor: pointer; } button.save-state.dirty:hover { bac
 .bswitch button { flex: 1; border: 0; background: transparent; color: var(--muted); font-size: 11px; padding: 3px 9px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
 .bswitch button.on { background: var(--bg); color: inherit; font-weight: 600; }
 .bswitch button.on.rh { color: #ffb347; }
+
+.dlg.rh-search { width: min(720px, 94vw); max-width: none; display: flex; flex-direction: column; gap: 8px; max-height: 86vh; } .dlg.rh-search h3 { margin: 0; } .dlg.rh-search p { margin: 0; }
+.rh-row { display: flex; gap: 6px; } .rh-row input { margin: 0; flex: 1; }
+.rh-list { overflow: auto; display: flex; flex-direction: column; gap: 6px; min-height: 120px; }
+.rh-item { display: flex; gap: 10px; text-align: left; background: var(--bg); border: 1px solid var(--line2); border-radius: 8px; padding: 6px; overflow-wrap: anywhere; } .rh-item:hover:not(:disabled) { border-color: var(--acc); } .rh-item:disabled { opacity: .5; }
+.rh-item img, .rh-thumb { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: var(--bg2); flex: none; }
+.rh-item small { color: var(--dim, #999); }

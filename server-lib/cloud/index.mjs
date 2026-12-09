@@ -38,11 +38,32 @@ function sameOrigin(req) {
 /** keys and the points-spending switch can only be changed on this computer (the server is also reachable over LAN / tunnel) */
 const onThisPc = (req) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host ?? '');
 
+/** RunningHub's public model / LoRA list (a free lookup; the key stays here) */
+async function searchModels(type, q, page) {
+  if (!['UNET', 'LORA', 'CHECKPOINT', 'GGUF'].includes(type)) throw new Error('Not a model kind.');
+  const key = load('runninghub').apiKey;
+  if (!key) throw new Error('Set the RunningHub API key first.');
+  const r = await fetch(`${process.env.AOS_RUNNINGHUB_URL || 'https://www.runninghub.ai'}/openapi/v2/resource/list`, {
+    method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ resourceType: type, resourceName: q, current: Math.max(1, page), size: 30 }), signal: AbortSignal.timeout(30_000),
+  });
+  if (r.status === 429) throw new Error('Too many searches. Try again in a minute.');
+  if (!r.ok) throw new Error(`RunningHub search failed HTTP ${r.status}`);
+  const j = await r.json();
+  if (j.code !== 0) throw new Error(`RunningHub search failed ${j.code}: ${j.msg}`);
+  return { ok: true, data: j.data };
+}
+
 /** true when the request was answered here */
 export async function handleCloud(req, res) {
   const p = new URL(req.url, 'http://x').pathname;
   const isMode = p === '/aos/cloud/mode';
   const isFiles = p === '/aos/cloud/files';
+  if (p === '/aos/cloud/search' && req.method === 'GET') {
+    const u = new URL(req.url, 'http://x').searchParams;
+    try { send(res, 200, await searchModels(u.get('type') ?? '', (u.get('q') ?? '').trim(), Number(u.get('page')) || 1)); } catch (e) { send(res, 200, { ok: false, error: e.message }); }
+    return true;
+  }
   if (!isMode && !isFiles && !cloudMode()) return false;
   if (req.method !== 'GET' && req.method !== 'HEAD' && !sameOrigin(req)) {
     send(res, 403, { ok: false, error: 'request refused' });

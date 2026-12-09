@@ -98,6 +98,8 @@
 
 - 2.53.1: 서버 첫 시작에 ComfyUI 없으면 클라우드 기본(`cloud/index.mjs` GET mode), 설정 버튼은 ComfyUI 없으면 로컬 선택 차단, `rh.ts chooseBackend` 는 설정 읽기 실패를 "키 없음"으로 보지 않음.
 
+- 2.53.2(`SPEC_RELAY_RH_MODEL_SEARCH.md`): 설정 모델 칸 🔍 = `ui/RhSearch.tsx`(`RhPick`, `Select` 의 `kind`) + 서버 `cloud/index.mjs` GET `/aos/cloud/search`(RunningHub resource/list, UNET·LORA·CHECKPOINT만 검색됨, 텍스트 인코더·VAE는 이름 입력/목록). 클라우드이거나 목록이 빈 때만 보임. 웹 server-lib/cloud 다시 가져올 때 이 라우트 확인.
+
 ### 노드 v1.52.0 · v1.53.0 이식 2026-11-13 (릴리즈 2.32.0 · 2.33.0)
 - `SPEC_RELAY_H3_IMAGE_OFFICIAL.md`(1·2절 = `backend/h3Image.ts` 공식 노드 그래프 + `promptStyle.formatFor(…, hasRefs)` T2I/R2I 포맷, 이미지 전용 모델은 `settings.video.h3_img_*`, 3절 = `backend/nativeOpts.ts` + 설정 블록 + `llm.ts common()`), `SPEC_RELAY_VSR_UPSCALERS.md`(= `backend/post.ts` `addReCaVSR/addRelayVSR`, `pp-upscale` 엔진 recavsr/relayvsr, `options.ts` recavsr·relayvsr_unets·relayvsr_vaes·vaes). 해당 없음: 인라인(클립별) Upscale·설치 배치·가용성 목록(Canvers는 objectInfo 로 확인)·클라이언트 TextGenerateV2 그래프(서버 라우트가 LLM 을 부름)..
 
