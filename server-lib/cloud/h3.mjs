@@ -14,6 +14,8 @@ const NODES = [
   // Split Sigma (7+1)
   'MinimaxH3LatentUpscaler3D', 'BlockSparseAttention', 'H3MemoryOptimization',  // the last one is taken out on the way
    'ModelPatchTorchSettings', 'PathchSageAttentionKJ', 'MiniMaxH3MemoryEfficientSageAttentionPatch',
+  // Face Refine
+  'H3FaceSelect', 'H3FaceTrackCrop', 'H3InjectVideoLatent', 'H3PerFrameDenoise', 'H3FaceStitch',
   // post-processing; the TJ ones are swapped for RunningHub nodes (or refused with a reason) when the graph is sent
   'FlashVSRInitPipe', 'FlashVSRNodeAdv', 'RelayVSRConditioning', 'VSRDecode', 'RIFEInterpolation', 'ResizeImageMaskNode', 'RTXVideoSuperResolution',
   'TJ_RTXDeblur', 'TJ_NODE_RTXDenoise', 'TJ_NODE_RTXVSR', 'TJ_VideoResize', 'TJ_SkinRetouch', 'GLSLShader',
@@ -78,7 +80,7 @@ export async function h3Route(req, res, q, name, h, action = '') {
   }
   if (!post) return null;
   if (name === 'discard_input') return { ok: true };
-  if (!['video_info', 'clip_last_frame', 'stitch'].includes(name)) return null;
+  if (!['video_info', 'clip_last_frame', 'stitch', 'splice'].includes(name)) return null;
   const b = await h.jsonBody(req);
   try {
     if (name === 'video_info') {
@@ -94,11 +96,36 @@ export async function h3Route(req, res, q, name, h, action = '') {
       await ffmpeg(['-sseof', '-1', '-i', src, '-update', '1', '-q:v', '2', h.filePath('input', '', filename)], 60_000);
       return { ok: true, filename };
     }
+    if (name === 'splice') return await splice(b, h);
     return await stitch(b, h);
   } catch (e) {
     if (e instanceof h.Reply) throw e;
     return { ok: false, error: e.message };
   }
+}
+
+// a refined range back into its source: source[:start] + clip + source[start+frames:], with the source's audio
+async function splice(b, h) {
+  const src = h.filePath('input', '', b.source ?? '');
+  const sub = b.clip?.subfolder ?? '';
+  const part = h.filePath('output', sub, b.clip?.filename ?? '');
+  if (!fs.existsSync(src) || !fs.existsSync(part)) return { ok: false, error: 'a video file is missing' };
+  const fps = Number(b.fps) || 24;
+  const start = Math.max(0, Math.round(Number(b.start_frame) || 0)), frames = Math.max(0, Math.round(Number(b.frames) || 0));
+  const info = JSON.parse(await run(process.env.AOS_FFPROBE || 'ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', src], 60_000));
+  const tail = frames > 0 && start + frames < Math.round(Number(info.format?.duration || 0) * fps);
+  if (!start && !tail) return { ok: true, skipped: true };
+  const chains = [], labels = [];
+  if (start) { chains.push(`[0:v]fps=${fps},trim=end_frame=${start},setpts=PTS-STARTPTS,setsar=1[a]`); labels.push('[a]'); }
+  chains.push(`[1:v]fps=${fps},setpts=PTS-STARTPTS,setsar=1[b]`); labels.push('[b]');
+  if (tail) { chains.push(`[0:v]fps=${fps},trim=start_frame=${start + frames},setpts=PTS-STARTPTS,setsar=1[c]`); labels.push('[c]'); }
+  chains.push(`${labels.join('')}concat=n=${labels.length}:v=1:a=0[v]`);
+  const audio = (info.streams ?? []).some((s) => s.codec_type === 'audio');
+  if (audio) chains.push('[0:a]anull[au]');
+  const filename = `${path.basename(part, path.extname(part))}_full.mp4`;
+  await ffmpeg(['-i', src, '-i', part, '-filter_complex', chains.join(';'), '-map', '[v]', ...(audio ? ['-map', '[au]', '-c:a', 'aac', '-b:a', '192k'] : []),
+    '-c:v', 'libx264', '-crf', '18', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-level', '5.1', '-movflags', '+faststart', h.filePath('output', sub, filename)]);
+  return { ok: true, filename, subfolder: sub };
 }
 
 async function stitch(b, h) {

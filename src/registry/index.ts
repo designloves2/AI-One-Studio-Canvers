@@ -392,6 +392,7 @@ export const REGISTRY: NodeDef[] = [
         params: [
           dyn('detector', 'Face detector', 'facedetectors', 'none'), dyn('fallback', 'Fallback detector', 'facedetectors', 'none', { advanced: true }),
           sel('select', 'Which face', ['largest_face', 'smallest_face', 'left_most', 'right_most', 'top_most', 'bottom_most', 'centre_most', 'detector_score', 'manual'], 'largest_face'), text('picks', 'Picked faces (manual)', '', false, { when: (p) => p.select === 'manual' }), text('pick_mode', 'Pick mode', 'shots', false, { advanced: true, when: () => false }),
+          num('fr_start', 'Start (sec)', 0, {}, 0, 3600, 0.5), num('fr_length', 'Length (sec, 0 = all)', 0, {}, 0, 3600, 0.5),
           slider('denoise', 'Redraw strength', 0.05, 1, 0.05, 0.4), slider('confidence', 'Detect confidence', 0.05, 1, 0.05, 0.35, { advanced: true }),
           slider('crop_factor', 'Crop factor', 1, 6, 0.1, 2.5, { advanced: true }), sel('canvas_mode', 'Canvas', ['auto_capped_768', 'auto_no_downscale', 'manual'], 'auto_capped_768', { advanced: true }),
           num('canvas_w', 'Canvas W', 768, { advanced: true, when: (p) => p.canvas_mode === 'manual' }, 64, 2048, 32), num('canvas_h', 'Canvas H', 768, { advanced: true, when: (p) => p.canvas_mode === 'manual' }, 64, 2048, 32),

@@ -180,6 +180,12 @@ pub fn run() {
                     }
                 })
                 .on_new_window(move |url, _| {
+                    // paying pages open in the system browser, never inside the app
+                    #[cfg(windows)]
+                    if url.host_str() == Some("www.runninghub.ai") && url.path().contains("/vip-rights") {
+                        let _ = Command::new("rundll32").args(["url.dll,FileProtocolHandler", url.as_str()]).spawn();
+                        return NewWindowResponse::Deny;
+                    }
                     if let Some(w) = again.get_webview_window("main") {
                         let target = serde_json::to_string(url.as_str()).unwrap_or_default();
                         let _ = w.eval(&format!("window.location.href = {target}"));

@@ -6,6 +6,7 @@ import { getJson, postJson } from './http';
 import { isCloud, setCloudMode, useCloud } from './cloud';
 import { askConfirm, askText, dropAsk, notify } from '../ui/dialog';
 import { t } from '../i18n';
+import { pointsAfterTask, refreshPoints } from '../ui/points';
 
 export type Backend = 'local' | 'rh';
 /** the card parameter that holds its own choice (saved with the canvas); unset = the app's choice */
@@ -14,7 +15,8 @@ export const BACKEND_PARAM = '__backend';
 const DEFAULT_KEY = 'canvers.rh.default';
 const readDefault = (): Backend => { try { return localStorage.getItem(DEFAULT_KEY) === 'rh' ? 'rh' : 'local'; } catch { return 'local'; } };
 
-export const useRh = create<{ def: Backend; comfy: boolean }>(() => ({ def: readDefault(), comfy: false }));
+/** down = it was asked and did not answer (not just "not asked yet") */
+export const useRh = create<{ def: Backend; comfy: boolean; down: boolean }>(() => ({ def: readDefault(), comfy: false, down: false }));
 export function setDefaultBackend(def: Backend) {
   try { localStorage.setItem(DEFAULT_KEY, def); } catch { /* ignore */ }
   useRh.setState({ def });
@@ -27,12 +29,13 @@ export async function loadComfy(): Promise<void> {
   const comfy = await (cloud
     ? getJson<Record<string, unknown>>('/object_info/TJ_H3Reference').then((d) => !!d.TJ_H3Reference)
     : getJson<{ system?: unknown }>('/system_stats').then((d) => !!d.system)).catch(() => false);
-  if (isCloud() === cloud) useRh.setState({ comfy });
+  if (isCloud() === cloud) useRh.setState({ comfy, down: !comfy });
 }
 if (typeof window !== 'undefined') {
   void loadComfy();
   window.addEventListener('focus', () => { void loadComfy(); });
   useCloud.subscribe(() => { void loadComfy(); });
+  setInterval(() => { void loadComfy(); }, 8000);   // items that need this computer come back without a reload
 }
 
 export interface RhConfig { hasKey?: boolean; workflowId?: string; instanceType?: string; error?: string }
@@ -127,6 +130,7 @@ export async function followRh(id: string, signal: AbortSignal | undefined, prog
   for (let errors = 0; ;) {
     if (signal?.aborted) { await cancelRh(id); throw new Error('cancelled'); }
     const r = await pollRh(task);
+    refreshPoints();
     if (signal?.aborted) continue;
     if (!r.ok) { if (++errors > 5) { await cancelRh(id); throw new Error(r.error || 'RunningHub poll failed'); } }
     else if (r.state === 'FAILED') throw new Error(r.error === rhGone() ? r.error : `RunningHub: ${r.error || 'task failed'}`);
@@ -137,7 +141,7 @@ export async function followRh(id: string, signal: AbortSignal | undefined, prog
     progress(`${r.state === 'RUNNING' ? t('RunningHub: generating') : t('RunningHub: queued')} ${clockSince(t0)}`);
     await pause(5000, signal);
   }
-  } finally { signal?.removeEventListener('abort', stop); }
+  } finally { signal?.removeEventListener('abort', stop); pointsAfterTask(); }
 }
 const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((done) => {
   const end = () => { clearTimeout(timer); signal?.removeEventListener('abort', end); done(); };

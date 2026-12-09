@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { load, save, dir } from './store.mjs';
 import { createRunningHub, KNOWN_NAMES } from './runninghub.mjs';
 import { h3Route } from './h3.mjs';
-import { RH_LOCAL, localReason, localAlive, localFile, objectInfo, expandAssets, runLocal, forward } from './local.mjs';
+import { RH_LOCAL, localReason, localAlive, localFile, objectInfo, expandAssets, runLocal, forward, scanFaces } from './local.mjs';
 import { musicRoute } from './music.mjs';
 import { foundNames, typedNames, recheckIfStale } from './models.mjs';
 
@@ -404,6 +404,7 @@ export async function comfyRoute(req, res) {
       fs.writeFileSync(filePath(type, subfolder, name), data);
       return send(200, { name, subfolder, type }), true;
     }
+    if (p === '/h3_facerefine/scan' && post) return send(200, await scanFaces(await jsonBody(req), readCloudInput)), true;
     if (p === '/free') return send(200, {}), true;
     // the Music settings read the sampler names from here
     if (p === '/object_info/KSamplerSelect') return send(200, { KSamplerSelect: { input: { required: { sampler_name: [SAMPLERS] } } } }), true;
@@ -414,6 +415,15 @@ export async function comfyRoute(req, res) {
     // the asset library and the RefMod files live in the local ComfyUI
     if (/^\/(tj_node|refmods)(\/|$)/.test(p)) return forward(req, res), true;
     // the same settings block as with a ComfyUI, kept in this server's own file; the key is never sent back
+    if (p === '/tj_studio_one/runninghub/account') {
+      const key = load('runninghub').apiKey;
+      if (!key) return send(200, { ok: false }), true;
+      try {
+        const r = await fetch(`${process.env.AOS_RUNNINGHUB_URL || 'https://www.runninghub.ai'}/uc/openapi/accountStatus`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify({ apikey: key }), signal: AbortSignal.timeout(30_000) });
+        const d = await r.json();
+        return send(200, { ok: d.code === 0, coins: d.data?.remainPoint ?? d.data?.remainCoins, type: d.data?.apiType, error: `${d.code} ${d.msg}` }), true;
+      } catch { return send(200, { ok: false }), true; }
+    }
     if (p === '/tj_studio_one/runninghub/config') {
       if (post) {
         if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host ?? '')) return send(403, { error: 'Only on the computer that runs the server (open it as localhost).' }), true;

@@ -83,7 +83,7 @@ export const KO_CARDS: Record<string, string> = {
   'Face detector': '얼굴 검출기', 'Fallback detector': '보조 검출기', 'Which face': '대상 얼굴', 'Redraw strength': '다시 그리기 강도', 'Detect confidence': '검출 신뢰도', 'Crop factor': '크롭 배율',
   Canvas: '캔버스', 'Smooth window': '스무딩 창', 'Detect scene cuts': '장면 전환 감지', 'Follow the same person': '같은 사람 추적', 'Identity threshold': '동일인 임계값', 'Identity model': '동일인 모델',
   'Small face ×': '작은 얼굴 ×', 'Large face ×': '큰 얼굴 ×', 'Small face px': '작은 얼굴 px', 'Large face px': '큰 얼굴 px', 'Paste back': '합성 영역', Feather: '페더', 'Colour match': '색 맞춤', Blend: '블렌드', 'Frames without a face': '얼굴 없는 프레임',
-  'Pick faces': '얼굴 선택', 'Scan video': '영상 스캔', 'Click faces in the order to refine': '리파인할 순서대로 얼굴을 클릭하세요', 'Click a face per shot': '장면마다 얼굴을 클릭하세요', 'not in this shot': '이 장면엔 없음', 'no face found': '얼굴 없음',
+  'Pick faces': '얼굴 선택', 'Start (sec)': '시작 (초)', 'Length (sec, 0 = all)': '길이 (초, 0 = 전체)', 'Scan video': '영상 스캔', 'Click faces in the order to refine': '리파인할 순서대로 얼굴을 클릭하세요', 'Click a face per shot': '장면마다 얼굴을 클릭하세요', 'not in this shot': '이 장면엔 없음', 'no face found': '얼굴 없음',
   'Frames for the 8 cells': '8칸에 쓸 프레임', 'Also save each frame': '각 프레임도 저장', 'Cheap first pass + latent upscale': '가벼운 1차 + 래턴트 업스케일', 'First pass size (MP)': '1차 크기 (MP)', 'Second pass steps': '2차 스텝', 'RTX Deblur': 'RTX 디블러',
   'Scale back down (supersample)': '다시 축소 (슈퍼샘플)', 'Reference size': '레퍼런스 크기', 'Sheet max size px': '시트 최대 px',
   'High quality 2nd pass (latent upscale)': '고품질 2차 패스 (래턴트 업스케일)', '2nd pass steps': '2차 스텝', 'Fizgig single-frame latent': 'Fizgig 단일 프레임 래턴트',

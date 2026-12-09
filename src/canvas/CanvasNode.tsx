@@ -1,7 +1,7 @@
 import { backendOf, BACKEND_PARAM, GPU_PARAM, isH3Card, useRh } from '../backend/rh';
 import { BackendSwitch } from '../ui/BackendSwitch';
 import { SearchSelect } from '../ui/SearchSelect';
-import { cardNeed, engineNeed, engineLocal, cardLocal, cardRhOff, useInstall } from '../backend/installNeed';
+import { cardNeed, engineNeed, engineLocal, cardLocal, cardDown, engineDown, optionDown, cardRhOff, useInstall } from '../backend/installNeed';
 import { useRhSide } from '../backend/rhSide';
 import { cardOff, engineOff, NA_TEXT } from '../backend/cloudLimits';
 import { useCloud } from '../backend/cloud';
@@ -295,11 +295,23 @@ function AssetLibBody({ id }: { id: string }) {
 function FacePickBody({ id }: { id: string }) {
   const T = useT();
   const node = useGraph((s) => s.nodes.find((n) => n.id === id))!;
+  const url = useUpstream(id, 'video')?.url;
+  const { fr_start, fr_length, fr_source, picks, pick_range } = node.params;
+  const range = `${fr_start || 0},${fr_length || 0}`;
+  // a new source starts over (whole clip); another range makes the picked faces wrong
+  useEffect(() => {
+    const set = (k: string, v: string | number) => useGraph.getState().setParam(id, k, v);
+    if (url && url !== fr_source) {
+      if (fr_source) { set('fr_start', 0); set('fr_length', 0); set('picks', ''); set('pick_range', '0,0'); }
+      set('fr_source', url);
+    } else if (pick_range === undefined) { if (picks) set('pick_range', range); }
+    else if (picks && pick_range !== range) set('picks', '');
+  }, [url, range, picks]);
   if (node.params.select !== 'manual') return null;
   return (
     <div className="import-body">
       <button className="btn nodrag" onClick={() => useGraph.getState().openFacePicker(id)}>🙂 {T('Pick faces')}</button>
-      <span className="muted">{String(node.params.picks || '') || T('none picked')}</span>
+      <span className="muted">{node.params.pick_mode === 'xy' && node.params.picks ? `${T('clicked at frame')} ${String(node.params.picks).split(',')[2]}` : String(node.params.picks || '') || T('none picked')}</span>
     </div>
   );
 }
@@ -364,6 +376,7 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
   // every hook stays above the early returns: a card being removed renders once without its node
   useInstall((s) => s.missing);   // redraw when the installed node list arrives
   useRh((s) => s.def);
+  useRh((s) => s.down);
   const optRh = useRhSide(id);
   if (!node) return null;
   const def = byId.get(node.defId);
@@ -380,6 +393,8 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
   const off = cardOff(def.id, cloud) || engineOff(engine?.id, cloud);
   const rh = backendOf(node.params[BACKEND_PARAM]) === 'rh';
   const need = cardNeed(def.id) || engineNeed(def.id, engine?.id);
+  const dead = cardDown(def.id, rh);
+  const blocked = dead || engineDown(engine?.id, rh) || params.some((p) => (!p.when || p.when(node.params)) && optionDown(p.id, String(node.params[p.id] ?? p.default), rh));
   // result cards can be made as big or as small as you like
   const viewerCard = def.id === 'preview' || def.id === 'compare' || def.id === 'export' || def.id === 'prompt';
 
@@ -395,7 +410,7 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
   }
 
   return (
-    <div className={`cnode ${viewerCard ? 'vc' : ''} ${def.id === 'prompt' && node.h ? 'pc' : ''} ${selected ? 'sel' : ''} ${running ? 'running' : ''} ${rt?.status === 'error' ? 'err' : ''}`} style={{ width: node.w ?? 300, ...(viewerCard && node.h ? { height: node.h } : {}), ['--k' as string]: color, ...(node.color ? { background: node.color } : {}), ...(node.textColor ? { color: node.textColor, ['--fg' as string]: node.textColor, ['--muted' as string]: `color-mix(in srgb, ${node.textColor} 68%, transparent)` } : {}) }}>
+    <div className={`cnode ${viewerCard ? 'vc' : ''} ${def.id === 'prompt' && node.h ? 'pc' : ''} ${selected ? 'sel' : ''} ${running ? 'running' : ''} ${rt?.status === 'error' ? 'err' : ''} ${dead ? 'dead' : ''}`} style={{ width: node.w ?? 300, ...(viewerCard && node.h ? { height: node.h } : {}), ['--k' as string]: color, ...(node.color ? { background: node.color } : {}), ...(node.textColor ? { color: node.textColor, ['--fg' as string]: node.textColor, ['--muted' as string]: `color-mix(in srgb, ${node.textColor} 68%, transparent)` } : {}) }}>
       {running && <div className="run-overlay"><span className="spin" /><b>RUNNING…</b>{rt?.label && <em>{rt.label}</em>}</div>}
       <div className="cnode-head">
         <i className="dot" />
@@ -408,7 +423,7 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
         {cardLocal(def.id, rh) && <i className="ldot" title="Local Backend" />}
         {runnable && (running
           ? <button className="run stop nodrag" title={T('Stop')} onClick={() => stopNode(id)}>■</button>
-          : <button className="run nodrag" disabled={off || !!need} title={off ? T(NA_TEXT) : need || T('Run')} onClick={() => void runNode(id)}>▶</button>)}
+          : <button className="run nodrag" disabled={off || !!need || blocked} title={off ? T(NA_TEXT) : need || T('Run')} onClick={() => void runNode(id)}>▶</button>)}
       </div>
 
       {def.kind === 'generate' && !def.planned && <BackendSwitch value={node.params[BACKEND_PARAM]} onChange={(v) => setParam(id, BACKEND_PARAM, v)} />}
@@ -420,7 +435,7 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
       {(off || need || cardRhOff(def.id, optRh)) && <div className="na-note">{off || cardRhOff(def.id, optRh) ? T(NA_TEXT) : need}</div>}
       {def.engines && def.engines.length > 1 && def.engines.some((e) => engineLocal(e.id, rh)) && (
         <SearchSelect className="engine" value={engine?.id ?? ''} options={def.engines.map((e) => e.id)} labels={Object.fromEntries(def.engines.map((e) => [e.id, e.label]))} onChange={(v) => setEngine(id, v)}
-          need={(v) => (engineOff(v, cloud) ? T(NA_TEXT) : engineNeed(def.id, v))} local={(v) => engineLocal(v, rh)} />
+          need={(v) => (engineOff(v, cloud) ? T(NA_TEXT) : engineNeed(def.id, v))} local={(v) => engineLocal(v, rh)} off={(v) => engineDown(v, rh)} />
       )}
       {def.engines && def.engines.length > 1 && !def.engines.some((e) => engineLocal(e.id, rh)) && (
         <select className="engine nodrag" value={engine?.id} onChange={(e) => setEngine(id, e.target.value)}>

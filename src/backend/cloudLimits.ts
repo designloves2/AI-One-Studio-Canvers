@@ -9,7 +9,6 @@ const CATEGORIES_OFF = new Set(['Workflow', 'STUDIO ONE', 'TJ NODE']);   // save
 // of the video cards only Video Generate (H3 multi-reference) and Video Stitch are connected
 const VIDEO_ON = new Set(['video-generate', 'video-stitch']);
 const CARDS_OFF = new Set([
-  'face-refine',
   'beat-detect',   // local node
   'character-sheet',   // MiniMax H3 video pipeline
   'h3-speed', 'video-preview',   // H3 option cards (Skin Retouch, Film Grain, RefMod, Audio Lock run on this computer: installNeed.ts)

@@ -23,12 +23,13 @@ import { beatDetect, bridgeClip, itdaFileUrl, itdaUpload, sceneDetect } from '..
 import { buildRefineGraph } from '../backend/ltxRefine';
 import { stitchClips } from '../backend/h3';
 import { addVideoLoad, addVideoSave } from '../backend/post';
-import { buildFaceRefineGraph } from '../backend/faceRefine';
+import { buildFaceRefineGraph, frRange, parsePoint, spliceBack } from '../backend/faceRefine';
 import { CHARSHEET_PROMPT, CHARSHEET_DEFAULT_FRAMES, buildSheetGridGraph, buildSheetVideoGraph } from '../backend/charSheet';
 import { libFile, listAssets, resolveRefs, type LibAsset } from '../backend/assetlib';
 import { useSettings } from '../store/settings';
 import { runH3Lat, runLtxUpscale } from './ppLat';
 import { need, num, str, textAsset } from './util';
+import { notify } from '../ui/dialog';
 import { uid } from '../backend/comfy';
 
 type Runner = (c: Ctx) => Promise<Asset[]>;
@@ -371,12 +372,15 @@ export const EXTRA_RUNNERS: Record<string, Runner> = {
     const seed = withLegacySeed(c);
     // several faces picked in one shot = refine them one after another, each pass on the previous result
     const picks = str(p.picks).split(',').map((x) => x.trim()).filter(Boolean);
+    if (p.select === 'manual' && p.pick_mode === 'xy' && !parsePoint(p.picks)) throw new Error('Press "Pick faces" on the card and click the face first');
     const passes = p.select === 'manual' && p.pick_mode === 'chain' && picks.length > 1 ? picks : [str(p.picks)];
+    const range = frRange(p);
     let cur = file; let out: ReturnType<typeof outFile> | undefined;
     for (let i = 0; i < passes.length; i++) {
       const g = await buildFaceRefineGraph({
+        ...(i ? {} : range),   // later passes work on the already cut result
         file: cur, prompt: c.text('prompt'), refs, detector: str(p.detector, 'none'), fallback: str(p.fallback, 'none'), confidence: num(p.confidence, 0.35),
-        select: str(p.select, 'largest_face'), confirmedPick: passes[i], cutDetection: !!p.cuts, cutThreshold: num(p.cut_threshold, 3),
+        select: str(p.select, 'largest_face'), confirmedPick: passes[i], point: p.pick_mode === 'xy' ? parsePoint(p.picks) : undefined, cutDetection: !!p.cuts, cutThreshold: num(p.cut_threshold, 3),
         identityTrack: p.identity !== false, identityThreshold: num(p.identity_threshold, 0.45), identityModel: str(p.identity_model, 'insightface'),
         cropFactor: num(p.crop_factor, 2.5), canvasMode: str(p.canvas_mode, 'auto_capped_768'), canvasW: num(p.canvas_w, 768), canvasH: num(p.canvas_h, 768), smooth: num(p.smooth, 21),
         denoise: num(p.denoise, 0.4), mulSmall: num(p.mul_small, 1), mulLarge: num(p.mul_large, 0.35), pxSmall: num(p.px_small, 30), pxLarge: num(p.px_large, 120),
@@ -387,6 +391,12 @@ export const EXTRA_RUNNERS: Record<string, Runner> = {
       const res = await runPrompt(g.graph, { onProgress: (pct, l) => c.progress(Math.round((i + pct / 100) / passes.length * 100), `face ${i + 1}/${passes.length} ${l ?? ''}`), signal: c.signal });
       out = outFile(res.raw, g.save);
       if (i < passes.length - 1) cur = (await copyToInput(out)).filename;
+    }
+    if (range.skip || range.cap) {
+      c.progress(99, 'joining with the source…');
+      const r = await spliceBack(file, { filename: out!.filename, subfolder: out!.subfolder }, range.skip, range.cap).catch((e) => ({ ok: false, error: (e as Error).message, skipped: false, filename: '', subfolder: '' }));
+      if (r.ok && r.filename) return [assetFromFile({ filename: r.filename, subfolder: r.subfolder ?? '', type: 'output' }, 'video', 'video')];
+      if (!r.ok) void notify(`${t('The refined part could not be joined back, so only that part is shown.')}\n${r.error ?? ''}`);
     }
     return [assetFromFile(out!, 'video', 'video')];
   },

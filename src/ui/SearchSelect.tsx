@@ -8,7 +8,7 @@ import { useT } from '../i18n';
  * A drop-down with a search field on top: type to filter the list (every word must match the name or its folder).
  * Used for the LoRA / model / combo lists on the cards. The list is drawn in its own layer so a card or panel never clips it.
  */
-export function SearchSelect({ value, options, labels, onChange, searchAt = 8, title, onPeek, need, local, className }: {
+export function SearchSelect({ value, options, labels, onChange, searchAt = 8, title, onPeek, need, local, off, className }: {
   value: string; options: string[]; labels?: Record<string, string>; onChange(v: string): void;
   /** called when the button is pointed at or focused (fetch the list again) */
   onPeek?(): void;
@@ -16,6 +16,7 @@ export function SearchSelect({ value, options, labels, onChange, searchAt = 8, t
   searchAt?: number; title?: string;
   need?: (option: string) => string;   // why this choice cannot be picked here
   local?: (option: string) => boolean;   // runs on this computer although RunningHub is selected: green dot
+  off?: (option: string) => boolean;   // greyed out with no words added
   className?: string;
 }) {
   const T = useT();
@@ -47,7 +48,8 @@ export function SearchSelect({ value, options, labels, onChange, searchAt = 8, t
     setQ(''); setHi(Math.max(0, options.indexOf(value))); setOpen(true);
   };
   const why = (o: string) => (optionOff(o, cloud) ? T(NA_TEXT) : need?.(o) ?? '');
-  const choose = (o: string) => { if (why(o)) return; setOpen(false); if (o !== value) onChange(o); btn.current?.focus(); };
+  const blocked = (o: string) => !!why(o) || !!off?.(o);
+  const choose = (o: string) => { if (blocked(o)) return; setOpen(false); if (o !== value) onChange(o); btn.current?.focus(); };
 
   useEffect(() => {
     if (!open) return;
@@ -77,7 +79,7 @@ export function SearchSelect({ value, options, labels, onChange, searchAt = 8, t
           {searchable && <input className="ssel-search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={`${T('Search')}…  (${list.length}/${options.length})`} />}
           <div className="ssel-list" style={{ maxHeight: pos.maxH }} tabIndex={searchable ? -1 : 0} ref={(el) => { if (el && !searchable) el.focus(); }}>
             {list.map((o, i) => (
-              <div key={o} data-hi={i === hi ? '1' : undefined} className={`ssel-item${o === value ? ' cur' : ''}${i === hi ? ' hi' : ''}${why(o) ? ' off' : ''}`} title={why(o) || (local?.(o) ? 'Local Backend' : o)} aria-disabled={!!why(o)}
+              <div key={o} data-hi={i === hi ? '1' : undefined} className={`ssel-item${o === value ? ' cur' : ''}${i === hi ? ' hi' : ''}${blocked(o) ? ' off' : ''}`} title={why(o) || (local?.(o) ? 'Local Backend' : o)} aria-disabled={blocked(o)}
                 onMouseEnter={() => setHi(i)} onClick={() => choose(o)}>{label(o)}{need?.(o) ? ` — ${need(o)}` : ''}{local?.(o) && <i className="ldot" />}</div>
             ))}
             {!list.length && <div className="ssel-empty">{T('No match')}</div>}

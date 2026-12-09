@@ -4,13 +4,14 @@ import { hasNode, addVideoLoad, addVideoSave } from './post';
 import { effectiveTurbo, h3Availability, h3ModelLists, h3ModelChain, resolveH3Models, type H3Options, type L } from './h3';
 import { FPS } from './ltx';
 import { getJson, postJson } from './http';
+import { isCloud } from './cloud';
 
 export const FACE_SELECT = ['largest_face', 'smallest_face', 'left_most', 'right_most', 'top_most', 'bottom_most', 'centre_most', 'detector_score', 'manual'];
 
 export interface FaceRefineJob {
   file: string; prompt: string; refs: string[];
   detector: string; fallback: string; confidence: number;
-  select: string; confirmedPick: string; cutDetection: boolean; cutThreshold: number;
+  select: string; confirmedPick: string; skip?: number; cap?: number; point?: { x: number; y: number; frame: number }; cutDetection: boolean; cutThreshold: number;
   identityTrack: boolean; identityThreshold: number; identityModel: string;
   cropFactor: number; canvasMode: string; canvasW: number; canvasH: number; smooth: number;
   denoise: number; mulSmall: number; mulLarge: number; pxSmall: number; pxLarge: number;
@@ -29,7 +30,8 @@ export async function buildFaceRefineGraph(job: FaceRefineJob): Promise<{ graph:
   for (const [n, why] of [['H3FaceTrackCrop', 'Face tracking'], ['H3InjectVideoLatent', 'Face re-generation'], ['H3PerFrameDenoise', 'Per-frame denoise'], ['H3FaceStitch', 'Face stitch']] as const)
     if (!(await hasNode(n))) throw new Error(`${why} needs the ${n} node — install ComfyUI-H3-FaceRefine.`);
   if (!job.detector || job.detector === 'none') throw new Error('Pick a face detector on the Face Refine card (models/ultralytics/bbox/*.pt)');
-  const manual = job.select === 'manual';
+  // a click on the video (no local ComfyUI to scan with) replaces the scanned pick
+  const manual = job.select === 'manual' && !job.point;
   if (manual && !job.confirmedPick.trim()) throw new Error('Select = manual: press "Pick faces" on the card first');
   const avail = await h3Availability();
   const has = (n: string) => !!avail[n];
@@ -39,10 +41,11 @@ export async function buildFaceRefineGraph(job: FaceRefineJob): Promise<{ graph:
 
   let images: L, audio: L, facePick: L | null = null;
   if (manual && (await hasNode('H3FaceSelect'))) {
-    g.sel = { class_type: 'H3FaceSelect', inputs: { video: job.file, detector: job.detector, confidence: job.confidence, select: 'manual', select_index: 0, confirmed_pick: job.confirmedPick, cut_detection: cut, cut_threshold: job.cutThreshold, skip_first_frames: 0, frame_load_cap: 0, select_every_nth: 1 } };
+    g.sel = { class_type: 'H3FaceSelect', inputs: { video: job.file, detector: job.detector, confidence: job.confidence, select: 'manual', select_index: 0, confirmed_pick: job.confirmedPick, cut_detection: cut, cut_threshold: job.cutThreshold, skip_first_frames: job.skip ?? 0, frame_load_cap: job.cap ?? 0, select_every_nth: 1 } };
     images = ['sel', 0]; audio = ['sel', 1]; facePick = ['sel', 2];
   } else {
-    await addVideoLoad(g, job.file, 'load');
+    await addVideoLoad(g, job.file, 'load', job.skip ?? 0, job.cap ?? 0);
+    if (job.skip || job.cap) g.load.inputs.force_rate = FPS;   // the range is counted in 24 fps frames
     images = ['load', 0]; audio = ['load', 2];
   }
   const track: Record<string, any> = {
@@ -53,6 +56,7 @@ export async function buildFaceRefineGraph(job: FaceRefineJob): Promise<{ graph:
     identity_model: job.identityModel,
   };
   if (facePick) track.face_pick = facePick; else { track.select = manual ? 'largest_face' : job.select; track.cut_detection = cut; track.cut_threshold = job.cutThreshold; }
+  if (job.select === 'manual' && job.point) Object.assign(track, { select: 'closest_to_xy', X: job.point.x, Y: job.point.y, frame_index: job.point.frame });
   g.track = { class_type: 'H3FaceTrackCrop', inputs: track };
 
   const turbo = effectiveTurbo(job.opt, has);
@@ -67,7 +71,8 @@ export async function buildFaceRefineGraph(job: FaceRefineJob): Promise<{ graph:
   job.refs.slice(0, 9).forEach((f, i) => { g[`ref${i}`] = { class_type: 'LoadImage', inputs: { image: f } }; cond[`ref_images.ref_image_${i}`] = [`ref${i}`, 0]; });
   g.cond = { class_type: 'MiniMaxH3ReferenceToVideo', inputs: cond };
   g.inject = { class_type: 'H3InjectVideoLatent', inputs: { av_latent: ['cond', 1], images: ['track', 0], vae: ['vaeV', 0] } };
-  if (!has('TJ_H3_AudioLock')) throw new Error('Face Refine keeps the original sound with the TJ_H3_AudioLock node (ComfyUI-TJ_NODE) — it is not installed.');
+  // in cloud mode the node is taken out on the way to RunningHub
+  if (!isCloud() && !has('TJ_H3_AudioLock')) throw new Error('Face Refine keeps the original sound with the TJ_H3_AudioLock node (ComfyUI-TJ_NODE) — it is not installed.');
   g.lock = { class_type: 'TJ_H3_AudioLock', inputs: { av_latent: ['inject', 0], audio, audio_vae: ['vaeA', 0], mode: 'lock', strength: 0.5, fit: 'pad_silence', get_name_av_latent: '(none)', get_name_audio: '(none)', get_name_audio_vae: '(none)', auto_set: false } };
   g.den = { class_type: 'H3PerFrameDenoise', inputs: { model, av_latent: ['lock', 0], transform: ['track', 1], denoise_multiplier_small_face: job.mulSmall, denoise_multiplier_large_face: job.mulLarge, scale_mode: 'absolute_px', face_px_small: job.pxSmall, face_px_large: job.pxLarge, gamma: 1.0, smooth_frames: 9 } };
   const dm: L = ['den', 2];
@@ -88,6 +93,14 @@ export async function buildFaceRefineGraph(job: FaceRefineJob): Promise<{ graph:
 
 // ---- Pick Faces (FaceRefine pack's own scan route)
 export interface FaceShot { segment: number; frame: number; faces: number; boxes: number[][]; jpg: string }
+/** the part of the clip to refine, in 24 fps frames (0 / 0 = all of it) */
+export const frRange = (p: Record<string, unknown>) => ({ skip: Math.max(0, Math.round(Number(p.fr_start || 0) * FPS)), cap: Math.max(0, Math.round(Number(p.fr_length || 0) * FPS)) });
+/** put the refined range back into its source, with the source's sound */
+export const spliceBack = (source: string, clip: { filename: string; subfolder: string }, skip: number, cap: number) =>
+  postJson<{ ok?: boolean; skipped?: boolean; filename?: string; subfolder?: string; error?: string }>('/minimax_h3_one/splice', { source, clip, start_frame: skip, frames: cap, fps: FPS });
+/** "x,y,frame" kept on the card, in the source video's own pixels */
+export const parsePoint = (v: unknown) => { const [x, y, frame] = String(v ?? '').split(',').map(Number); return [x, y, frame].every((n) => Number.isFinite(n)) && String(v ?? '').split(',').length === 3 ? { x, y, frame } : undefined; };
+export const videoInfo = (name: string) => { const parts = name.replace(/ \[\w+\]$/, '').split('/'); const filename = parts.pop()!; return postJson<{ ok?: boolean; fps?: number; frames?: number; error?: string }>('/minimax_h3_one/video_info', { filename, subfolder: parts.join('/'), type: 'input' }); };
 export const scanFaces = (body: Record<string, unknown>) =>
   postJson<{ ok?: boolean; shots?: FaceShot[]; error?: string; frames?: number; width?: number; height?: number }>('/h3_facerefine/scan', body);
 export { h3ModelLists };

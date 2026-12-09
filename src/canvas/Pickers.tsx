@@ -5,9 +5,11 @@ import { useGraph } from '../store/graph';
 import { useUpstream } from './helpers';
 import { useT } from '../i18n';
 import { categoryCounts, loadCategories, onCategoriesChanged, deleteProject, saveProject, deleteAsset, libThumb, listAssets, listProjects, registerAsset, type LibAsset, type LibProject } from '../backend/assetlib';
-import { scanFaces, type FaceShot } from '../backend/faceRefine';
+import { frRange, parsePoint, scanFaces, videoInfo, type FaceShot } from '../backend/faceRefine';
 import { ensureInput } from '../backend/comfy';
 import { byId } from '../registry';
+import { useRh } from '../backend/rh';
+import type { Asset } from '../types';
 
 /** Asset Library: choose characters / places / props (or a whole project) for the Asset Library card. */
 export function AssetPicker() {
@@ -81,22 +83,24 @@ export function FacePicker() {
   const [picks, setPicks] = useState<number[]>([]);
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const close = () => useGraph.getState().openFacePicker(null);
+  const down = useRh((s) => s.down);
   useEffect(() => { setShots([]); setPicks([]); setMsg(''); }, [id]);
   if (!id || !node) return null;
+  if (down) return <FaceClick key={id} id={id} vid={vid} saved={node.params.pick_mode === 'xy' ? String(node.params.picks ?? '') : ''} start={Number(node.params.fr_start || 0)} len={Number(node.params.fr_length || 0)} close={close} />;
   const single = shots.length === 1;
   const scan = async () => {
     if (!vid) { setMsg(T('Connect a video first')); return; }
     setBusy(true); setMsg(T('Scanning… (nothing else should be rendering)'));
     try {
       const p = node.params;
-      const d = await scanFaces({ video: await ensureInput(vid), detector: p.detector, confidence: p.confidence ?? 0.35, cut_detection: p.cuts ? 'auto (pyscenedetect)' : 'none', cut_threshold: p.cut_threshold ?? 3, skip_first_frames: 0, frame_load_cap: 0, select_every_nth: 1, select: 'manual' });
+      const d = await scanFaces({ video: await ensureInput(vid), detector: p.detector, confidence: p.confidence ?? 0.35, cut_detection: p.cuts ? 'auto (pyscenedetect)' : 'none', cut_threshold: p.cut_threshold ?? 3, skip_first_frames: frRange(p).skip, frame_load_cap: frRange(p).cap, select_every_nth: 1, select: 'manual' });
       if ((d as any).error) throw new Error((d as any).error);
       setShots(d.shots ?? []); setPicks((d.shots ?? []).length === 1 ? [] : (d.shots ?? []).map(() => -2)); setMsg('');
     } catch (e) { setMsg((e as Error).message); }
     setBusy(false);
   };
   const ready = single ? picks.length > 0 : shots.length > 0 && picks.every((x) => x !== -2);
-  const apply = () => { const g = useGraph.getState(); g.setParam(id, 'picks', picks.join(',')); g.setParam(id, 'pick_mode', single ? 'chain' : 'shots'); close(); };
+  const apply = () => { const g = useGraph.getState(); g.setParam(id, 'picks', picks.join(',')); g.setParam(id, 'pick_mode', single ? 'chain' : 'shots'); g.setParam(id, 'pick_range', `${node.params.fr_start || 0},${node.params.fr_length || 0}`); close(); };
   const click = (si: number, fi: number) => setPicks((cur) => { if (single) return cur.includes(fi) ? cur.filter((x) => x !== fi) : [...cur, fi]; const c = [...cur]; c[si] = fi; return c; });
   return (
     <div className="viewer facepick" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
@@ -112,6 +116,58 @@ export function FacePicker() {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+/** No local ComfyUI to scan with: stop the video on a scene and click the face. One person. */
+function FaceClick({ id, vid, saved, start, len, close }: { id: string; vid: Asset | undefined; saved: string; start: number; len: number; close: () => void }) {
+  const { skip, cap } = frRange({ fr_start: start, fr_length: len });
+  const ranged = !!(skip || cap);
+  const T = useT();
+  const video = useRef<HTMLVideoElement>(null);
+  const [info, setInfo] = useState<{ fps: number; frames: number }>();
+  const [point, setPoint] = useState(() => parsePoint(saved));
+  const [msg, setMsg] = useState('');
+  const [time, setTime] = useState(0); const [length, setLength] = useState(0); const [size, setSize] = useState([0, 0]);
+  useEffect(() => {
+    if (!vid) { setMsg(T('Connect a video first')); return; }
+    void ensureInput(vid).then(videoInfo).then((d) => { if (!d.fps) throw new Error(d.error ?? 'video info failed'); setInfo({ fps: d.fps, frames: d.frames ?? 0 }); }).catch((e) => setMsg((e as Error).message));
+  }, [vid?.url]);
+  const from = skip / 24, to = cap ? Math.min(length, (skip + cap) / 24) : length;
+  // with a range the clip is read at 24 fps and frames count from the range start
+  const frameNow = () => {
+    const now = video.current?.currentTime ?? 0;
+    if (ranged) { const f = Math.max(0, Math.round(now * 24) - skip); return cap ? Math.min(f, cap - 1) : f; }
+    const f = Math.round(now * (info?.fps ?? 0)); return info?.frames ? Math.min(f, info.frames - 1) : f;
+  };
+  const click = (e: React.MouseEvent<HTMLVideoElement>) => {
+    const v = e.currentTarget; if (!info || !v.videoWidth) return;
+    v.pause();
+    if (ranged && (v.currentTime < from - 0.02 || v.currentTime > to + 0.02)) return;
+    // the picture inside the element, without the letterbox margins
+    const r = v.getBoundingClientRect(); const k = Math.min(r.width / v.videoWidth, r.height / v.videoHeight);
+    const x = (e.clientX - r.left - (r.width - v.videoWidth * k) / 2) / k; const y = (e.clientY - r.top - (r.height - v.videoHeight * k) / 2) / k;
+    if (x < 0 || y < 0 || x >= v.videoWidth || y >= v.videoHeight) return;
+    setPoint({ x: Math.round(x), y: Math.round(y), frame: frameNow() });
+  };
+  const apply = () => { if (!point) return; const g = useGraph.getState(); g.setParam(id, 'picks', `${point.x},${point.y},${point.frame}`); g.setParam(id, 'pick_mode', 'xy'); g.setParam(id, 'pick_range', `${start},${len}`); close(); };
+  const shownMark = point && size[0] && Math.abs(frameNow() - point.frame) <= 1;
+  return (
+    <div className="viewer facepick" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className="viewer-bar"><span>{T('Pick faces')}</span><span className="muted">{msg || T('Stop on a scene and click the face (one person)')}</span><span className="spacer" />
+        {point && <span className="muted">{T('clicked at frame')} {point.frame}</span>}
+        <button className="btn primary" disabled={!point} onClick={apply}>{T('Use')}</button><button onClick={close}>✕</button></div>
+      {vid && <div className="face-click">
+        <div className="face-stage">
+          <video ref={video} src={vid.url} muted playsInline preload="auto" onClick={click} onTimeUpdate={(e) => { const v = e.currentTarget; if (ranged && !v.paused && v.currentTime >= to) v.pause(); setTime(v.currentTime); }} onSeeked={(e) => setTime(e.currentTarget.currentTime)}
+            onLoadedMetadata={(e) => { setLength(e.currentTarget.duration); setSize([e.currentTarget.videoWidth, e.currentTarget.videoHeight]); if (from) e.currentTarget.currentTime = from; }} />
+          {shownMark && <b style={{ left: `${(point.x / size[0]) * 100}%`, top: `${(point.y / size[1]) * 100}%` }} />}
+        </div>
+        <div className="face-seek">
+          <button className="btn" onClick={() => { const v = video.current; if (v) void (v.paused ? v.play() : v.pause()); }}>▶ / ❚❚</button>
+          <input type="range" min={from} max={to || 0} step={info ? 1 / info.fps : 0.04} value={time} onChange={(e) => { const v = video.current; if (v) { v.pause(); v.currentTime = Number(e.target.value); } setTime(Number(e.target.value)); }} />
+        </div>
+      </div>}
     </div>
   );
 }

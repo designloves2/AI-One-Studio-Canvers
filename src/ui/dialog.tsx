@@ -2,12 +2,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 
-type Req = { kind: 'confirm' | 'prompt' | 'alert'; message: string; resolve: (v: any) => void };
+type Req = { kind: 'confirm' | 'prompt' | 'alert'; message: string; yes?: string; no?: string; resolve: (v: any) => void };
 const useDialog = create<{ req?: Req; open(r: Req): void; close(): void }>((set) => ({ open: (req) => set({ req }), close: () => set({ req: undefined }) }));
 
 export const askConfirm = (message: string) => new Promise<boolean>((resolve) => useDialog.getState().open({ kind: 'confirm', message, resolve }));
 export const askText = (message: string) => new Promise<string | null>((resolve) => useDialog.getState().open({ kind: 'prompt', message, resolve }));
 export const notify = (message: string) => new Promise<void>((resolve) => useDialog.getState().open({ kind: 'alert', message, resolve }));
+
+/** a confirm with its own button names; the message may have several lines */
+export const askAction = (message: string, yes: string, no: string) => new Promise<boolean>((resolve) => useDialog.getState().open({ kind: 'confirm', message, yes, no, resolve }));
+export const dialogOpen = () => !!useDialog.getState().req;
 
 /** close an open question as if it was cancelled (the job that asked it was stopped) */
 export function dropAsk(): void {
@@ -27,11 +31,11 @@ export function DialogHost() {
   return (
     <div className="dlg-back dlg-top" onMouseDown={cancel}>
       <div className="dlg" role="dialog" onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') cancel(); if (e.key === 'Enter') ok(); }}>
-        <p>{req.message}</p>
+        <p style={{ whiteSpace: 'pre-line' }}>{req.message}</p>
         {req.kind === 'prompt' && <input ref={ref} value={text} onChange={(e) => setText(e.target.value)} />}
         <div className="dlg-btns">
-          {req.kind !== 'alert' && <button className="btn" onClick={cancel}>취소 / Cancel</button>}
-          <button className="btn primary" autoFocus={req.kind !== 'prompt'} onClick={ok}>확인 / OK</button>
+          {req.kind !== 'alert' && <button className="btn" onClick={cancel}>{req.no ?? '취소 / Cancel'}</button>}
+          <button className="btn primary" autoFocus={req.kind !== 'prompt'} onClick={ok}>{req.yes ?? '확인 / OK'}</button>
         </div>
       </div>
     </div>

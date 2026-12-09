@@ -185,6 +185,20 @@ export async function runLocal(job, { readInput, rootOf, emit }) {
   } finally { ws?.close(); }
 }
 
+/** Pick Faces while RunningHub is the backend: the video is copied to the local ComfyUI and scanned there (no points). */
+export async function scanFaces(body, readInput) {
+  if (!(await localAlive())) return { error: '이 PC의 ComfyUI가 켜져 있어야 얼굴을 찾을 수 있습니다.' };
+  const { data, filename } = await readInput(body.video);
+  const form = new FormData();
+  form.set('image', new Blob([data]), filename);
+  form.set('type', 'input');
+  const up = await call('/upload/image', { method: 'POST', body: form }, 900_000);
+  if (!up.ok) return { error: `could not copy the video to the local ComfyUI (HTTP ${up.status})` };
+  const d = await up.json();
+  const r = await postJson('/h3_facerefine/scan', { ...body, video: d.subfolder ? `${d.subfolder}/${d.name}` : d.name }, 900_000);
+  return r.json().catch(() => ({ error: `face scan: HTTP ${r.status}` }));
+}
+
 /** forwards a request as it is (asset library, RefMod files). The cross-site check was already done by the caller. */
 export function forward(req, res) {
   const t = target();

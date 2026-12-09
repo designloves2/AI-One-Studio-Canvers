@@ -1,4 +1,7 @@
 import { cancelRefused, cancelRh, followRh, isRhId, recoverRh, runOnRunningHub } from './rh';
+import { pointsAfterTask, refreshPoints } from '../ui/points';
+import { moneyError } from '../ui/money';
+import { isCloud } from './cloud';
 // Thin client for the stock ComfyUI HTTP/WebSocket API. Everything the canvas generates goes
 // through here (ComfyUI is the engine behind ComfyUI-TJ_NODE_STUDIO_ONE).
 import type { Asset, FileRef } from '../types';
@@ -197,6 +200,13 @@ export interface RunOptions {
 
 /** Queue an API-format graph and resolve with everything its output nodes produced. */
 export async function runPrompt(graph: Record<string, unknown>, opts: RunOptions = {}): Promise<RunResult> {
+  const run = () => queuePrompt(graph, opts).catch((e) => { moneyError((e as Error).message ?? ''); throw e; });
+  if (!isCloud()) return run();
+  // cloud: the server follows the RunningHub task, so the points are re-read from here while it runs
+  const timer = setInterval(refreshPoints, 5000);
+  try { return await run(); } finally { clearInterval(timer); pointsAfterTask(); }
+}
+async function queuePrompt(graph: Record<string, unknown>, opts: RunOptions): Promise<RunResult> {
   await waitForLocalLlmIdle();   // a generation never starts while a local LLM is running
   const nodeOfRun = opts.signal ? runContext.get(opts.signal)?.node : undefined;
   const attached = !!opts.attach && isRhId(opts.attach);

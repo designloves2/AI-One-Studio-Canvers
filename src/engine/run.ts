@@ -1,5 +1,6 @@
 import { rhPlus, rhRuns } from '../backend/comfy';
-import { backendOf, BACKEND_PARAM, GPU_PARAM, isH3Card } from '../backend/rh';
+import { cardDown, engineDown, optionDown } from '../backend/installNeed';
+import { backendOf, BACKEND_PARAM, GPU_PARAM, isH3Card, loadComfy } from '../backend/rh';
 // Graph executor: walks the nodes upstream of a target and runs each one.
 // Generators/LLMs run on the backend (ComfyUI + STUDIO_ONE); edit nodes run in the browser.
 import type { H3Options } from '../backend/h3';
@@ -11,7 +12,7 @@ import { t } from '../i18n';
 import { cardOff, engineOff, NA_TEXT } from '../backend/cloudLimits';
 import { historyKeyOf, recordPrompt } from '../backend/promptHistory';
 import type { Asset, GraphEdge, GraphNode, NodeDef, Primitive } from '../types';
-import { byId, engineFor } from '../registry';
+import { byId, engineFor, paramsFor } from '../registry';
 import { assetFromFile, clearPlan, ensureInput, fetchBlob, recoverPrompt, runPrompt, takeResume, uid, uploadToInput, writePlan } from '../backend/comfy';
 import { buildImageGraph, type ImageJob, type ImageMode, type MossBox } from '../backend/imageGen';
 import { FAMILIES, pickModels, type Family } from '../backend/studio';
@@ -134,6 +135,10 @@ export async function executeGraph(g: GraphLike, targetId: string, hooks: Hooks,
       }
 
       if (cardOff(def.id) || engineOff(node.engineId)) throw new Error(t(NA_TEXT));
+      // an item that runs on this computer while RunningHub is selected is not sent when this computer's ComfyUI is gone
+      const onRhSide = backendOf(node.params[BACKEND_PARAM]) === 'rh';
+      const usesLocal = () => cardDown(def.id, onRhSide) || engineDown(engineFor(def, node.engineId)?.id, onRhSide) || paramsFor(def, node.engineId).some((q) => (!q.when || q.when(node.params)) && optionDown(q.id, String(node.params[q.id] ?? q.default), onRhSide));
+      if (usesLocal()) { await loadComfy(); if (usesLocal()) throw new Error(t('The local backend is not connected, so this was not run.')); }
       if (heavy || def.kind === 'edit') hooks.start?.(node.id);
       // in the server's cloud mode every graph already goes through the server
       if (def.kind === 'generate' && !isCloud() && backendOf(node.params[BACKEND_PARAM]) === 'rh') rhRuns.add(signal); else rhRuns.delete(signal);

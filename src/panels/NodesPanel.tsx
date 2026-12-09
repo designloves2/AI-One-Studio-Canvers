@@ -1,4 +1,5 @@
-import { cardNeed, cardLocal, useInstall } from '../backend/installNeed';
+import { cardNeed, cardLocal, cardDown, useInstall } from '../backend/installNeed';
+import { useRh } from '../backend/rh';
 import { cardOff, NA_TEXT } from '../backend/cloudLimits';
 import { useCloud } from '../backend/cloud';
 import { useState } from 'react';
@@ -10,6 +11,7 @@ export function NodesPanel() {
   const T = useT();
   const cloud = useCloud((s) => s.cloud);
   useInstall((x) => x.missing);
+  useRh((x) => x.down);
   const [q, setQ] = useState('');
   const s = q.trim().toLowerCase();
   const add = (id: string) => useGraph.getState().addNode(id, 120 + Math.random() * 200, 100 + Math.random() * 200);
@@ -23,7 +25,7 @@ export function NodesPanel() {
           <section key={cat}>
             <h4>{T(cat)}</h4>
             {rows.map((d) => (
-              <button key={d.id} className="tile" draggable={!cardOff(d.id, cloud) && !cardNeed(d.id)} disabled={cardOff(d.id, cloud) || !!cardNeed(d.id)} onDragStart={(e) => e.dataTransfer.setData('application/x-canvers-node', d.id)} onClick={() => add(d.id)} title={cardOff(d.id, cloud) ? T(NA_TEXT) : cardNeed(d.id) || d.description}>
+              <button key={d.id} className="tile" draggable={!cardOff(d.id, cloud) && !cardNeed(d.id) && !cardDown(d.id)} disabled={cardOff(d.id, cloud) || !!cardNeed(d.id) || cardDown(d.id)} onDragStart={(e) => e.dataTransfer.setData('application/x-canvers-node', d.id)} onClick={() => add(d.id)} title={cardOff(d.id, cloud) ? T(NA_TEXT) : cardNeed(d.id) || d.description}>
                 <b>{T(d.title)}{cardLocal(d.id) && <i className="ldot" title="Local Backend" />}</b><small>{cardOff(d.id, cloud) ? T(NA_TEXT) : cardNeed(d.id) || d.description}</small>
               </button>
             ))}

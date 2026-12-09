@@ -70,18 +70,25 @@ const why = (names: string[] | undefined): string => {
   return miss.length ? `${t('Needs install')}: ${miss.join(', ')}` : '';
 };
 const cloudNow = () => useCloud.getState().cloud;
-export const cardNeed = (defId: string): string => why((cloudNow() ? CLOUD_CARDS : CARDS)[defId]);
-export const engineNeed = (defId: string, engineId: string | undefined): string => why(cloudNow() ? CLOUD_ENGINES[engineId ?? ''] : ENGINES[`${defId}/${engineId}`] ?? ENGINES[engineId ?? '']);
+/** an item with the green dot while this computer's ComfyUI does not answer: kept with its dot, greyed, never sent */
+const down = (names: string[] | undefined, rh: boolean) => (rh || cloudNow()) && !!names && useRh.getState().down;
+export const cardDown = (defId: string, rh = useRh.getState().def === 'rh'): boolean => down(CLOUD_CARDS[defId], rh);
+export const engineDown = (engineId: string | undefined, rh = false): boolean => down(CLOUD_ENGINES[engineId ?? ''], rh);
+export const optionDown = (paramId: string, value: string, rh = false): boolean => down(cloudOption(paramId, value), rh);
+// a dead ComfyUI is not a missing install: say nothing for those
+export const cardNeed = (defId: string): string => (cardDown(defId) ? '' : why((cloudNow() ? CLOUD_CARDS : CARDS)[defId]));
+export const engineNeed = (defId: string, engineId: string | undefined): string => (engineDown(engineId) ? '' : why(cloudNow() ? CLOUD_ENGINES[engineId ?? ''] : ENGINES[`${defId}/${engineId}`] ?? ENGINES[engineId ?? '']));
 export const optionNeed = (paramId: string, value: string, rh = false): string => {
   if (rh || cloudNow()) {
     if (RH_OFF[paramId]?.includes(value)) return t(NA_TEXT);
   }
+  if (optionDown(paramId, value, rh)) return '';
   return why(cloudNow() ? cloudOption(paramId, value) : /\.gguf$/i.test(value) ? GGUF : OPTIONS[paramId]?.[value]);
 };
 /** the asset library lives in this computer's ComfyUI: with RunningHub selected it works while that is there */
 export const assetsNeed = (): string => (cloudNow() ? why(LOCAL) : '');
 /** true = RunningHub is selected but this one runs on this computer (the green dot) */
-const local = (names: string[] | undefined, rh: boolean) => (rh || cloudNow()) && !!names && !why(names);
+const local = (names: string[] | undefined, rh: boolean) => (rh || cloudNow()) && !!names && (useRh.getState().down || !why(names));
 export const cardLocal = (defId: string, rh = useRh.getState().def === 'rh'): boolean => local(CLOUD_CARDS[defId], rh);
 export const engineLocal = (engineId: string | undefined, rh = false): boolean => local(CLOUD_ENGINES[engineId ?? ''], rh);
 export const optionLocal = (paramId: string, value: string, rh = false): boolean => local(cloudOption(paramId, value), rh);
@@ -90,4 +97,5 @@ if (typeof window !== 'undefined') {
   void loadInstalled();
   window.addEventListener('focus', () => { void loadInstalled(); });
   useCloud.subscribe(() => { void loadInstalled(); });
+  useRh.subscribe((s, was) => { if (s.down !== was.down) void loadInstalled(); });
 }

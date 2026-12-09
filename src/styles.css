@@ -875,6 +875,8 @@ button.save-state.dirty { cursor: pointer; } button.save-state.dirty:hover { bac
 .dlg p { white-space: pre-line; }
 /* RunningHub backend: runs on this computer (node SPEC_RELAY_V1_76_0 - flat dot, text keeps its colour) */
 .ldot { display: inline-block; flex-shrink: 0; width: .6em; height: .6em; margin-left: 8px; border-radius: 50%; background: #9be15d; }
+.cnode.dead > .params, .cnode.dead > .engine, .cnode.dead > .engine-fixed, .cnode.dead > .ports { opacity: .4; pointer-events: none; } .cnode.dead > .ports { pointer-events: auto; } .tile:disabled:has(.ldot), .menu-list button:disabled:has(.ldot) { opacity: .45; cursor: default; }
+.face-click { margin: 12px auto; display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(960px, 92vw); } .face-stage { position: relative; line-height: 0; } .face-stage video { max-width: min(960px, 92vw); max-height: 68vh; cursor: crosshair; } .face-stage b { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border: 3px solid #9be15d; border-radius: 50%; box-shadow: 0 0 0 2px #000a; pointer-events: none; } .face-seek { display: flex; gap: 8px; align-items: center; width: 100%; } .face-seek input { flex: 1; }
 .cnode-head > .ldot { width: 8px; height: 8px; margin-right: 6px; }
 .ssel-btn.engine { margin: 4px 10px; width: calc(100% - 20px); }
 .bswitch { display: inline-flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--bg3); flex-shrink: 0; }

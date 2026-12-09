@@ -1,4 +1,6 @@
 import { chooseBackend, rhConfig, saveRhConfig, setDefaultBackend, useRh, type RhConfig } from '../backend/rh';
+import { pointsLine, useRhAccountType, useRhPoints } from '../ui/points';
+import { RECHARGE_URL, SUBSCRIBE_URL } from '../ui/money';
 import { isCloud } from '../backend/cloud';
 import { getMax, setMax, trimHistory } from '../ui/prompt_history.js';
 import { MTP_CHOICES, useNativeOpts } from '../backend/nativeOpts';
@@ -86,6 +88,8 @@ function Connection() {
   useEffect(() => { void test(); }, []);
   const cloud = useCloud((s) => s.cloud);
   const comfy = useRh((s) => s.comfy); const def = useRh((s) => s.def);
+  const accountType = useRhAccountType();
+  const points = useRhPoints(cloud || (comfy && def === 'rh'));
   const switchBackend = async () => {
     if (!cloud && comfy) { const next = def === 'rh' ? 'local' : 'rh'; if (await chooseBackend(next)) setDefaultBackend(next); return; }
     if (cloud && comfy) { if (await chooseBackend('local')) setDefaultBackend('local'); resetSentKeys(); resetOptions(); return; }
@@ -96,7 +100,7 @@ function Connection() {
     <section>
       <h3>{T('Backend')}</h3>
       <Row label={T('In use')} hint={T('Never switches by itself. It can only be changed on the computer running Canvers.')}>
-        <button className="btn" onClick={() => void switchBackend()}>{cloud ? '☁ ' + T('Cloud (RunningHub)') : comfy && def === 'rh' ? '☁ RunningHub' : '🖥 ' + T('Local ComfyUI')} ⇄</button>
+        <button className="btn" onClick={() => void switchBackend()}>{cloud ? '☁ ' + T('Cloud (RunningHub)') : comfy && def === 'rh' ? '☁ RunningHub' : '🖥 ' + T('Local ComfyUI')}{pointsLine(points, accountType)} ⇄</button>
       </Row>
       {(cloud || comfy) && <RhSettings />}
       {cloud && <CloudFiles />}
@@ -129,6 +133,7 @@ function RhSettings() {
     <>
       <Row label={T('RunningHub API key')}><input type="password" autoComplete="off" value={key} placeholder={c.hasKey ? T('Saved (type only to change)') : ''} onChange={(e) => setKey(e.target.value)} onBlur={() => { if (key.trim()) void save({ apiKey: key.trim() }); }} /></Row>
       <Row label={T('Workflow ID')}><input value={c.workflowId ?? ''} onChange={(e) => setC({ ...c, workflowId: e.target.value })} onBlur={() => void save({ workflowId: c.workflowId ?? '' })} /></Row>
+      <Row label="RunningHub"><a className="btn" href={RECHARGE_URL} target="_blank" rel="noreferrer">{T('Recharge points')}</a> <a className="btn" href={SUBSCRIBE_URL} target="_blank" rel="noreferrer">{T('Open the subscription page')}</a></Row>
     </>
   );
 }

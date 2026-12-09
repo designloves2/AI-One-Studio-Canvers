@@ -1,4 +1,5 @@
-import { cardNeed, cardLocal, useInstall } from '../backend/installNeed';
+import { cardNeed, cardLocal, cardDown, useInstall } from '../backend/installNeed';
+import { useRh } from '../backend/rh';
 import { cardOff, NA_TEXT } from '../backend/cloudLimits';
 import { useCloud } from '../backend/cloud';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -16,6 +17,7 @@ export function NodeMenu({ at, flow, pending, onClose }: { at: { x: number; y: n
   const T = useT();
   const cloud = useCloud((s) => s.cloud);
   useInstall((x) => x.missing);
+  useRh((x) => x.down);
   useEffect(() => ref.current?.focus(), []);
 
   const items = useMemo(() => {
@@ -60,7 +62,7 @@ export function NodeMenu({ at, flow, pending, onClose }: { at: { x: number; y: n
             if (e.key === 'Escape') onClose();
             if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(items.length - 1, i + 1)); }
             if (e.key === 'ArrowUp') { e.preventDefault(); setIdx((i) => Math.max(0, i - 1)); }
-            if (e.key === 'Enter' && items[idx] && !cardOff(items[idx].id, cloud) && !cardNeed(items[idx].id)) add(items[idx].id);
+            if (e.key === 'Enter' && items[idx] && !cardOff(items[idx].id, cloud) && !cardNeed(items[idx].id) && !cardDown(items[idx].id)) add(items[idx].id);
           }} />
         <div className="menu-list">
           {CATEGORIES.map((cat) => {
@@ -70,7 +72,7 @@ export function NodeMenu({ at, flow, pending, onClose }: { at: { x: number; y: n
               <div key={cat}>
                 <div className="menu-cat">{T(cat)}</div>
                 {rows.map((d) => (
-                  <button key={d.id} className={items[idx]?.id === d.id ? 'active' : ''} onMouseEnter={() => setIdx(items.indexOf(d))} disabled={cardOff(d.id, cloud) || !!cardNeed(d.id)} title={cardOff(d.id, cloud) ? T(NA_TEXT) : cardNeed(d.id) || undefined} onClick={() => add(d.id)}>
+                  <button key={d.id} className={items[idx]?.id === d.id ? 'active' : ''} onMouseEnter={() => setIdx(items.indexOf(d))} disabled={cardOff(d.id, cloud) || !!cardNeed(d.id) || cardDown(d.id)} title={cardOff(d.id, cloud) ? T(NA_TEXT) : cardNeed(d.id) || undefined} onClick={() => add(d.id)}>
                     <span>{T(d.title)}{cardLocal(d.id) && <i className="ldot" title="Local Backend" />}</span>{d.planned && <em>{T('planned')}</em>}
                   </button>
                 ))}

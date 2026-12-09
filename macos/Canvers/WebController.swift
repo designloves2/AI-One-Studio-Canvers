@@ -111,7 +111,9 @@ final class WebController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScrip
 
     // MARK: one window: a link that wants a new window opens here
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if a.request.url != nil { w.load(a.request) }
+        // paying pages open in the system browser, never inside the app
+        if let u = a.request.url, u.host == "www.runninghub.ai", u.path.contains("/vip-rights") { NSWorkspace.shared.open(u) }
+        else if a.request.url != nil { w.load(a.request) }
         return nil
     }
 

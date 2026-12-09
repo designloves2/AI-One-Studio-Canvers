@@ -90,6 +90,12 @@
 
 - 2.51.0(`SPEC_RELAY_ASSET_IO.md`): 에셋 불러오기 = `ui/ImageGalleryPick.tsx`(Load Image 카드·심플의 갤러리 창 안, 노드 v1.78.0 `SPEC_RELAY_V1_78_0.md`, 2.52.0), 등록 창 = `ui/RegisterAsset.tsx`(우클릭 + `ToAssetButton`).
 
+- 점 붙은 항목 비활성(2.53.0): `rh.ts` `useRh.down`(8초마다 확인), `installNeed.ts` `cardDown/engineDown/optionDown`(문구 없이 흐리게, 점 유지), 실행 차단은 `engine/run.ts`.
+
+- Face Refine RunningHub(2.53.0, `SPEC_RELAY_FACEREFINE_RH.md`): `cloud/runninghub.mjs`(Audio Lock 제거·H3FaceSelect 업로드), `local.mjs scanFaces`, `Pickers.tsx FaceClick`(`pick_mode:"xy"`, `picks:"x,y,frame"`). 웹 `server-lib/cloud` 를 다시 가져올 때 이 변경이 웹에도 있는지 확인. 전체 RunningHub 실행은 미확인.
+
+- 구간 보정·포인트(2.53.0, `SPEC_RELAY_FR_RANGE_POINTS.md`): 카드 `fr_start/fr_length`, `faceRefine.ts frRange/spliceBack`, 클라우드 이어붙이기 `cloud/h3.mjs splice`, 포인트 `ui/points.ts` + `cloud/comfy.mjs` account. 새 소스면 구간 초기화. 포인트는 작업 중 5초마다 + 끝난 직후·8초 뒤(`rh.ts followRh`, 클라우드는 `comfy.runPrompt`). 돈 안내 `ui/money.ts`(구독/미구독 표시는 넣지 않음), 외부 브라우저로 여는 예외는 `src-tauri/src/lib.rs`·`macos WebController.swift`(앱 빌드 필요).
+
 ### 노드 v1.52.0 · v1.53.0 이식 2026-11-13 (릴리즈 2.32.0 · 2.33.0)
 - `SPEC_RELAY_H3_IMAGE_OFFICIAL.md`(1·2절 = `backend/h3Image.ts` 공식 노드 그래프 + `promptStyle.formatFor(…, hasRefs)` T2I/R2I 포맷, 이미지 전용 모델은 `settings.video.h3_img_*`, 3절 = `backend/nativeOpts.ts` + 설정 블록 + `llm.ts common()`), `SPEC_RELAY_VSR_UPSCALERS.md`(= `backend/post.ts` `addReCaVSR/addRelayVSR`, `pp-upscale` 엔진 recavsr/relayvsr, `options.ts` recavsr·relayvsr_unets·relayvsr_vaes·vaes). 해당 없음: 인라인(클립별) Upscale·설치 배치·가용성 목록(Canvers는 objectInfo 로 확인)·클라이언트 TextGenerateV2 그래프(서버 라우트가 LLM 을 부름)..
 
