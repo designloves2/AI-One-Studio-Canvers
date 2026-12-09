@@ -2468,6 +2468,19 @@ function applyModelMode(mode) {
       const next = { ...mem, last: mode, [was]: { models: st.models, video: st.video, music: st.music } };
       localStorage.setItem(MEM, JSON.stringify(next));
       const back = mem[mode];
+      if (!back && mode === "local") {
+        void getJson("/aos/cloud/files").then((d) => {
+          const rhNames = new Set(Object.values(d.names ?? {}).flat());
+          const s2 = useSettings2.getState();
+          for (const [fam, c] of Object.entries(s2.models)) {
+            const cl = { ...c };
+            for (const f of ["model", "textEncoder", "vae", "turboLora"]) if (rhNames.has(String(cl[f] ?? ""))) cl[f] = "";
+            s2.setModel(fam, cl);
+          }
+          for (const [k, v] of Object.entries(s2.video)) if (rhNames.has(v)) s2.setVideo(k, "");
+          for (const [k, v] of Object.entries(s2.music)) if (rhNames.has(v)) s2.setMusic(k, "");
+        }).catch(() => void 0);
+      }
       if (back) {
         for (const fam of Object.keys(st.models)) st.setModel(fam, back.models?.[fam] ?? { model: "", textEncoder: "", vae: "", turboLora: "" });
         for (const [fam, c] of Object.entries(back.models ?? {})) if (!(fam in st.models)) st.setModel(fam, c);
@@ -12549,7 +12562,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.5" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.6" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

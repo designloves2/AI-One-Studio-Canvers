@@ -98,6 +98,7 @@
 
 - 2.53.1: 서버 첫 시작에 ComfyUI 없으면 클라우드 기본(`cloud/index.mjs` GET mode), 설정 버튼은 ComfyUI 없으면 로컬 선택 차단, `rh.ts chooseBackend` 는 설정 읽기 실패를 "키 없음"으로 보지 않음.
 
+- 2.53.6: `RhSearch.tsx` 검색 대기열(로딩 중 입력은 끝난 뒤 실행), `cloud.ts applyModelMode` 가 로컬 스냅샷 없을 때 RH 전용 이름 비움.
 - 2.53.5: 모델 설정 따로 기억은 `rh.ts` 의 `rhActive()`(클라우드 서버 모드 또는 ComfyUI 있고 앱 기본이 RunningHub)가 바뀔 때 `cloud.ts applyModelMode`. 반대쪽에 없던 항목은 비움.
 - 2.53.4: 직접 입력 이름은 `/aos/cloud/exists`(무료 확인), 로컬/RunningHub 모델 설정 따로 기억 = `backend/cloud.ts` 의 `canvers.models.mem.v1`(models·video·music 통째로 백엔드가 바뀔 때 교체).
 - 2.53.3: 같은 명세 "Decided" 절 반영: 모달에 종류 선택(`RhSearchModal`), 검색 응답 `{ok,total,hasNext,items[]}`, 고른 이름은 `/aos/cloud/files` `add` 로 rh_names 에 추가, 생성 전 검사 문구는 `comfy.mjs modelProblem`.

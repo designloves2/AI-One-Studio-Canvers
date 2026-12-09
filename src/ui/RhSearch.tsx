@@ -25,18 +25,26 @@ export function RhSearchModal({ kind: start, onPick, onClose }: { kind: PickKind
   const [err, setErr] = useState('');
   const [files, setFiles] = useState<Files>({});
   const page = useRef(1);
+  const ticket = useRef(0);   // the newest search wins; one typed while another loads runs right after it
+  const waiting = useRef<{ next: boolean; k: PickKind } | null>(null);
+  const qNow = useRef('');
+  qNow.current = q;
+  const busyRef = useRef(false);
   const isList = kind === 'text_encoders' || kind === 'vaes';
   const run = async (next: boolean, k = kind) => {
     if (k === 'text_encoders' || k === 'vaes') return;
-    setBusy(true); setErr('');
+    if (busyRef.current) { waiting.current = { next, k }; return; }
+    busyRef.current = true; setBusy(true); setErr('');
+    const mine = ++ticket.current;
     page.current = next ? page.current + 1 : 1;
     try {
-      const r = await getJson<Page>(`/aos/cloud/search?type=${k}&q=${encodeURIComponent(q.trim())}&page=${page.current}`);
+      const r = await getJson<Page>(`/aos/cloud/search?type=${k}&q=${encodeURIComponent(qNow.current.trim())}&page=${page.current}`);
       if (!r.ok) throw new Error(r.error || 'search failed');
-      setItems((p) => (next ? [...p, ...(r.items ?? [])] : r.items ?? []));
-      setTotal(r.total ?? 0); setMore(!!r.hasNext);
+      if (mine === ticket.current) { setItems((p) => (next ? [...p, ...(r.items ?? [])] : r.items ?? [])); setTotal(r.total ?? 0); setMore(!!r.hasNext); }
     } catch (e) { setErr((e as Error).message); }
-    setBusy(false);
+    busyRef.current = false; setBusy(false);
+    const w = waiting.current; waiting.current = null;
+    if (w) void run(w.next, w.k);
   };
   useEffect(() => {
     void getJson<Files>('/aos/cloud/files').then(setFiles).catch(() => undefined);
@@ -70,8 +78,8 @@ export function RhSearchModal({ kind: start, onPick, onClose }: { kind: PickKind
           <select value={kind} onChange={(e) => { const k = e.target.value as PickKind; setKind(k); setItems([]); setTotal(0); setMore(false); void run(false, k); }}>
             {KINDS.map(([k, l]) => <option key={k} value={k}>{T(l)}</option>)}
           </select>
-          <input autoFocus value={q} placeholder={T('Name (e.g. qwen, turbo)')} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !busy && void run(false)} />
-          {!isList && <button className="btn" disabled={busy} onClick={() => void run(false)}>{busy ? T('Searching…') : T('Search')}</button>}
+          <input autoFocus value={q} placeholder={T('Name (e.g. qwen, turbo)')} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void run(false)} />
+          {!isList && <button className="btn" onClick={() => void run(false)}>{busy ? T('Searching…') : T('Search')}</button>}
         </div>
         {!isList && <div className="status">{total.toLocaleString()}</div>}
         {isList && <div className="status">{T('RunningHub cannot search this kind: pick a name the app knows, or type the file name.')}</div>}

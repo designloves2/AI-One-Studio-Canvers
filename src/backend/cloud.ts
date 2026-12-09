@@ -40,6 +40,15 @@ export function applyModelMode(mode: 'local' | 'rh') {
       const next = { ...mem, last: mode, [was]: { models: st.models, video: st.video, music: st.music } } as Record<string, any>;
       localStorage.setItem(MEM, JSON.stringify(next));
       const back = mem[mode] as { models?: typeof st.models; video?: typeof st.video; music?: typeof st.music } | undefined;
+      if (!back && mode === 'local') {   // never been on the local backend: RunningHub-only names must not stay as local values
+        void getJson<{ names?: Record<string, string[]> }>('/aos/cloud/files').then((d) => {
+          const rhNames = new Set(Object.values(d.names ?? {}).flat());
+          const s2 = useSettings.getState();
+          for (const [fam, c] of Object.entries(s2.models)) { const cl = { ...c }; for (const f of ['model', 'textEncoder', 'vae', 'turboLora'] as const) if (rhNames.has(String(cl[f] ?? ''))) cl[f] = ''; s2.setModel(fam, cl); }
+          for (const [k, v] of Object.entries(s2.video)) if (rhNames.has(v)) s2.setVideo(k, '');
+          for (const [k, v] of Object.entries(s2.music)) if (rhNames.has(v)) s2.setMusic(k, '');
+        }).catch(() => undefined);
+      }
       if (back) {
         // what the other mode never had stays empty (nothing is chosen for the user)
         for (const fam of Object.keys(st.models)) st.setModel(fam, back.models?.[fam] ?? { model: '', textEncoder: '', vae: '', turboLora: '' });
