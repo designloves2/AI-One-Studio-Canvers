@@ -170,7 +170,7 @@ pub fn run() {
             // one window only: a link that wants a new window (target=_blank, window.open, a sign-in popup) opens in this window instead
             let again = app.handle().clone();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("AI ONE Studio Canvers")
+                .title(concat!("AI ONE Studio Canvers v", env!("CARGO_PKG_VERSION")))
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(900.0, 600.0)
                 .disable_drag_drop_handler()

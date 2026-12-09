@@ -8,6 +8,10 @@ import { handleDirector } from './server-lib/director.mjs';
 import { handleProjects } from './server-lib/projects.mjs';
 // @ts-ignore plain JS helper shared with serve.mjs
 import { handleCloud, setLocalComfy } from './server-lib/cloud/index.mjs';
+import { readFileSync } from 'node:fs';
+// the tab title carries the version from package.json (the one place a release changes)
+const appVersion = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version as string;
+const versionTitle = { name: 'canvers-version-title', transformIndexHtml: (html: string) => html.replace(/<title>[^<]*<\/title>/, `<title>AI ONE Studio Canvers v${appVersion}</title>`) };
 setLocalComfy(() => ({ url: process.env.COMFY_URL ?? 'http://127.0.0.1:8188', headers: {} }));
 
 // Dev: the browser talks to this server only; ComfyUI (+ the STUDIO_ONE routes) is proxied,
@@ -26,7 +30,7 @@ const common = {
 };
 
 export default defineConfig({
-  plugins: [react(), { name: 'canvers-cloud', configureServer(server) { server.middlewares.use((req, res, next) => { void handleCloud(req as any, res as any).then((h: boolean) => { if (!h) next(); }); }); } }, { name: 'canvers-downloads', configureServer(server) { server.middlewares.use((req, res, next) => { void handleDownloads(req as any, res as any).then((h: boolean) => { if (!h) next(); }); }); } }, { name: 'canvers-canvases', configureServer(server) { server.middlewares.use((req, res, next) => { void handleCanvases(req as any, res as any).then((h: boolean) => { if (!h) next(); }); }); } }, { name: 'canvers-director', configureServer(server) { server.middlewares.use((req, res, next) => { void handleDirector(req as any, res as any).then((h: boolean) => { if (!h) next(); }); }); } }, { name: 'canvers-projects', configureServer(server) { server.middlewares.use((req, res, next) => { void handleProjects(req as any, res as any).then((h: boolean) => { if (!h) next(); }); }); } }],
+  plugins: [react(), versionTitle, { name: 'canvers-cloud', configureServer(server) { server.middlewares.use((req, res, next) => { void handleCloud(req as any, res as any).then((h: boolean) => { if (!h) next(); }); }); } }, { name: 'canvers-downloads', configureServer(server) { server.middlewares.use((req, res, next) => { void handleDownloads(req as any, res as any).then((h: boolean) => { if (!h) next(); }); }); } }, { name: 'canvers-canvases', configureServer(server) { server.middlewares.use((req, res, next) => { void handleCanvases(req as any, res as any).then((h: boolean) => { if (!h) next(); }); }); } }, { name: 'canvers-director', configureServer(server) { server.middlewares.use((req, res, next) => { void handleDirector(req as any, res as any).then((h: boolean) => { if (!h) next(); }); }); } }, { name: 'canvers-projects', configureServer(server) { server.middlewares.use((req, res, next) => { void handleProjects(req as any, res as any).then((h: boolean) => { if (!h) next(); }); }); } }],
   server: {
     // 127.0.0.1 (not only "localhost", which on Windows can mean IPv6 only) so a cloudflared tunnel can reach it;
     // tunnel host names are allowed (add more with CANVERS_ALLOWED_HOSTS=a.example.com,b.example.com)
