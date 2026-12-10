@@ -9,6 +9,7 @@ import { applyModelMode, isCloud, setCloudMode, useCloud } from './cloud';
 import { askConfirm, notify } from '../ui/dialog';
 import { t } from '../i18n';
 import { pointsAfterTask, refreshPoints } from '../ui/points';
+import { checkKey, openKeyBox } from '../ui/rhKey';
 
 export type Backend = 'local' | 'rh';
 /** the card parameter that holds its own choice (saved with the canvas); unset = the app's choice */
@@ -64,7 +65,7 @@ export async function chooseBackend(next: Backend): Promise<boolean> {
     const c = await rhConfig().catch(() => null);
     // the key lives in the local ComfyUI's node pack: an answer that does not come is not "no key"
     if (!c) { await notify(t('The local ComfyUI is off, so the RunningHub settings cannot be checked. Switch the app to the cloud backend in Settings.')); return false; }
-    if (!c.hasKey || !c.workflowId) { await notify(t('Enter the RunningHub API key and workflow ID first (Settings).')); return false; }
+    if (!c.hasKey || !c.workflowId) { await checkKey(); openKeyBox(); return false; }   // no key: the box, not a switch
   }
   if (isCloud() && next === 'local') {
     if (!useRh.getState().comfy) { await notify(t('There is no ComfyUI on this computer, so only RunningHub can be used.')); return false; }

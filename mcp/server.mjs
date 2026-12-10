@@ -1394,7 +1394,7 @@ var require_react_development = __commonJS({
           }
           return dispatcher.useContext(Context);
         }
-        function useState3(initialState) {
+        function useState4(initialState) {
           var dispatcher = resolveDispatcher();
           return dispatcher.useState(initialState);
         }
@@ -1406,7 +1406,7 @@ var require_react_development = __commonJS({
           var dispatcher = resolveDispatcher();
           return dispatcher.useRef(initialValue);
         }
-        function useEffect5(create2, deps) {
+        function useEffect6(create2, deps) {
           var dispatcher = resolveDispatcher();
           return dispatcher.useEffect(create2, deps);
         }
@@ -2189,7 +2189,7 @@ var require_react_development = __commonJS({
         exports.useContext = useContext;
         exports.useDebugValue = useDebugValue;
         exports.useDeferredValue = useDeferredValue;
-        exports.useEffect = useEffect5;
+        exports.useEffect = useEffect6;
         exports.useId = useId;
         exports.useImperativeHandle = useImperativeHandle;
         exports.useInsertionEffect = useInsertionEffect;
@@ -2197,7 +2197,7 @@ var require_react_development = __commonJS({
         exports.useMemo = useMemo;
         exports.useReducer = useReducer;
         exports.useRef = useRef2;
-        exports.useState = useState3;
+        exports.useState = useState4;
         exports.useSyncExternalStore = useSyncExternalStore;
         exports.useTransition = useTransition;
         exports.version = ReactVersion;
@@ -5261,11 +5261,11 @@ var require_react_jsx_runtime_development = __commonJS({
             return jsxWithValidation(type, props, key, false);
           }
         }
-        var jsx2 = jsxWithValidationDynamic;
-        var jsxs2 = jsxWithValidationStatic;
+        var jsx3 = jsxWithValidationDynamic;
+        var jsxs3 = jsxWithValidationStatic;
         exports.Fragment = REACT_FRAGMENT_TYPE;
-        exports.jsx = jsx2;
-        exports.jsxs = jsxs2;
+        exports.jsx = jsx3;
+        exports.jsxs = jsxs3;
       })();
     }
   }
@@ -6560,6 +6560,10 @@ var init_i18n = __esm({
       "account": "\uACC4\uC815",
       "points left": "\uB0A8\uC740",
       "points are charged": "\uD3EC\uC778\uD2B8 \uCC28\uAC10",
+      " and ": "\uC640 ",
+      "\u26A0 RunningHub {x} missing \u2014 click to enter": "\u26A0 RunningHub {x} \uBBF8\uC785\uB825 \u2014 \uB20C\uB7EC\uC11C \uC785\uB825",
+      "\u26A0 RunningHub {x} is not entered": "\u26A0 RunningHub {x}\uAC00 \uC785\uB825\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4",
+      "You cannot generate with RunningHub until it is entered. Type it below and press Close.": "\uC785\uB825\uD558\uAE30 \uC804\uC5D0\uB294 RunningHub\uB85C \uC0DD\uC131\uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. \uC544\uB798\uC5D0 \uC785\uB825\uD558\uACE0 \uB2EB\uAE30\uB97C \uB204\uB974\uC138\uC694.",
       "Recharge needed": "\uCDA9\uC804 \uD544\uC694",
       "Recharge points": "\uD3EC\uC778\uD2B8 \uCDA9\uC804\uD558\uAE30",
       "Open the subscription page": "\uAD6C\uB3C5 \uD398\uC774\uC9C0 \uC5F4\uAE30",
@@ -6863,10 +6867,32 @@ var init_money = __esm({
   }
 });
 
+// src/ui/rhKey.tsx
+async function checkKey() {
+  const c = await rhConfig().catch(() => null);
+  if (!c || c.hasKey === void 0) return;
+  const was = useKey.getState();
+  const noKey = !c.hasKey, noFlow = !c.workflowId;
+  useKey.setState({ noKey, noFlow, ...(noKey || noFlow) && !was.noKey && !was.noFlow ? { open: true } : {} });
+}
+var import_react4, import_jsx_runtime2, useKey;
+var init_rhKey = __esm({
+  "src/ui/rhKey.tsx"() {
+    "use strict";
+    import_react4 = __toESM(require_react(), 1);
+    init_esm();
+    init_rh();
+    init_i18n();
+    import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
+    useKey = create(() => ({ noKey: false, noFlow: false, open: false }));
+  }
+});
+
 // src/ui/points.ts
 function load3(now = false) {
   if (!now && Date.now() - usePoints.getState().at < 2e4) return;
   usePoints.setState({ at: Date.now() });
+  void checkKey();
   void getJson("/tj_studio_one/runninghub/account").then((d) => {
     if (d.ok && d.coins != null && Number.isFinite(Number(d.coins))) {
       usePoints.setState({ n: Number(d.coins), type: d.type == null ? "" : String(d.type) });
@@ -6875,15 +6901,16 @@ function load3(now = false) {
   }).catch(() => {
   });
 }
-var import_react4, usePoints, refreshPoints, pointsAfterTask;
+var import_react5, usePoints, refreshPoints, pointsAfterTask;
 var init_points = __esm({
   "src/ui/points.ts"() {
     "use strict";
-    import_react4 = __toESM(require_react(), 1);
+    import_react5 = __toESM(require_react(), 1);
     init_esm();
     init_http();
     init_money();
     init_i18n();
+    init_rhKey();
     usePoints = create(() => ({ n: null, type: "", at: 0 }));
     refreshPoints = () => load3(true);
     pointsAfterTask = () => {
@@ -7014,11 +7041,11 @@ async function runOnRunningHub(graph, signal, progress, remember, plus = false) 
   remember(id);
   return followRh(id, signal, progress);
 }
-var import_react5, BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, rhActive, lastActive, backendOf, BASE, KNOWN_NAMES, useMissing, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, warned2, cancelRefused, pause, clockSince;
+var import_react6, BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, rhActive, lastActive, backendOf, BASE, rhConfig, KNOWN_NAMES, useMissing, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, warned2, cancelRefused, pause, clockSince;
 var init_rh = __esm({
   "src/backend/rh.ts"() {
     "use strict";
-    import_react5 = __toESM(require_react(), 1);
+    import_react6 = __toESM(require_react(), 1);
     init_esm();
     init_http();
     init_options();
@@ -7026,6 +7053,7 @@ var init_rh = __esm({
     init_dialog();
     init_i18n();
     init_points();
+    init_rhKey();
     BACKEND_PARAM = "__backend";
     DEFAULT_KEY = "canvers.rh.default";
     readDefault = () => {
@@ -7053,6 +7081,7 @@ var init_rh = __esm({
       }, 8e3);
     }
     BASE = "/tj_studio_one/runninghub/";
+    rhConfig = () => getJson(`${BASE}config`);
     KNOWN_NAMES = { "z-Image-Vae.safetensors": "ae.safetensors" };
     useMissing = create(() => ({ set: /* @__PURE__ */ new Set(), asked: false }));
     GPU_PARAM = "__gpu";
@@ -12621,7 +12650,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.12" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.13" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

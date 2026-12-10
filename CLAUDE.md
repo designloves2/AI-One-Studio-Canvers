@@ -98,6 +98,7 @@
 
 - 2.53.1: 서버 첫 시작에 ComfyUI 없으면 클라우드 기본(`cloud/index.mjs` GET mode), 설정 버튼은 ComfyUI 없으면 로컬 선택 차단, `rh.ts chooseBackend` 는 설정 읽기 실패를 "키 없음"으로 보지 않음.
 
+- 2.53.13: RunningHub 키/Workflow ID 미입력 경고·입력창 = `ui/rhKey.tsx`(노드 `runninghub.js` rhCheckKey/rhOpenKeyBox), 포인트 조회 때 확인.
 - 2.53.12: `comfy.ts` history 확인에서 execution_interrupted 는 'cancelled'(노드 v1.86.0).
 - 2.53.11: 창 제목 = `src-tauri/src/lib.rs` `CARGO_PKG_VERSION`, 탭 제목 = `vite.config.ts` `versionTitle`(package.json). 릴리즈 때 버전 4곳만 올리면 자동.
 - 2.53.10: 실행이 거절돼도 모델 이름을 적게 하지 않음(`rh.ts` 가 "RunningHub에 없는 모델입니다"로 멈춤, 사용자 지시·노드 v1.80.5).

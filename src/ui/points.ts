@@ -4,11 +4,13 @@ import { create } from 'zustand';
 import { getJson } from '../backend/http';
 import { LOW_POINTS, warnLowPoints, warnNeedSubscription } from './money';
 import { t } from '../i18n';
+import { checkKey } from './rhKey';
 
 const usePoints = create<{ n: number | null; type: string; at: number }>(() => ({ n: null, type: '', at: 0 }));
 function load(now = false) {
   if (!now && Date.now() - usePoints.getState().at < 20_000) return;
   usePoints.setState({ at: Date.now() });
+  void checkKey();
   void getJson<{ ok?: boolean; coins?: number | string; type?: unknown; error?: string }>('/tj_studio_one/runninghub/account')
     .then((d) => {
       if (d.ok && d.coins != null && Number.isFinite(Number(d.coins))) { usePoints.setState({ n: Number(d.coins), type: d.type == null ? '' : String(d.type) }); warnLowPoints(Number(d.coins)); }

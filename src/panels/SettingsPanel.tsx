@@ -1,5 +1,6 @@
 import { chooseBackend, rhConfig, saveRhConfig, setDefaultBackend, useRh, useRhMissing, type RhConfig } from '../backend/rh';
 import { pointsLine, useRhAccountType, useRhPoints } from '../ui/points';
+import { openKeyBox, useKeyWarning } from '../ui/rhKey';
 import { RECHARGE_URL, SUBSCRIBE_URL } from '../ui/money';
 import { isCloud } from '../backend/cloud';
 import { getMax, setMax, trimHistory } from '../ui/prompt_history.js';
@@ -94,7 +95,10 @@ function Connection() {
   const comfy = useRh((s) => s.comfy); const def = useRh((s) => s.def);
   const accountType = useRhAccountType();
   const points = useRhPoints(cloud || (comfy && def === 'rh'));
+  const keyWarn = useKeyWarning();
+  const warn = cloud || (comfy && def === 'rh') ? keyWarn : '';
   const switchBackend = async () => {
+    if (warn) { openKeyBox(); return; }   // on, but no key: the box, not a switch
     if (!cloud && comfy) { const next = def === 'rh' ? 'local' : 'rh'; if (await chooseBackend(next)) setDefaultBackend(next); return; }
     // no ComfyUI to be found: RunningHub is the only choice
     if (cloud && !comfy) { await notify(T('There is no ComfyUI on this computer, so only RunningHub can be used.')); return; }
@@ -106,7 +110,7 @@ function Connection() {
     <section>
       <h3>{T('Backend')}</h3>
       <Row label={T('In use')} hint={T('Never switches by itself. It can only be changed on the computer running Canvers.')}>
-        <button className="btn" onClick={() => void switchBackend()}>{cloud ? '☁ ' + T('Cloud (RunningHub)') : comfy && def === 'rh' ? '☁ RunningHub' : '🖥 ' + T('Local ComfyUI')}{pointsLine(points, accountType)} ⇄</button>
+        <button className={warn ? 'rhwarn' : 'btn'} onClick={() => void switchBackend()}>{warn || <>{cloud ? '☁ ' + T('Cloud (RunningHub)') : comfy && def === 'rh' ? '☁ RunningHub' : '🖥 ' + T('Local ComfyUI')}{pointsLine(points, accountType)} ⇄</>}</button>
       </Row>
       {(cloud || comfy) && <RhSettings />}
       {cloud && <CloudFiles />}

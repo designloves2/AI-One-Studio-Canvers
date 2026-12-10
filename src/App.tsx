@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { pointsLine, useRhAccountType, useRhPoints } from './ui/points';
+import { openKeyBox, RhKeyBox, useKeyWarning } from './ui/rhKey';
 import { useRh } from './backend/rh';
 import { tidyCanvas } from './backend/liveCanvas';
 import { useReactFlow, useViewport } from '@xyflow/react';
@@ -84,6 +85,8 @@ function TopBar() {
   const rhDefault = useRh((s) => s.def === 'rh');
   const points = useRhPoints(cloud || rhDefault);
   const left = pointsLine(points, useRhAccountType());
+  const keyWarn = useKeyWarning();
+  const rhLine = keyWarn ? <button type="button" className="rhwarn" onClick={openKeyBox}>{keyWarn}</button> : null;
   const restart = async () => {
     if (restarting) return;
     let q = { running: 0, pending: 0 }; try { q = await queueCounts(); } catch { /* server may be stuck: still allow a restart */ }
@@ -101,6 +104,7 @@ function TopBar() {
   }, [cloud]);
   return (
     <>
+      <RhKeyBox />
       <div className="topbar">
         <div className="brand"><img src="/logo.svg" alt="" /><b>AI ONE Studio</b><em>Canvers</em></div>
         <div className="ptabs" role="tablist">
@@ -115,7 +119,7 @@ function TopBar() {
           ))}
           <button className="ptab-add" title={T('New project')} onClick={() => void newProjectFlow()}>＋</button>
         </div>
-        <div className="topbar-right">{cloud ? <span className="engine-dot on" title={T('Cloud backend: images, prompt AI and translation')}><i />☁ RunningHub{left}</span> : <>{rhDefault && <span className="engine-dot on"><i />☁ RunningHub{left}</span>}<SystemMonitor /><span className={`engine-dot ${up ? 'on' : ''}`} title="ComfyUI + STUDIO_ONE"><i />{restarting ? T('Restarting…') : 'ComfyUI'}</span><button className={`restart-btn${restarting ? ' spin' : ''}`} disabled={restarting} onClick={() => void restart()} title={T('Restart ComfyUI')}>↻</button></>}</div>
+        <div className="topbar-right">{cloud ? rhLine ?? <span className="engine-dot on" title={T('Cloud backend: images, prompt AI and translation')}><i />☁ RunningHub{left}</span> : <>{rhDefault && (rhLine ?? <span className="engine-dot on"><i />☁ RunningHub{left}</span>)}<SystemMonitor /><span className={`engine-dot ${up ? 'on' : ''}`} title="ComfyUI + STUDIO_ONE"><i />{restarting ? T('Restarting…') : 'ComfyUI'}</span><button className={`restart-btn${restarting ? ' spin' : ''}`} disabled={restarting} onClick={() => void restart()} title={T('Restart ComfyUI')}>↻</button></>}</div>
       </div>
       <div className="subbar">
         <div className="left">
