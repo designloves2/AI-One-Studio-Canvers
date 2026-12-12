@@ -140,10 +140,32 @@ function Results({ id }: { id: string }) {
   let others = def.outputs.slice(1).map((o) => ({ o, a: activeAsset(node, o.id) })).filter((x) => x.a);
   let cur = activeAsset(node, def.outputs[0]?.id);
   if (!cur && def.id === 'comfy-workflow' && others.length) { cur = others[0].a; others = []; } // video-only result
+  // node v1.92.0 UPSCALE: each method keeps its own result; switching the method shows that one against the source, at the same bar position
+  const [split, setSplit] = useState(50);
+  const method = def.id === 'upscale' ? engineFor(def, node.engineId)?.id : undefined;
+  useEffect(() => {
+    if (!method) return;
+    const i = main.map((a) => a.meta?.method).lastIndexOf(method);
+    if (i >= 0 && main[node.activeResult]?.meta?.method !== method) setActive(id, i);
+  }, [method]);
+  const before = def.id === 'upscale' && typeof cur?.meta?.sourceUrl === 'string' ? cur.meta.sourceUrl : '';
   if (!cur && !others.length) return null;
   return (
     <div className="results">
-      {cur && (
+      {cur && before && (
+        <div className="compare nodrag" onDoubleClick={() => openViewer(id)} onMouseMove={(e) => { if (e.buttons === 1) { const r = e.currentTarget.getBoundingClientRect(); setSplit(Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100))); } }}>
+          <img src={cur.url} alt="" draggable={false} />
+          <div className="compare-top" style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}><img src={before} alt="" draggable={false} /></div>
+          <input type="range" min={0} max={100} value={split} onChange={(e) => setSplit(+e.target.value)} />
+          <div className="compare-tags"><span>Before</span><span>After · {engineFor(def, String(cur.meta!.method))?.label.split(' ')[0]}</span></div>
+          {main.length > 1 && (
+            <div className="pager">
+              <button onClick={() => setActive(id, node.activeResult - 1)} disabled={node.activeResult <= 0}>‹</button>
+              <span>{Math.min(node.activeResult, main.length - 1) + 1}/{main.length}</span>
+              <button onClick={() => setActive(id, node.activeResult + 1)} disabled={node.activeResult >= main.length - 1}>›</button>
+            </div>)}
+        </div>)}
+      {cur && !before && (
         <div className="result-frame nodrag" onDoubleClick={() => openViewer(id)}>
           <AssetView asset={cur} />
           {main.length > 1 && (

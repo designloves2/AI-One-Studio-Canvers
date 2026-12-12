@@ -2834,10 +2834,13 @@ var init_registry = __esm({
         outputs: [P.imgOut()],
         params: [],
         engines: [
-          { id: "seedvr2", label: "SeedVR2 (local)", family: "core", params: [dyn("sv_dit", "DiT model", "seedvr2dit", "none"), dyn("sv_vae", "VAE model", "seedvr2vae", "none"), num("sv_res", "Target resolution (short edge)", 2048, {}, 256, 8192, 64), num("sv_max", "Max resolution", 4096, { advanced: true }, 512, 16384, 64), sel("sv_color", "Colour correction", ["lab", "wavelet", "wavelet_adaptive", "hsv", "adain", "none"], "lab", { advanced: true }), sel("sv_offload", "Offload device", ["cpu", "none"], "cpu", { advanced: true }), num("sv_swap", "Blocks to swap", 0, { advanced: true }, 0, 36, 1), sel("sv_attn", "Attention", ["sdpa", "flash_attn_2", "sageattn_2"], "sdpa", { advanced: true }), num("seed", "Seed", 42, { advanced: true })] },
-          { id: "esrgan", label: "Upscale model (ComfyUI core)", family: "core", default: true, params: [dyn("upscale_model", "Model", "upscalers", "none"), slider("scale_by", "Final scale", 0.25, 4, 0.25, 1, { advanced: true })] }
+          // node v1.92.0 UPSCALE tab: Kandinsky / VOSR / SeedVR2, same defaults (web/upscale/studio_upscale.js)
+          { id: "kandinsky", label: "Kandinsky (local)", family: "core", default: true, params: [dyn("kd_model", "Model folder", "kdmodels", "none"), dyn("kd_weights", "Transformer", "kdweights", "none"), sel("kd_scale", "Scale", ["x1", "x2", "x4"], "x2"), slider("kd_creativity", "Creativity (0\u20138)", 0, 8, 1, 4, { help: "Low keeps the source as it is, high makes up new detail. Default 4." })] },
+          { id: "vosr", label: "VOSR (local)", family: "core", params: [dyn("vosr_model", "Model", "vosrmodels", "VOSR2"), sel("vosr_dtype", "Precision (dtype)", ["default", "fp16", "bf16"], "default"), num("vosr_scale", "Upscale (\xD7)", 4, {}, 1, 16, 1), sel("vosr_color", "Color Alignment", ["wavelet", "adain", "none"], "wavelet"), num("vosr_tile", "Tile Size", 512, { advanced: true }, 0, 4096, 64), num("vosr_overlap", "Tile Overlap", 32, { advanced: true }, 0, 512, 8), num("vosr_vae_tile", "VAE Tile Size", 1024, { advanced: true }, 0, 8192, 64), num("vosr_vae_overlap", "VAE Tile Overlap", 32, { advanced: true }, 0, 512, 8), num("seed", "Seed", 42, { advanced: true })] },
+          { id: "seedvr2", label: "SeedVR2 (local)", family: "core", params: [dyn("sv_dit", "DiT model", "seedvr2dit", "none"), dyn("sv_vae", "VAE model", "seedvr2vae", "none"), num("sv_res", "Target resolution (short edge)", 2048, {}, 256, 8192, 64), num("sv_max", "Max resolution", 4096, { advanced: true }, 512, 16384, 64), sel("sv_color", "Colour correction", ["lab", "wavelet", "wavelet_adaptive", "hsv", "adain", "none"], "lab", { advanced: true }), sel("sv_offload", "Offload device", ["cpu", "none"], "cpu", { advanced: true }), num("sv_swap", "Blocks to swap", 0, { advanced: true }, 0, 36, 1), sel("sv_attn", "Attention", ["sdpa", "flash_attn_2", "sageattn_2"], "sdpa", { advanced: true }), num("sv_batch", "Batch Size (4n+1)", 1, { advanced: true }, 1, 64, 4), slider("sv_in_noise", "Input Noise Scale", 0, 1, 0.01, 0, { advanced: true }), slider("sv_lat_noise", "Latent Noise Scale", 0, 1, 0.01, 0, { advanced: true }), num("seed", "Seed", 42, { advanced: true })] },
+          { id: "esrgan", label: "ESRGAN (SDXL)", family: "core", params: [dyn("upscale_model", "Model", "upscalers", "none"), slider("scale_by", "Final scale", 0.25, 4, 0.25, 1, { advanced: true })] }
         ],
-        description: "Enlarge with an ESRGAN-type model from ComfyUI/models/upscale_models."
+        description: "Enlarge a picture with Kandinsky ImageSR 2.0, VOSR 2.0 or SeedVR2 (saved to output/one_upscale)."
       },
       {
         id: "music-generate",
@@ -4281,6 +4284,16 @@ async function load2(source) {
     const r = await getJson(`${FAMILIES.klein.prefix}/bgremoval_models`);
     return r.models?.length ? r.models : ["birefnet.safetensors"];
   }
+  if (source === "kdmodels" || source === "kdweights") {
+    const i = await objectInfo("LoadKandinskyImageSR");
+    const r = i?.LoadKandinskyImageSR?.input?.required;
+    const l = combo(source === "kdmodels" ? r?.model : r?.transformer_weights) ?? [];
+    return ["none", ...l.filter((x) => !x.startsWith("(") && (source === "kdmodels" || !/^(vae|transformer)[\\/]/.test(x)))];
+  }
+  if (source === "vosrmodels") {
+    const i = await objectInfo("VOSR2ModelLoader");
+    return combo(i?.VOSR2ModelLoader?.input?.required?.model) ?? ["VOSR2"];
+  }
   if (source === "upscalers") {
     const info = await objectInfo("UpscaleModelLoader");
     const list = combo(info?.UpscaleModelLoader?.input?.required?.model_name) ?? [];
@@ -5503,6 +5516,11 @@ var init_i18n_cards = __esm({
       "Canvas H": "\uCE94\uBC84\uC2A4 \uC138\uB85C",
       "Cut threshold": "\uCEF7 \uAC10\uC9C0 \uC784\uACC4\uAC12",
       "Upscale model (ESRGAN\u2026)": "\uC5C5\uC2A4\uCF00\uC77C \uBAA8\uB378 (ESRGAN\u2026)",
+      "Model folder": "\uBAA8\uB378 \uD3F4\uB354",
+      "Creativity (0\u20138)": "\uCC3D\uC758\uC131 (0\u20138)",
+      "Low keeps the source as it is, high makes up new detail. Default 4.": "\uB0AE\uC744\uC218\uB85D \uC6D0\uBCF8 \uADF8\uB300\uB85C, \uB192\uC744\uC218\uB85D \uB514\uD14C\uC77C\uC744 \uC0C8\uB85C \uB9CC\uB4ED\uB2C8\uB2E4. \uAE30\uBCF8 4.",
+      "ESRGAN (SDXL)": "ESRGAN (SDXL)",
+      "Enlarge a picture with Kandinsky ImageSR 2.0, VOSR 2.0 or SeedVR2 (saved to output/one_upscale).": "Kandinsky ImageSR 2.0, VOSR 2.0, SeedVR2\uB85C \uADF8\uB9BC\uC744 \uD0A4\uC6C1\uB2C8\uB2E4 (output/one_upscale\uC5D0 \uC800\uC7A5).",
       "Upscale model (ComfyUI core)": "\uC5C5\uC2A4\uCF00\uC77C \uBAA8\uB378 (ComfyUI \uAE30\uBCF8)",
       "Media": "\uBBF8\uB514\uC5B4",
       "Attention": "\uC5B4\uD150\uC158",
@@ -7638,6 +7656,8 @@ var CARDS = {
 var ENGINES = {
   // "card/engine" or engine
   seedvr2: SEEDVR2,
+  kandinsky: ["LoadKandinskyImageSR", "KandinskyImageSRUpscale"],
+  vosr: ["VOSR2ModelLoader", "VOSR2Upscale"],
   flashvsr: ["FlashVSRInitPipe", "FlashVSRNodeAdv"],
   recavsr: ["ReCaVSRLoader", "ReCaVSRUpscale"],
   relayvsr: ["RelayVSRConditioning", "VSRDecode"],
@@ -7657,7 +7677,7 @@ var OPTIONS = {
 var GGUF = ["UnetLoaderGGUF"];
 var LOCAL = ["TJ_H3Reference"];
 var CLOUD_CARDS = { "pp-skin": ["TJ_SkinRetouch"], "pp-grain": LOCAL };
-var CLOUD_ENGINES = { recavsr: ENGINES.recavsr };
+var CLOUD_ENGINES = { recavsr: ENGINES.recavsr, kandinsky: ENGINES.kandinsky, vosr: ENGINES.vosr };
 var CLOUD_OPTIONS = {
   h3_upscaler: { tiled: UPSCALER.tiled },
   mode: { Ratio: LOCAL }
@@ -7671,11 +7691,17 @@ async function loadInstalled() {
   const gone = await Promise.all((cloud ? CLOUD_ALL : [.../* @__PURE__ */ new Set([...ALL, ...CLOUD_ALL])]).map((c) => objectInfo(c).then((r) => r && !r[c] ? c : "").catch(() => "")));
   if (useCloud.getState().cloud === cloud) useInstall.setState({ missing: new Set(gone.filter(Boolean)) });
 }
+var why = (names) => {
+  const miss = (names ?? []).filter((n2) => useInstall.getState().missing.has(n2));
+  return miss.length ? `${t("Needs install")}: ${miss.join(", ")}` : "";
+};
 var cloudNow = () => useCloud.getState().cloud;
 var down = (names, rh) => (rh || cloudNow()) && !!names && useRh.getState().down;
 var cardDown = (defId, rh = useRh.getState().def === "rh") => down(CLOUD_CARDS[defId], rh);
 var engineDown = (engineId, rh = false) => down(CLOUD_ENGINES[engineId ?? ""], rh);
 var optionDown = (paramId, value, rh = false) => down(cloudOption(paramId, value), rh);
+var local = (names, rh) => (rh || cloudNow()) && !!names && (useRh.getState().down || !why(names));
+var engineLocal = (engineId, rh = false) => local(CLOUD_ENGINES[engineId ?? ""], rh);
 if (typeof window !== "undefined") {
   void loadInstalled();
   window.addEventListener("focus", () => {
@@ -8093,8 +8119,8 @@ async function buildH3Graph(job) {
   if (job.mode === "reference" && !job.refs.length && !job.assetRef) throw new Error("Connect at least one reference image or an Asset Library card");
   const avail = await h3Availability();
   const has = (n2) => !!avail[n2];
-  const needNode = (n2, why) => {
-    if (!has(n2)) throw new Error(`${why} needs the ${n2} node \u2014 install the ComfyUI pack that provides it, or switch the option off.`);
+  const needNode = (n2, why2) => {
+    if (!has(n2)) throw new Error(`${why2} needs the ${n2} node \u2014 install the ComfyUI pack that provides it, or switch the option off.`);
   };
   const frames = h3Frames(job.seconds);
   const turbo = effectiveTurbo(o, has);
@@ -10403,8 +10429,8 @@ init_cloud();
 init_i18n();
 async function buildFaceRefineGraph(job) {
   const g = {};
-  for (const [n2, why] of [["H3FaceTrackCrop", "Face tracking"], ["H3InjectVideoLatent", "Face re-generation"], ["H3PerFrameDenoise", "Per-frame denoise"], ["H3FaceStitch", "Face stitch"]])
-    if (!await hasNode(n2)) throw new Error(`${why} needs the ${n2} node \u2014 install ComfyUI-H3-FaceRefine.`);
+  for (const [n2, why2] of [["H3FaceTrackCrop", "Face tracking"], ["H3InjectVideoLatent", "Face re-generation"], ["H3PerFrameDenoise", "Per-frame denoise"], ["H3FaceStitch", "Face stitch"]])
+    if (!await hasNode(n2)) throw new Error(`${why2} needs the ${n2} node \u2014 install ComfyUI-H3-FaceRefine.`);
   if (!job.detector || job.detector === "none") throw new Error("Pick a face detector on the Face Refine card (models/ultralytics/bbox/*.pt)");
   const manual = job.select === "manual" && !job.point;
   if (manual && !job.confirmedPick.trim()) throw new Error('Select = manual: press "Pick faces" on the card first');
@@ -11654,10 +11680,10 @@ async function autoPromptLtx(o) {
 // src/engine/run.ts
 var TEMP_MARK = "canvers-temp";
 var portOf = (def, a) => a.port ?? def.outputs[0]?.id;
-function nodeAssets(node, handle2, local) {
+function nodeAssets(node, handle2, local2) {
   const def = byId.get(node.defId);
   if (!def) return void 0;
-  const all = local.get(node.id) ?? node.results;
+  const all = local2.get(node.id) ?? node.results;
   const mine = all.filter((a) => portOf(def, a) === handle2 || def.outputs.length === 1);
   if (!mine.length) return void 0;
   return mine[Math.min(node.activeResult, mine.length - 1)] ?? mine[0];
@@ -11682,7 +11708,7 @@ function upstream(g, targetId) {
 var editCache = /* @__PURE__ */ new Map();
 async function executeGraph(g, targetId, hooks, runSignal) {
   const signal = runSignal ?? new AbortController().signal;
-  const local = /* @__PURE__ */ new Map();
+  const local2 = /* @__PURE__ */ new Map();
   let failing = targetId;
   try {
     for (const node of upstream(g, targetId)) {
@@ -11693,11 +11719,11 @@ async function executeGraph(g, targetId, hooks, runSignal) {
       const isTarget = node.id === targetId;
       const heavy = def.kind === "generate" || def.kind === "llm";
       if (heavy && !isTarget && node.results.length) {
-        local.set(node.id, node.results);
+        local2.set(node.id, node.results);
         continue;
       }
       if (def.id === "import" || def.id === "import-audio" || def.id === "import-video") {
-        local.set(node.id, node.results);
+        local2.set(node.id, node.results);
         continue;
       }
       const inputs = (handle2) => {
@@ -11707,14 +11733,14 @@ async function executeGraph(g, targetId, hooks, runSignal) {
           const src = g.nodes.find((n2) => n2.id === e.source);
           if (!src) continue;
           if (node.defId === "video-stitch" && src.pick?.length) {
-            const all = local.get(src.id) ?? src.results;
+            const all = local2.get(src.id) ?? src.results;
             const list = src.pick.map((pid) => all.find((x) => x.id === pid)).filter((x) => !!x);
             if (list.length) {
               out.push(...list);
               continue;
             }
           }
-          const a = nodeAssets(src, e.sourceHandle, local);
+          const a = nodeAssets(src, e.sourceHandle, local2);
           if (a) out.push(a);
         }
         return out;
@@ -11735,7 +11761,7 @@ async function executeGraph(g, targetId, hooks, runSignal) {
         cacheKey = JSON.stringify([node.defId, node.params, def.inputs.map((i) => inputs(i.id).map((a) => a.id))]);
         const hit = editCache.get(node.id);
         if (hit && hit.key === cacheKey && node.results.length) {
-          local.set(node.id, node.results);
+          local2.set(node.id, node.results);
           continue;
         }
       }
@@ -11747,12 +11773,12 @@ async function executeGraph(g, targetId, hooks, runSignal) {
         if (usesLocal()) throw new Error(t("The local backend is not connected, so this was not run."));
       }
       if (heavy || def.kind === "edit") hooks.start?.(node.id);
-      if (def.kind === "generate" && !isCloud() && backendOf(node.params[BACKEND_PARAM]) === "rh") rhRuns.add(signal);
+      if (def.kind === "generate" && !isCloud() && backendOf(node.params[BACKEND_PARAM]) === "rh" && !engineLocal(engineFor(def, node.engineId)?.id, true)) rhRuns.add(signal);
       else rhRuns.delete(signal);
       if (isH3Card(def.id, node.engineId) && node.params[GPU_PARAM] === "plus" && backendOf(node.params[BACKEND_PARAM]) === "rh") rhPlus.add(signal);
       else rhPlus.delete(signal);
       const assets = await RUNNERS[def.id]?.(ctx) ?? [];
-      local.set(node.id, assets.length || def.kind === "generate" ? assets : node.results);
+      local2.set(node.id, assets.length || def.kind === "generate" ? assets : node.results);
       if (cacheKey) editCache.set(node.id, { key: cacheKey, assets });
       if (heavy || def.kind === "edit" || def.kind === "source") hooks.done?.(node.id, assets, heavy ? "append" : "replace");
     }
@@ -11780,6 +11806,78 @@ async function runGraph(c, graph, previewKey) {
   const audios = res.audios.map((f) => assetFromFile(f, "audio", "audio"));
   if (audios.length && !files.length) return audios;
   return [...audios, ...files.map((f) => VIDEO_EXT.test(f.filename) ? assetFromFile(f, "video", "video") : assetFromFile(f, "image", "image"))];
+}
+async function upscaleTab(c, src) {
+  const p = c.p;
+  const method = c.engineId === "vosr" || c.engineId === "seedvr2" ? c.engineId : "kandinsky";
+  const si = c.inputs("seed_in")[0];
+  const seed2 = (si ? num2(si.text, 42) : num2(p.seed, 42)) % 4294967295;
+  let graph;
+  let set2;
+  const save = { class_type: "SaveImage", inputs: { images: ["UP:run", 0], filename_prefix: "one_upscale/UP" } };
+  const load4 = (file2) => ({ class_type: "LoadImage", inputs: { image: file2 } });
+  if (method === "kandinsky") {
+    const only = async (v, source) => {
+      if (v && v !== "none") return v;
+      const l = (await loadOptions(source)).filter((x) => x !== "none");
+      return l.length === 1 ? l[0] : "";
+    };
+    const model = await only(str(p.kd_model), "kdmodels");
+    const weights = await only(str(p.kd_weights), "kdweights");
+    if (!model) throw new Error("Kandinsky \uBAA8\uB378 \uD3F4\uB354\uB97C \uC120\uD0DD\uD558\uC138\uC694 (models/kandinsky_imagesr).");
+    if (!weights) throw new Error("Kandinsky transformer \uD30C\uC77C\uC744 \uC120\uD0DD\uD558\uC138\uC694.");
+    set2 = { kdModel: model, kdWeights: weights, kdScale: str(p.kd_scale, "x2"), kdCreativity: num2(p.kd_creativity, 4) };
+    graph = (file2) => ({
+      "UP:load": load4(file2),
+      "UP:model": { class_type: "LoadKandinskyImageSR", inputs: { model, transformer_weights: weights, compile_vae_decoder: false, compile_vae_encoder: false, compile_dit: false, attention: "native" } },
+      "UP:run": { class_type: "KandinskyImageSRUpscale", inputs: { imagesr_model: ["UP:model", 0], image: ["UP:load", 0], scale: set2.kdScale, creativity: set2.kdCreativity } },
+      "UP:save": save
+    });
+  } else if (method === "vosr") {
+    set2 = { vosrModel: str(p.vosr_model, "VOSR2"), vosrDtype: str(p.vosr_dtype, "default"), vosrScale: Math.max(1, Math.round(num2(p.vosr_scale, 4))), vosrColorAlignment: str(p.vosr_color, "wavelet"), vosrTileSize: num2(p.vosr_tile, 512), vosrTileOverlap: num2(p.vosr_overlap, 32), vosrVaeTileSize: num2(p.vosr_vae_tile, 1024), vosrVaeTileOverlap: num2(p.vosr_vae_overlap, 32), seed: seed2 };
+    graph = (file2) => ({
+      "UP:vosrModel": { class_type: "VOSR2ModelLoader", inputs: { model: set2.vosrModel, dtype: set2.vosrDtype } },
+      "UP:load": load4(file2),
+      "UP:run": { class_type: "VOSR2Upscale", inputs: { model: ["UP:vosrModel", 0], image: ["UP:load", 0], upscale: set2.vosrScale, seed: seed2, color_alignment: set2.vosrColorAlignment, tile_size: set2.vosrTileSize, tile_overlap: set2.vosrTileOverlap, vae_tile_size: set2.vosrVaeTileSize, vae_tile_overlap: set2.vosrVaeTileOverlap } },
+      "UP:save": save
+    });
+  } else {
+    if (!str(p.sv_dit) || p.sv_dit === "none") throw new Error("SeedVR2 DiT \uBAA8\uB378\uC744 \uC120\uD0DD\uD558\uC138\uC694.");
+    if (!str(p.sv_vae) || p.sv_vae === "none") throw new Error("SeedVR2 VAE \uBAA8\uB378\uC744 \uC120\uD0DD\uD558\uC138\uC694.");
+    if (isCloud() || c.signal && rhRuns.has(c.signal)) {
+      const ok = await rhSeedvr2();
+      const bad = ok ? [str(p.sv_dit), str(p.sv_vae)].filter((n2) => !ok.dit.includes(n2) && !ok.vae.includes(n2)) : [];
+      if (bad.length) throw new Error(`RunningHub\uC5D0 \uC5C6\uB294 \uBAA8\uB378\uC785\uB2C8\uB2E4: ${bad.join(", ")}. \uCE74\uB4DC\uC5D0\uC11C RunningHub\uAC00 \uBC1B\uB294 SeedVR2 \uBAA8\uB378\uC744 \uACE8\uB77C \uC8FC\uC138\uC694.`);
+    }
+    const off = str(p.sv_offload, "cpu");
+    set2 = { upscaleDitModel: str(p.sv_dit), upscaleVaeModel: str(p.sv_vae), upscaleResolution: num2(p.sv_res, 2048), upscaleMaxResolution: num2(p.sv_max, 4096), upscaleBatchSize: num2(p.sv_batch, 1), upscaleBlocksToSwap: num2(p.sv_swap, 0), upscaleAttentionMode: str(p.sv_attn, "sdpa"), upscaleColorCorrection: str(p.sv_color, "lab"), upscaleOffloadDevice: off, upscaleInputNoiseScale: num2(p.sv_in_noise, 0), upscaleLatentNoiseScale: num2(p.sv_lat_noise, 0), seed: seed2 };
+    graph = (file2) => ({
+      "UP:dit": { class_type: "SeedVR2LoadDiTModel", inputs: { model: set2.upscaleDitModel, device: "cuda:0", blocks_to_swap: set2.upscaleBlocksToSwap, swap_io_components: false, offload_device: off, cache_model: true, attention_mode: set2.upscaleAttentionMode } },
+      "UP:vae": { class_type: "SeedVR2LoadVAEModel", inputs: { model: set2.upscaleVaeModel, device: "cuda:0", encode_tiled: true, encode_tile_size: 1024, encode_tile_overlap: 128, decode_tiled: true, decode_tile_size: 1024, decode_tile_overlap: 128, tile_debug: "false", offload_device: off, cache_model: false } },
+      "UP:load": load4(file2),
+      "UP:run": { class_type: "SeedVR2VideoUpscaler", inputs: { image: ["UP:load", 0], dit: ["UP:dit", 0], vae: ["UP:vae", 0], seed: seed2, resolution: set2.upscaleResolution, max_resolution: set2.upscaleMaxResolution, batch_size: set2.upscaleBatchSize, uniform_batch_size: false, color_correction: set2.upscaleColorCorrection, temporal_overlap: 0, prepend_frames: 0, input_noise_scale: set2.upscaleInputNoiseScale, latent_noise_scale: set2.upscaleLatentNoiseScale, offload_device: off, enable_debug: false } },
+      "UP:save": save
+    });
+  }
+  const file = await ensureInput(src);
+  const t0 = Date.now();
+  const assets = await runGraph(c, graph(file));
+  const seconds = Math.round((Date.now() - t0) / 1e3);
+  const size = (url2) => new Promise((res) => {
+    const i = new Image();
+    i.onload = () => res([i.naturalWidth, i.naturalHeight]);
+    i.onerror = () => res([0, 0]);
+    i.src = url2;
+  });
+  for (const a of assets) {
+    if (!a.file) continue;
+    const [[w, h], [sw, sh]] = await Promise.all([size(a.url), size(src.url)]);
+    const meta = { mode: "upscale", method, upscaleImage: file, sourceWidth: sw, sourceHeight: sh, width: w, height: h, seconds, date: (/* @__PURE__ */ new Date()).toISOString(), ...set2 };
+    a.meta = { ...meta, sourceUrl: src.url };
+    await postJson("/upscale_one/save_meta", { filename: a.file.filename, subfolder: a.file.subfolder || "", meta }).catch(() => {
+    });
+  }
+  return assets;
 }
 function imageRunner(mode) {
   return async (c) => {
@@ -12373,26 +12471,7 @@ var RUNNERS = {
   "remove-bg": imageRunner(() => "removebg"),
   upscale: async (c) => {
     const src = need(c.inputs("image")[0], "Image");
-    if (c.engineId === "seedvr2") {
-      const p = c.p;
-      if (!str(p.sv_dit) || p.sv_dit === "none" || !str(p.sv_vae) || p.sv_vae === "none") throw new Error("Pick the SeedVR2 DiT and VAE models on the card");
-      if (isCloud() || c.signal && rhRuns.has(c.signal)) {
-        const ok = await rhSeedvr2();
-        const bad = ok ? [str(p.sv_dit), str(p.sv_vae)].filter((n2) => !ok.dit.includes(n2) && !ok.vae.includes(n2)) : [];
-        if (bad.length) throw new Error(`RunningHub\uC5D0 \uC5C6\uB294 \uBAA8\uB378\uC785\uB2C8\uB2E4: ${bad.join(", ")}. \uCE74\uB4DC\uC5D0\uC11C RunningHub\uAC00 \uBC1B\uB294 SeedVR2 \uBAA8\uB378\uC744 \uACE8\uB77C \uC8FC\uC138\uC694.`);
-      }
-      const off = str(p.sv_offload, "cpu");
-      const file2 = await ensureInput(src);
-      const sub2 = useSettings.getState().saveSubfolder;
-      const si = c.inputs("seed_in")[0];
-      return runGraph(c, {
-        "UP:dit": { class_type: "SeedVR2LoadDiTModel", inputs: { model: str(p.sv_dit), device: "cuda:0", blocks_to_swap: num2(p.sv_swap, 0), swap_io_components: false, offload_device: off, cache_model: off !== "none", attention_mode: str(p.sv_attn, "sdpa") } },
-        "UP:vae": { class_type: "SeedVR2LoadVAEModel", inputs: { model: str(p.sv_vae), device: "cuda:0", encode_tiled: true, encode_tile_size: 1024, encode_tile_overlap: 128, decode_tiled: true, decode_tile_size: 1024, decode_tile_overlap: 128, tile_debug: "false", offload_device: off, cache_model: false } },
-        "UP:load": { class_type: "LoadImage", inputs: { image: file2 } },
-        "UP:run": { class_type: "SeedVR2VideoUpscaler", inputs: { image: ["UP:load", 0], dit: ["UP:dit", 0], vae: ["UP:vae", 0], seed: (si ? num2(si.text, 42) : num2(p.seed, 42)) % 4294967295, resolution: num2(p.sv_res, 2048), max_resolution: num2(p.sv_max, 4096), batch_size: 1, uniform_batch_size: false, color_correction: str(p.sv_color, "lab"), temporal_overlap: 0, prepend_frames: 0, input_noise_scale: 0, latent_noise_scale: 0, offload_device: off, enable_debug: false } },
-        "UP:save": { class_type: "SaveImage", inputs: { images: ["UP:run", 0], filename_prefix: `${sub2}/seedvr2` } }
-      });
-    }
+    if (c.engineId !== "esrgan") return upscaleTab(c, src);
     let model = str(c.p.upscale_model);
     if (!model || model === "none") model = (await loadOptions("upscalers")).find((x) => x !== "none") ?? "";
     if (!model) throw new Error("No upscale model found in ComfyUI/models/upscale_models");
@@ -12650,7 +12729,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.53.13" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.54.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

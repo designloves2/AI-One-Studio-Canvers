@@ -15,6 +15,7 @@ ComfyUI :8188  ── 표준 API: /prompt /ws /upload/image /view /history /obje
 |---|---|
 | 워크플로우 템플릿 (Klein) | `GET /flux_klein/workflow_{t2i,i2i,edit,inpaint,faceswap,remove_bg}` |
 | 모델 목록 / 저장된 선택 | `GET /{flux_klein,z_image_turbo,krea2_one,sdxl_one,anima_one,qwen2511_one,qwenimage21_one}/{models,config}` |
+| 업스케일 결과(Upscale 카드) | `/upscale_one/{gallery,save_meta,meta,delete}` (폴더 `one_upscale`) |
 | 갤러리 / 삭제 / 입력 복사 | `GET …/gallery`, `POST …/delete`, `POST …/copy_to_input` |
 | 음악 모델/설정 | `GET /music_one/{models,config}` |
 | LTX 모델/가용 노드 | `GET /ltx25_one/{models,node_availability}` (없으면 `/minimax_h3_one/models`) |

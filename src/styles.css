@@ -894,3 +894,5 @@ button.save-state.dirty { cursor: pointer; } button.save-state.dirty:hover { bac
 .rh-btn { border-color: #e8912d; color: #e8912d; white-space: nowrap; }
 .rhwarn { white-space: normal; min-width: 0; line-height: 1.4; cursor: pointer; background: none; border: 1px solid #ffb347; border-radius: 6px; color: #ffb347; font-size: 11px; padding: 2px 8px; word-break: keep-all; }
 .dlg.rhkey { border-color: #ffb347; width: min(380px, 92vw); display: flex; flex-direction: column; gap: 12px; } .dlg.rhkey p { margin: 0; } .dlg.rhkey label { display: flex; flex-direction: column; gap: 4px; } .dlg.rhkey input { margin: 0; }
+.compare-tags { display: flex; justify-content: space-between; font-size: 11px; opacity: .75; }
+.compare .pager { position: static; transform: none; width: max-content; margin: 4px auto 0; }

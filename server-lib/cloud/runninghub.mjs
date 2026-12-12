@@ -128,7 +128,7 @@ export function adaptGraph(source) {
     }
   }
   // these files crash RunningHub's sampler (tensor size mismatch) and the points are still charged
-  const local = [...new Set(Object.values(g).map((n) => n.class_type).filter((c) => /^(TJ_|TJLatent|MiniMaxH3RefMod|ReCaVSR|LTXDirector|LTXChunk|ApplyMiniMaxH3FirstBlockCache$|H3SparseAttention$)/.test(c)))].sort();
+  const local = [...new Set(Object.values(g).map((n) => n.class_type).filter((c) => /^(TJ_|TJLatent|MiniMaxH3RefMod|ReCaVSR|LTXDirector|LTXChunk|ApplyMiniMaxH3FirstBlockCache$|H3SparseAttention$|LoadKandinskyImageSR$|KandinskyImageSRUpscale$|VOSR2)/.test(c)))].sort();
   if (local.length) {
     throw new RunningHubError(`RunningHub cannot run these local nodes: ${local.join(', ')}`);
   }

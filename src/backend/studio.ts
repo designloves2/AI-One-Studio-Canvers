@@ -59,6 +59,21 @@ export async function getGalleryScoped(f: Family, subfolder: string, offset = 0,
   return { images: out.slice(offset, offset + limit), total: raw >= total ? out.length : Math.max(out.length, offset + limit + 1) };
 }
 
+/** node v1.92.0: upscaled pictures have their own folder and routes */
+export const UPSCALE_FOLDER = 'one_upscale';
+export const getUpscaleGallery = (offset = 0, limit = 40): Promise<{ images: GalleryItem[]; total: number }> =>
+  getJson(`/upscale_one/gallery?subfolder=${UPSCALE_FOLDER}&offset=${offset}&limit=${limit}&favonly=0`);
+export const deleteUpscale = (filename: string, subfolder: string) => postJson('/upscale_one/delete', { filename, subfolder });
+/** the line the node's viewer shows under an upscaled picture (studio_upscale.js metaLine) */
+export async function upscaleLine(filename: string, subfolder: string): Promise<string> {
+  const d = await getJson<{ ok?: boolean; meta?: Record<string, any> }>(`/upscale_one/meta?filename=${encodeURIComponent(filename)}&subfolder=${encodeURIComponent(subfolder)}`).catch(() => null);
+  const m = d?.ok ? d.meta : null;
+  if (!m?.method) return '';
+  const how = m.method === 'kandinsky' ? `${m.kdScale} · creativity ${m.kdCreativity}` : m.method === 'vosr' ? `x${m.vosrScale}` : `${m.upscaleResolution}px · ${m.upscaleDitModel}`;
+  const label = ({ kandinsky: 'Kandinsky', vosr: 'VOSR', seedvr2: 'SeedVR2' } as Record<string, string>)[m.method] ?? m.method;
+  return `${label} · ${how} · ${m.sourceWidth}×${m.sourceHeight} → ${m.width}×${m.height} · ${m.seconds}s`;
+}
+
 /** Videos of an output folder (newest first). VHS writes `x.mp4` next to `x-audio.mp4`; only the one with sound is kept. */
 export async function getVideoGallery(subfolder: string, offset = 0, limit = 40): Promise<{ images: GalleryItem[]; total: number }> {
   const r = await getJson<{ images: GalleryItem[]; total: number }>(`/tj_shared/output_gallery_video?subfolder=${encodeURIComponent(subfolder)}&offset=${offset}&limit=${limit}`);

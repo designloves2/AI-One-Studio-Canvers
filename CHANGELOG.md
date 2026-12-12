@@ -2,6 +2,20 @@
 
 형식: 버전 · 날짜 / 추가 · 변경 · 수정. 버전은 `package.json`, `mcp/server.ts`와 같습니다.
 
+## 2.54.0 — 2026-12-12
+
+### 추가
+- 업스케일 카드에 **Kandinsky**(기본)와 **VOSR**가 생기고 SeedVR2와 함께 세 가지 방식을 고릅니다(원노드 v1.92.0의 UPSCALE 탭과 같은 그래프·기본값·저장 정보). 결과는 `output/one_upscale`에 저장됩니다.
+- 카드에서 Before / After 비교 바를 봅니다. 방식마다 결과가 따로 남고, 방식을 바꾸면 그 방식의 결과가 나오며 바 위치는 그대로입니다.
+- 갤러리와 이미지 고르기 창에 **Upscale** 항목.
+- RunningHub 모드에서 Kandinsky·VOSR는 이 컴퓨터에서 돌립니다(초록 점).
+
+### 변경
+- SeedVR2에 Batch Size, Input / Latent Noise Scale 옵션. ESRGAN은 "ESRGAN (SDXL)"로 이름을 바꾸고 기본값에서 내렸습니다(저장된 카드는 그대로).
+
+### 확인
+- Kandinsky·VOSR 실제 업스케일과 저장 정보, 방식 전환, Upscale 갤러리를 화면에서 확인했습니다. SeedVR2 실행, RunningHub에서의 SeedVR2, 데스크톱 앱 화면은 확인하지 않았습니다.
+
 ## 2.53.13 — 2026-12-10
 
 ### 추가

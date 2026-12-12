@@ -71,6 +71,12 @@ async function load(source: string): Promise<string[]> {
     const r = await getJson<{ models: string[] }>(`${FAMILIES.klein.prefix}/bgremoval_models`);
     return r.models?.length ? r.models : ['birefnet.safetensors'];
   }
+  if (source === 'kdmodels' || source === 'kdweights') {
+    const i = await objectInfo('LoadKandinskyImageSR'); const r = i?.LoadKandinskyImageSR?.input?.required;
+    const l = combo(source === 'kdmodels' ? r?.model : r?.transformer_weights) ?? [];
+    return ['none', ...l.filter((x) => !x.startsWith('(') && (source === 'kdmodels' || !/^(vae|transformer)[\\/]/.test(x)))];
+  }
+  if (source === 'vosrmodels') { const i = await objectInfo('VOSR2ModelLoader'); return combo(i?.VOSR2ModelLoader?.input?.required?.model) ?? ['VOSR2']; }
   if (source === 'upscalers') {
     const info = await objectInfo('UpscaleModelLoader');
     const list = combo(info?.UpscaleModelLoader?.input?.required?.model_name) ?? [];

@@ -7,7 +7,7 @@ import { libFile, libThumb, listAssets, type LibAsset } from '../backend/assetli
 import { assetFromFile, uploadToInput } from '../backend/comfy';
 import { assetsNeed } from '../backend/installNeed';
 import { mediaKey, useSensitive } from '../backend/sensitive';
-import { getGalleryScoped, type GalleryItem } from '../backend/studio';
+import { getGalleryScoped, getUpscaleGallery, type GalleryItem } from '../backend/studio';
 import { useSettings } from '../store/settings';
 import { useT } from '../i18n';
 
@@ -27,7 +27,7 @@ export function GalleryImageButton({ onPick }: { onPick: (a: Asset) => void }) {
 }
 
 /** where the grid looks: generated pictures, or the Asset Library ('' = every category) */
-type View = { at: 'gallery' } | { at: 'assets'; cat: string };
+type View = { at: 'gallery' } | { at: 'upscale' } | { at: 'assets'; cat: string };
 
 function Picker({ done }: { done: (a: Asset) => void }) {
   const T = useT();
@@ -39,6 +39,8 @@ function Picker({ done }: { done: (a: Asset) => void }) {
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const hidden = useSensitive((st) => st.items);
   const revealAll = useSensitive((st) => st.revealAll);
+  const [ups, setUps] = useState<GalleryItem[]>([]);
+  useEffect(() => { void getUpscaleGallery(0, 200).then((r) => setUps(r.images), () => {}); }, []);
   const need = assetsNeed();
   const close = () => useImagePick.setState({ done: null });
   const more = async (offset: number) => {
@@ -81,6 +83,7 @@ function Picker({ done }: { done: (a: Asset) => void }) {
           {cats.map((c) => <button key={c} className={`${on(view.at === 'assets' && view.cat === c)} gp-sub`} onClick={() => setView({ at: 'assets', cat: c })}>📁 {c}<em>{count(c)}</em></button>)}
           <hr />
           <button className={on(view.at === 'gallery')} onClick={() => setView({ at: 'gallery' })}>🖼 {T('Gallery')}<em>{total || ''}</em></button>
+          <button className={on(view.at === 'upscale')} onClick={() => setView({ at: 'upscale' })}>🔍 Upscale<em>{ups.length || ''}</em></button>
         </nav>
         <div className="gp-main">
           <div className="asset-grid">
@@ -90,7 +93,7 @@ function Picker({ done }: { done: (a: Asset) => void }) {
                 <b>{a.name}</b>
               </div>
             ))}
-            {view.at === 'gallery' && items.map((it) => (
+            {(view.at === 'gallery' || view.at === 'upscale') && (view.at === 'gallery' ? items : ups).map((it) => (
               <div key={it.key ?? it.filename} className={`asset-tile${blur(mediaKey(it.filename, it.subfolder))}`} title={it.filename} onClick={() => { done(assetFromFile({ filename: it.filename, subfolder: it.subfolder, type: 'output' }, 'image')); close(); }}>
                 <img src={`/tj_shared/thumb?filename=${encodeURIComponent(it.filename)}&subfolder=${encodeURIComponent(it.subfolder)}&root=output&t=${Math.round(it.mtime || 0)}`} alt="" loading="lazy" />
               </div>
@@ -99,7 +102,7 @@ function Picker({ done }: { done: (a: Asset) => void }) {
           <div className="gp-foot">
             {view.at === 'assets'
               ? <span>{unreachable ? T('Asset Library is not reachable (ComfyUI-TJ_NODE).') : !assets ? '…' : shown.length ? `${shown.length} ${T('assets')}` : T('No image assets here.')}</span>
-              : <><span>{loading ? '…' : total ? `${items.length} / ${total}` : T('Nothing here yet.')}</span>{items.length < total && <button className="btn small" disabled={loading} onClick={() => void more(items.length)}>+ more</button>}</>}
+              : view.at === 'upscale' ? <span>{ups.length || T('Nothing here yet.')}</span> : <><span>{loading ? '…' : total ? `${items.length} / ${total}` : T('Nothing here yet.')}</span>{items.length < total && <button className="btn small" disabled={loading} onClick={() => void more(items.length)}>+ more</button>}</>}
           </div>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { askConfirm } from '../ui/dialog';
-import { getGalleryScoped, getVideoGallery, deleteOutput, type GalleryItem } from '../backend/studio';
+import { getGalleryScoped, getVideoGallery, getUpscaleGallery, deleteOutput, deleteUpscale, upscaleLine, UPSCALE_FOLDER, type GalleryItem } from '../backend/studio';
 import { viewUrl, uid } from '../backend/comfy';
 import { useSettings } from '../store/settings';
 import { useGraph } from '../store/graph';
@@ -15,7 +15,8 @@ export function AssetsPanel() {
   const [total, setTotal] = useState(0);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [kind, setKind] = useState<'image' | 'video'>('image');
+  const [kind, setKind] = useState<'image' | 'video' | 'upscale'>('image');
+  const [line, setLine] = useState('');
   const [zoom, setZoom] = useState<GalleryItem | null>(null);
   const clickTimer = useRef<number>();
   // select mode: tick several items and delete them in one go (same flow as the web gallery)
@@ -26,7 +27,7 @@ export function AssetsPanel() {
   const load = async (offset = 0) => {
     setBusy(true); setErr('');
     try {
-      const r = kind === 'video' ? await getVideoGallery(sub, offset, 40) : await getGalleryScoped('klein', sub, offset, 40);
+      const r = kind === 'upscale' ? await getUpscaleGallery(offset, 40) : kind === 'video' ? await getVideoGallery(sub, offset, 40) : await getGalleryScoped('klein', sub, offset, 40);
       setItems((p) => (offset ? [...p, ...r.images] : r.images)); setTotal(r.total);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
@@ -42,7 +43,7 @@ export function AssetsPanel() {
     if (!(await askConfirm(`${chosen.length}${T('Delete selected items?')}`))) return;
     setDeleting(true);
     let failed = 0;
-    for (const it of chosen) { try { await deleteOutput('klein', it.filename, it.subfolder); } catch { failed++; } }
+    for (const it of chosen) { try { await (kind === 'upscale' ? deleteUpscale(it.filename, it.subfolder) : deleteOutput('klein', it.filename, it.subfolder)); } catch { failed++; } }
     setDeleting(false); setSelected(new Set());
     if (failed) setErr(`${failed} ${T('could not be deleted')}`);
     void load();
@@ -58,6 +59,7 @@ export function AssetsPanel() {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setZoom(null); };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [zoom]);
+  useEffect(() => { setLine(''); if (zoom && kind === 'upscale') void upscaleLine(zoom.filename, zoom.subfolder).then(setLine); }, [zoom]);
   const zf = zoom ? { filename: zoom.filename, subfolder: zoom.subfolder, type: 'output' as const } : null;
 
   return (
@@ -66,15 +68,15 @@ export function AssetsPanel() {
         <div className="lightbox" onClick={() => setZoom(null)}>
           {/\.(mp4|webm|mov|mkv)$/i.test(zoom.filename) ? <video src={viewUrl(zf)} controls autoPlay loop onClick={(e) => e.stopPropagation()} /> : <img src={viewUrl(zf)} alt={zoom.filename} onClick={(e) => e.stopPropagation()} onDoubleClick={() => { toCanvas(zoom); setZoom(null); }} />}
           <div className="lightbox-bar" onClick={(e) => e.stopPropagation()}>
-            <span className="muted">{zoom.filename}</span>
+            <span className="muted">{line || zoom.filename}</span>
             <button className="btn" onClick={() => { toCanvas(zoom); setZoom(null); }}>{T('To canvas')}</button>
             <button className="btn" onClick={() => download(viewUrl(zf), zoom.filename)}>{T('Download')}</button>
             <button className="btn" onClick={() => setZoom(null)}>✕</button>
           </div>
         </div>
       )}
-      <div className="gal-tabs"><button className={kind === 'image' ? 'on' : ''} onClick={() => setKind('image')}>{T('Images')}</button><button className={kind === 'video' ? 'on' : ''} onClick={() => setKind('video')}>{T('Video clips')}</button></div>
-      <div className="panel-row"><b>{sub}</b><span className="muted">{total}</span><span className="spacer" />{selectMode && selected.size > 0 && <button className="btn danger" onClick={() => void deleteSelected()} disabled={deleting}>{T('Delete')} {selected.size}</button>}<button className={`btn${selectMode ? ' on' : ''}`} onClick={toggleSelectMode}>{selectMode ? `${selected.size} ${T('Selected')}` : T('Select')}</button><button className="btn" title={T(revealAll ? 'Hide the hidden items again' : 'Temporarily show every hidden item')} onClick={() => useSensitive.getState().setRevealAll(!revealAll)}>{revealAll ? '🙈' : '👁'}</button><button className="btn" onClick={() => void load()} disabled={busy}>↻</button></div>
+      <div className="gal-tabs"><button className={kind === 'image' ? 'on' : ''} onClick={() => setKind('image')}>{T('Images')}</button><button className={kind === 'video' ? 'on' : ''} onClick={() => setKind('video')}>{T('Video clips')}</button><button className={kind === 'upscale' ? 'on' : ''} onClick={() => setKind('upscale')}>Upscale</button></div>
+      <div className="panel-row"><b>{kind === 'upscale' ? UPSCALE_FOLDER : sub}</b><span className="muted">{total}</span><span className="spacer" />{selectMode && selected.size > 0 && <button className="btn danger" onClick={() => void deleteSelected()} disabled={deleting}>{T('Delete')} {selected.size}</button>}<button className={`btn${selectMode ? ' on' : ''}`} onClick={toggleSelectMode}>{selectMode ? `${selected.size} ${T('Selected')}` : T('Select')}</button><button className="btn" title={T(revealAll ? 'Hide the hidden items again' : 'Temporarily show every hidden item')} onClick={() => useSensitive.getState().setRevealAll(!revealAll)}>{revealAll ? '🙈' : '👁'}</button><button className="btn" onClick={() => void load()} disabled={busy}>↻</button></div>
       {err && <p className="status bad">{err}</p>}
       <div className="thumbs">
         {items.map((it) => {

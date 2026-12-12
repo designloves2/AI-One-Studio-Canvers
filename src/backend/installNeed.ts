@@ -21,6 +21,8 @@ const CARDS: Record<string, string[]> = {
 };
 const ENGINES: Record<string, string[]> = {   // "card/engine" or engine
   seedvr2: SEEDVR2,
+  kandinsky: ['LoadKandinskyImageSR', 'KandinskyImageSRUpscale'],
+  vosr: ['VOSR2ModelLoader', 'VOSR2Upscale'],
   flashvsr: ['FlashVSRInitPipe', 'FlashVSRNodeAdv'],
   recavsr: ['ReCaVSRLoader', 'ReCaVSRUpscale'],
   relayvsr: ['RelayVSRConditioning', 'VSRDecode'],
@@ -42,7 +44,7 @@ const GGUF = ['UnetLoaderGGUF'];
 // part of a RunningHub generation is greyed out instead and left out of the run (saved values are kept).
 const LOCAL = ['TJ_H3Reference'];   // stands for "the local ComfyUI is there" (items with no node of their own)
 const CLOUD_CARDS: Record<string, string[]> = { 'pp-skin': ['TJ_SkinRetouch'], 'pp-grain': LOCAL };
-const CLOUD_ENGINES: Record<string, string[]> = { recavsr: ENGINES.recavsr };
+const CLOUD_ENGINES: Record<string, string[]> = { recavsr: ENGINES.recavsr, kandinsky: ENGINES.kandinsky, vosr: ENGINES.vosr };
 const CLOUD_OPTIONS: Record<string, Record<string, string[]>> = {
   h3_upscaler: { tiled: UPSCALER.tiled }, mode: { Ratio: LOCAL },
 };

@@ -1,5 +1,5 @@
 import { rhPlus, rhRuns } from '../backend/comfy';
-import { cardDown, engineDown, optionDown } from '../backend/installNeed';
+import { cardDown, engineDown, engineLocal, optionDown } from '../backend/installNeed';
 import { backendOf, BACKEND_PARAM, GPU_PARAM, isH3Card, loadComfy } from '../backend/rh';
 // Graph executor: walks the nodes upstream of a target and runs each one.
 // Generators/LLMs run on the backend (ComfyUI + STUDIO_ONE); edit nodes run in the browser.
@@ -141,7 +141,7 @@ export async function executeGraph(g: GraphLike, targetId: string, hooks: Hooks,
       if (usesLocal()) { await loadComfy(); if (usesLocal()) throw new Error(t('The local backend is not connected, so this was not run.')); }
       if (heavy || def.kind === 'edit') hooks.start?.(node.id);
       // in the server's cloud mode every graph already goes through the server
-      if (def.kind === 'generate' && !isCloud() && backendOf(node.params[BACKEND_PARAM]) === 'rh') rhRuns.add(signal); else rhRuns.delete(signal);
+      if (def.kind === 'generate' && !isCloud() && backendOf(node.params[BACKEND_PARAM]) === 'rh' && !engineLocal(engineFor(def, node.engineId)?.id, true)) rhRuns.add(signal); else rhRuns.delete(signal);   // Kandinsky / VOSR upscale run here
       if (isH3Card(def.id, node.engineId) && node.params[GPU_PARAM] === 'plus' && backendOf(node.params[BACKEND_PARAM]) === 'rh') rhPlus.add(signal); else rhPlus.delete(signal);
       const assets = await RUNNERS[def.id]?.(ctx) ?? [];
       local.set(node.id, assets.length || def.kind === 'generate' ? assets : node.results);
@@ -181,6 +181,66 @@ async function runGraph(c: Ctx, graph: Record<string, unknown>, previewKey?: str
   const audios = res.audios.map((f) => assetFromFile(f, 'audio', 'audio'));
   if (audios.length && !files.length) return audios;
   return [...audios, ...files.map((f) => (VIDEO_EXT.test(f.filename) ? assetFromFile(f, 'video', 'video') : assetFromFile(f, 'image', 'image')))];
+}
+
+/** node v1.92.0 UPSCALE tab (web/upscale/studio_upscale.js): the same graphs, save prefix, saved settings and error texts */
+async function upscaleTab(c: Ctx, src: Asset): Promise<Asset[]> {
+  const p = c.p; const method = c.engineId === 'vosr' || c.engineId === 'seedvr2' ? c.engineId : 'kandinsky';
+  const si = c.inputs('seed_in')[0]; const seed = (si ? num(si.text, 42) : num(p.seed, 42)) % 4294967295;
+  let graph: (file: string) => Record<string, any>; let set: Record<string, unknown>;
+  const save = { class_type: 'SaveImage', inputs: { images: ['UP:run', 0], filename_prefix: 'one_upscale/UP' } };
+  const load = (file: string) => ({ class_type: 'LoadImage', inputs: { image: file } });
+  if (method === 'kandinsky') {
+    // only fill an empty field, and only when there is exactly one file to choose
+    const only = async (v: string, source: string) => { if (v && v !== 'none') return v; const l = (await loadOptions(source)).filter((x) => x !== 'none'); return l.length === 1 ? l[0] : ''; };
+    const model = await only(str(p.kd_model), 'kdmodels'); const weights = await only(str(p.kd_weights), 'kdweights');
+    if (!model) throw new Error('Kandinsky 모델 폴더를 선택하세요 (models/kandinsky_imagesr).');
+    if (!weights) throw new Error('Kandinsky transformer 파일을 선택하세요.');
+    set = { kdModel: model, kdWeights: weights, kdScale: str(p.kd_scale, 'x2'), kdCreativity: num(p.kd_creativity, 4) };
+    graph = (file) => ({
+      'UP:load': load(file),
+      'UP:model': { class_type: 'LoadKandinskyImageSR', inputs: { model, transformer_weights: weights, compile_vae_decoder: false, compile_vae_encoder: false, compile_dit: false, attention: 'native' } },
+      'UP:run': { class_type: 'KandinskyImageSRUpscale', inputs: { imagesr_model: ['UP:model', 0], image: ['UP:load', 0], scale: set.kdScale, creativity: set.kdCreativity } },
+      'UP:save': save,
+    });
+  } else if (method === 'vosr') {
+    set = { vosrModel: str(p.vosr_model, 'VOSR2'), vosrDtype: str(p.vosr_dtype, 'default'), vosrScale: Math.max(1, Math.round(num(p.vosr_scale, 4))), vosrColorAlignment: str(p.vosr_color, 'wavelet'), vosrTileSize: num(p.vosr_tile, 512), vosrTileOverlap: num(p.vosr_overlap, 32), vosrVaeTileSize: num(p.vosr_vae_tile, 1024), vosrVaeTileOverlap: num(p.vosr_vae_overlap, 32), seed };
+    graph = (file) => ({
+      'UP:vosrModel': { class_type: 'VOSR2ModelLoader', inputs: { model: set.vosrModel, dtype: set.vosrDtype } },
+      'UP:load': load(file),
+      'UP:run': { class_type: 'VOSR2Upscale', inputs: { model: ['UP:vosrModel', 0], image: ['UP:load', 0], upscale: set.vosrScale, seed, color_alignment: set.vosrColorAlignment, tile_size: set.vosrTileSize, tile_overlap: set.vosrTileOverlap, vae_tile_size: set.vosrVaeTileSize, vae_tile_overlap: set.vosrVaeTileOverlap } },
+      'UP:save': save,
+    });
+  } else {
+    if (!str(p.sv_dit) || p.sv_dit === 'none') throw new Error('SeedVR2 DiT 모델을 선택하세요.');
+    if (!str(p.sv_vae) || p.sv_vae === 'none') throw new Error('SeedVR2 VAE 모델을 선택하세요.');
+    if (isCloud() || (c.signal && rhRuns.has(c.signal))) {   // RunningHub's loaders refuse some names the library search shows
+      const ok = await rhSeedvr2();
+      const bad = ok ? [str(p.sv_dit), str(p.sv_vae)].filter((n) => !ok.dit.includes(n) && !ok.vae.includes(n)) : [];
+      if (bad.length) throw new Error(`RunningHub에 없는 모델입니다: ${bad.join(', ')}. 카드에서 RunningHub가 받는 SeedVR2 모델을 골라 주세요.`);
+    }
+    const off = str(p.sv_offload, 'cpu');
+    set = { upscaleDitModel: str(p.sv_dit), upscaleVaeModel: str(p.sv_vae), upscaleResolution: num(p.sv_res, 2048), upscaleMaxResolution: num(p.sv_max, 4096), upscaleBatchSize: num(p.sv_batch, 1), upscaleBlocksToSwap: num(p.sv_swap, 0), upscaleAttentionMode: str(p.sv_attn, 'sdpa'), upscaleColorCorrection: str(p.sv_color, 'lab'), upscaleOffloadDevice: off, upscaleInputNoiseScale: num(p.sv_in_noise, 0), upscaleLatentNoiseScale: num(p.sv_lat_noise, 0), seed };
+    graph = (file) => ({
+      'UP:dit': { class_type: 'SeedVR2LoadDiTModel', inputs: { model: set.upscaleDitModel, device: 'cuda:0', blocks_to_swap: set.upscaleBlocksToSwap, swap_io_components: false, offload_device: off, cache_model: true, attention_mode: set.upscaleAttentionMode } },
+      'UP:vae': { class_type: 'SeedVR2LoadVAEModel', inputs: { model: set.upscaleVaeModel, device: 'cuda:0', encode_tiled: true, encode_tile_size: 1024, encode_tile_overlap: 128, decode_tiled: true, decode_tile_size: 1024, decode_tile_overlap: 128, tile_debug: 'false', offload_device: off, cache_model: false } },
+      'UP:load': load(file),
+      'UP:run': { class_type: 'SeedVR2VideoUpscaler', inputs: { image: ['UP:load', 0], dit: ['UP:dit', 0], vae: ['UP:vae', 0], seed, resolution: set.upscaleResolution, max_resolution: set.upscaleMaxResolution, batch_size: set.upscaleBatchSize, uniform_batch_size: false, color_correction: set.upscaleColorCorrection, temporal_overlap: 0, prepend_frames: 0, input_noise_scale: set.upscaleInputNoiseScale, latent_noise_scale: set.upscaleLatentNoiseScale, offload_device: off, enable_debug: false } },
+      'UP:save': save,
+    });
+  }
+  const file = await ensureInput(src); const t0 = Date.now();
+  const assets = await runGraph(c, graph(file));
+  const seconds = Math.round((Date.now() - t0) / 1000);
+  const size = (url: string) => new Promise<[number, number]>((res) => { const i = new Image(); i.onload = () => res([i.naturalWidth, i.naturalHeight]); i.onerror = () => res([0, 0]); i.src = url; });
+  for (const a of assets) {
+    if (!a.file) continue;
+    const [[w, h], [sw, sh]] = await Promise.all([size(a.url), size(src.url)]);
+    const meta = { mode: 'upscale', method, upscaleImage: file, sourceWidth: sw, sourceHeight: sh, width: w, height: h, seconds, date: new Date().toISOString(), ...set };
+    a.meta = { ...meta, sourceUrl: src.url };   // the card compares each method's own result with this source
+    await postJson('/upscale_one/save_meta', { filename: a.file.filename, subfolder: a.file.subfolder || '', meta }).catch(() => {});
+  }
+  return assets;
 }
 
 function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
@@ -645,22 +705,7 @@ const RUNNERS: Record<string, Runner> = {
   'remove-bg': imageRunner(() => 'removebg'),
   upscale: async (c) => {
     const src = need(c.inputs('image')[0], 'Image');
-    if (c.engineId === 'seedvr2') {
-      const p = c.p; if (!str(p.sv_dit) || p.sv_dit === 'none' || !str(p.sv_vae) || p.sv_vae === 'none') throw new Error('Pick the SeedVR2 DiT and VAE models on the card');
-      if (isCloud() || (c.signal && rhRuns.has(c.signal))) {   // RunningHub's loaders refuse some names the library search shows
-        const ok = await rhSeedvr2();
-        const bad = ok ? [str(p.sv_dit), str(p.sv_vae)].filter((n) => !ok.dit.includes(n) && !ok.vae.includes(n)) : [];
-        if (bad.length) throw new Error(`RunningHub에 없는 모델입니다: ${bad.join(', ')}. 카드에서 RunningHub가 받는 SeedVR2 모델을 골라 주세요.`);
-      }
-      const off = str(p.sv_offload, 'cpu'); const file = await ensureInput(src); const sub = useSettings.getState().saveSubfolder; const si = c.inputs('seed_in')[0];
-      return runGraph(c, {
-        'UP:dit': { class_type: 'SeedVR2LoadDiTModel', inputs: { model: str(p.sv_dit), device: 'cuda:0', blocks_to_swap: num(p.sv_swap, 0), swap_io_components: false, offload_device: off, cache_model: off !== 'none', attention_mode: str(p.sv_attn, 'sdpa') } },
-        'UP:vae': { class_type: 'SeedVR2LoadVAEModel', inputs: { model: str(p.sv_vae), device: 'cuda:0', encode_tiled: true, encode_tile_size: 1024, encode_tile_overlap: 128, decode_tiled: true, decode_tile_size: 1024, decode_tile_overlap: 128, tile_debug: 'false', offload_device: off, cache_model: false } },
-        'UP:load': { class_type: 'LoadImage', inputs: { image: file } },
-        'UP:run': { class_type: 'SeedVR2VideoUpscaler', inputs: { image: ['UP:load', 0], dit: ['UP:dit', 0], vae: ['UP:vae', 0], seed: (si ? num(si.text, 42) : num(p.seed, 42)) % 4294967295, resolution: num(p.sv_res, 2048), max_resolution: num(p.sv_max, 4096), batch_size: 1, uniform_batch_size: false, color_correction: str(p.sv_color, 'lab'), temporal_overlap: 0, prepend_frames: 0, input_noise_scale: 0, latent_noise_scale: 0, offload_device: off, enable_debug: false } },
-        'UP:save': { class_type: 'SaveImage', inputs: { images: ['UP:run', 0], filename_prefix: `${sub}/seedvr2` } },
-      });
-    }
+    if (c.engineId !== 'esrgan') return upscaleTab(c, src);
     let model = str(c.p.upscale_model);
     if (!model || model === 'none') model = (await loadOptions('upscalers')).find((x) => x !== 'none') ?? '';
     if (!model) throw new Error('No upscale model found in ComfyUI/models/upscale_models');
