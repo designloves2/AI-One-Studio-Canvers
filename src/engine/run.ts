@@ -141,7 +141,7 @@ export async function executeGraph(g: GraphLike, targetId: string, hooks: Hooks,
       if (usesLocal()) { await loadComfy(); if (usesLocal()) throw new Error(t('The local backend is not connected, so this was not run.')); }
       if (heavy || def.kind === 'edit') hooks.start?.(node.id);
       // in the server's cloud mode every graph already goes through the server
-      if (def.kind === 'generate' && !isCloud() && backendOf(node.params[BACKEND_PARAM]) === 'rh' && !engineLocal(engineFor(def, node.engineId)?.id, true)) rhRuns.add(signal); else rhRuns.delete(signal);   // Kandinsky / VOSR upscale run here
+      if (def.kind === 'generate' && !isCloud() && backendOf(node.params[BACKEND_PARAM]) === 'rh' && !engineLocal(engineFor(def, node.engineId)?.id, true)) rhRuns.add(signal); else rhRuns.delete(signal);   // Kandinsky upscale runs here
       if (isH3Card(def.id, node.engineId) && node.params[GPU_PARAM] === 'plus' && backendOf(node.params[BACKEND_PARAM]) === 'rh') rhPlus.add(signal); else rhPlus.delete(signal);
       const assets = await RUNNERS[def.id]?.(ctx) ?? [];
       local.set(node.id, assets.length || def.kind === 'generate' ? assets : node.results);

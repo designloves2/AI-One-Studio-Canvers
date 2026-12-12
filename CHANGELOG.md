@@ -2,6 +2,11 @@
 
 형식: 버전 · 날짜 / 추가 · 변경 · 수정. 버전은 `package.json`, `mcp/server.ts`와 같습니다.
 
+## 2.54.1 — 2026-12-13
+
+### 수정
+- RunningHub를 쓸 때 VOSR 업스케일이 이 컴퓨터의 ComfyUI로 넘어가지 않고 RunningHub에서 실행됩니다. ComfyUI가 없는 PC에서 막히던 문제입니다. Kandinsky는 그대로 이 컴퓨터에서 실행합니다.
+
 ## 2.54.0 — 2026-12-12
 
 ### 추가
