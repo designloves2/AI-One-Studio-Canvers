@@ -3578,12 +3578,13 @@ function syncTurboSteps(nodes) {
       }
       if (prev && prev.e !== eng.id) prev = null;
       const count = m?.turboSteps || 8;
-      const anima2 = fam === "anima";
+      const cfg2 = params.some((x) => x.id === "cfg");
       const dflt = (id) => params.find((x) => x.id === id)?.default ?? 0;
-      if (on && (!prev || prev.n !== count)) {
+      if (on && (!prev || prev.n !== count || !prev.c)) {
         const keep = prev ?? { e: eng.id, steps: p.steps ?? dflt("steps"), cfg: p.cfg ?? dflt("cfg") };
-        patch = { steps: count, ...anima2 ? { cfg: 1 } : {}, _turbo_prev: JSON.stringify({ ...keep, n: count }) };
-      } else if (!on && prev) patch = { steps: prev.steps, ...anima2 ? { cfg: prev.cfg } : {}, _turbo_prev: "" };
+        if (prev && !prev.c && fam !== "anima") keep.cfg = p.cfg ?? dflt("cfg");
+        patch = { steps: count, ...cfg2 ? { cfg: 1 } : {}, _turbo_prev: JSON.stringify({ ...keep, n: count, c: 1 }) };
+      } else if (!on && prev) patch = { steps: prev.steps, ...cfg2 && (prev.c || fam === "anima") ? { cfg: prev.cfg } : {}, _turbo_prev: "" };
     }
     if (!patch) return n2;
     changed = true;
@@ -13225,7 +13226,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.56.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.56.1" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);
