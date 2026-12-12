@@ -62,7 +62,7 @@ export async function igState(mode: 't2i' | 'edit', p: Params, prompt: string, f
     loras: loras.map((l) => ({ ...l, enabled: true })),
     layoutOn: !edit && !!p.ig_layout, boxes: igBoxes(p), palette: String(p.ig_palette ?? ''), paletteMedium: String(p.ig_medium || 'photograph'),
     editImage: files[0] ?? null, editRefs: files.slice(1, 4),
-    turbo: !!p.ig_turbo, editSteps: Number(p.ig_steps) || 12, snapback: p.snapback !== false,
+    turbo: !!p.ig_turbo, turboSteps: Number(p.turbo_steps) || 2, editSteps: Number(p.ig_steps) || 12, snapback: p.snapback !== false,
     snapThreshold: Number(p.snap_threshold ?? 15), snapBlur: Number(p.snap_blur ?? 8), snapFeather: Number(p.snap_feather ?? 60), snapShade: p.snap_shade !== false,
     outputMode: 'save', saveSubfolder: '',
   };
@@ -86,3 +86,12 @@ export async function igEnhance(o: { mode: 't2i' | 'edit'; params: Params; text:
 }
 
 export { buildEditGraph };
+
+/** step counts saved in the node's own settings (node v1.95.0), taken when this app has none yet */
+export async function loadIdeogramTurboSteps(): Promise<void> {
+  if (isCloud()) return;
+  const cfg = await getConfig('ideogram46').catch(() => null); if (!cfg) return;
+  const st = useSettings.getState(); const cur = st.models.ideogram46 ?? { model: '', textEncoder: '', vae: '' };
+  const patch = { ...(!cur.turboSteps && cfg.turbo_steps ? { turboSteps: Number(cfg.turbo_steps) } : {}), ...(!cur.turboStepsT2I && cfg.turbo_steps_t2i ? { turboStepsT2I: Number(cfg.turbo_steps_t2i) } : {}) };
+  if (Object.keys(patch).length) st.setModel('ideogram46', patch);
+}

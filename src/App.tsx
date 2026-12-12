@@ -27,6 +27,7 @@ import { addImports, resumeInflight, runAll, stopAll } from './engine/actions';
 import { clearInflight, readInflight, readPlans } from './backend/comfy';
 import { cancelRh, isRhId } from './backend/rh';
 import { loadTurboFromStudio } from './backend/turboMemory';
+import { loadIdeogramTurboSteps } from './backend/ideogram46';
 import { t as tr } from './i18n';
 import { SystemMonitor } from './ui/SystemMonitor';
 import { LlmNotice } from './ui/LlmNotice';
@@ -232,6 +233,7 @@ export function App() {
     void (useSettings.getState().hostPanels ? loadStudio().catch(() => undefined) : Promise.resolve()).finally(async () => {
       if (booted) return; booted = true;   // effects can run twice in dev: start up only once
       await loadTurboFromStudio();          // the last 7+1 LoRA picks (kept on the server) before any card is restored
+      void loadIdeogramTurboSteps();
       // a refresh (same tab) keeps the canvas; opening the app fresh starts on a new one - unsaved work is offered back first
       let restored = sameSession && restoreAutosave();
       if (!sameSession && hasUnsavedAutosave() && await askConfirm(tr('There is an unsaved canvas from last time. Restore it?'))) restored = restoreAutosave();

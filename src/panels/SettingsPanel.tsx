@@ -227,13 +227,21 @@ function ImageModels() {
           return [f, FAMILIES[f].label, <>
             <Row label={f === 'sdxl' ? 'Checkpoint' : 'Diffusion model'}><Select value={cur.model} onChange={(v) => setModel(f, { model: v })} kind={f === 'sdxl' ? 'CHECKPOINT' : 'UNET'} options={(f === 'sdxl' ? l?.checkpoints : l?.diffusion_models) ?? []} blank={`(auto${auto[f] ? ': ' + auto[f] : ''})`} /></Row>
             {f !== 'sdxl' && <Row label={T('Text encoder')}><Select value={cur.textEncoder} onChange={(v) => setModel(f, { textEncoder: v })} kind="text_encoders" options={l?.text_encoders ?? []} blank={isCloud() ? T('(choose a model)') : '(auto)'} /></Row>}
-            {f === 'ideogram46' && ([['magicLora', 'Magic Prompt LoRA', T('(auto)')], ['turboLora', 'Turbo LoRA — EDIT (2 steps)', T('(auto)')], ['turboLoraT2I', 'Turbo LoRA — T2I / LAYOUT', '(none)']] as const).map(([k, label, blank]) =>
-              <Row key={k} label={label}><Select value={cur[k] ?? ''} onChange={(v) => setModel(f, { [k]: v })} kind="LORA" options={l?.loras ?? []} blank={isCloud() ? T('(choose a model)') : blank} /></Row>)}
+            {f === 'ideogram46' && ([['magicLora', 'Magic Prompt LoRA', T('(auto)')], ['turboLora', 'Turbo LoRA — EDIT', T('(auto)')], ['turboLoraT2I', 'Turbo LoRA — T2I / LAYOUT', '(none)']] as const).map(([k, label, blank]) =>
+              <Row key={k} label={label}>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <Select value={cur[k] ?? ''} onChange={(v) => setModel(f, { [k]: v })} kind="LORA" options={l?.loras ?? []} blank={isCloud() ? T('(choose a model)') : blank} />
+                  {k !== 'magicLora' && <input type="number" step={1} min={1} max={100} style={{ width: 64 }} title={T('Steps with this LoRA')} value={(k === 'turboLora' ? cur.turboSteps : cur.turboStepsT2I) || (k === 'turboLora' ? 2 : 4)} onChange={(e) => setModel(f, { [k === 'turboLora' ? 'turboSteps' : 'turboStepsT2I']: Math.max(1, Math.min(100, Math.round(Number(e.target.value)) || 1)) })} />}
+                </div>
+              </Row>)}
             {f !== 'ideogram46' && <Row label="Turbo LoRA" hint={T('Used by the Turbo Mode switch on the image cards: while it is on, this LoRA is added in front of the own LoRAs of the card.')}>
               <div style={{ display: 'flex', gap: 6 }}>
                 <Select value={cur.turboLora ?? ''} onChange={(v) => setModel(f, { turboLora: v })} kind="LORA" options={l?.loras ?? []} blank="(none)" />
                 <input type="number" step={0.05} min={0} max={2} style={{ width: 64 }} value={cur.turboStrength ?? 1} onChange={(e) => setModel(f, { turboStrength: Number(e.target.value) || 1 })} />
               </div>
+            </Row>}
+            {f !== 'ideogram46' && <Row label={T('Steps with this LoRA')} hint={T('While Turbo Mode is on, the step field of the card shows and uses this count.')}>
+              <input type="number" step={1} min={1} max={100} style={{ width: 64 }} value={cur.turboSteps || 8} onChange={(e) => setModel(f, { turboSteps: Math.max(1, Math.min(100, Math.round(Number(e.target.value)) || 1)) })} />
             </Row>}
             {f !== 'sdxl' && <Row label="VAE"><Select value={cur.vae} onChange={(v) => setModel(f, { vae: v })} kind="vaes" options={l?.vaes ?? []} blank={isCloud() ? T('(choose a model)') : '(auto)'} /></Row>}
           </>];

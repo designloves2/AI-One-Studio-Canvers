@@ -2551,7 +2551,8 @@ var init_registry = __esm({
       family: "ideogram46",
       params: [
         toggle("auto_prompt", "Auto Prompt", true, { note: "Magic Prompt rewrites the prompt" }),
-        toggle("ig_turbo", "Turbo Mode", true, { note: "2 steps, turbotime LoRA" }),
+        toggle("ig_turbo", "Turbo Mode", true, { note: "turbotime LoRA" }),
+        num("turbo_steps", "Steps (Turbo)", 2, { when: (p) => !!p.ig_turbo }, 1, 100, 1),
         num("ig_steps", "Steps", 12, { when: (p) => !p.ig_turbo }, 1, 100, 1),
         toggle("snapback", "Snapback (keep unchanged areas)", true),
         num("snap_threshold", "Threshold", 15, { when: (p) => p.snapback !== false }, 0, 255, 1),
@@ -3549,6 +3550,55 @@ var init_turboMemory = __esm({
   }
 });
 
+// src/store/turboSteps.ts
+function syncTurboSteps(nodes) {
+  const models = useSettings.getState().models;
+  let changed = false;
+  const out = nodes.map((n2) => {
+    const def = byId.get(n2.defId);
+    const eng = def && engineFor(def, n2.engineId);
+    const params = eng?.params;
+    if (!eng || !params) return n2;
+    const p = n2.params;
+    let patch = null;
+    if (eng.family === "ideogram46") {
+      const m = models.ideogram46;
+      const edit2 = eng.id === "ideogram46-edit";
+      const count = (edit2 ? m?.turboSteps : m?.turboStepsT2I) || (edit2 ? 2 : 4);
+      if (p.ig_turbo && p._turbo_n !== `${eng.id}:${count}`) patch = { turbo_steps: count, _turbo_n: `${eng.id}:${count}` };
+    } else {
+      const fam = params.find((x) => x.id === "turbo_mode")?.turboFor;
+      if (!fam || !params.some((x) => x.id === "steps")) return n2;
+      const m = models[fam];
+      const on = !!p.turbo_mode && !!m?.turboLora && m.turboLora !== "none";
+      let prev = null;
+      try {
+        prev = p._turbo_prev ? JSON.parse(String(p._turbo_prev)) : null;
+      } catch {
+      }
+      if (prev && prev.e !== eng.id) prev = null;
+      const count = m?.turboSteps || 8;
+      const anima2 = fam === "anima";
+      const dflt = (id) => params.find((x) => x.id === id)?.default ?? 0;
+      if (on && (!prev || prev.n !== count)) {
+        const keep = prev ?? { e: eng.id, steps: p.steps ?? dflt("steps"), cfg: p.cfg ?? dflt("cfg") };
+        patch = { steps: count, ...anima2 ? { cfg: 1 } : {}, _turbo_prev: JSON.stringify({ ...keep, n: count }) };
+      } else if (!on && prev) patch = { steps: prev.steps, ...anima2 ? { cfg: prev.cfg } : {}, _turbo_prev: "" };
+    }
+    if (!patch) return n2;
+    changed = true;
+    return { ...n2, params: { ...n2.params, ...patch } };
+  });
+  return changed ? out : nodes;
+}
+var init_turboSteps = __esm({
+  "src/store/turboSteps.ts"() {
+    "use strict";
+    init_registry();
+    init_settings();
+  }
+});
+
 // src/store/graph.ts
 var graph_exports = {};
 __export(graph_exports, {
@@ -3647,6 +3697,7 @@ var init_graph = __esm({
     init_comfy();
     init_settings();
     init_turboMemory();
+    init_turboSteps();
     MODE_KEY = "canvers.mode";
     RUNS_KEY = "canvers.runs.v1";
     CLIP_KEY = "canvers.cards.clip";
@@ -3972,8 +4023,15 @@ var init_graph = __esm({
     }));
     REMEMBER_ADVANCED = /* @__PURE__ */ new Set(["video-preview"]);
     useGraph.subscribe((s) => {
-      const f = fillTurbo(s.nodes);
+      const f = syncTurboSteps(fillTurbo(s.nodes));
       if (f !== s.nodes) useGraph.setState({ nodes: f });
+    });
+    useSettings.subscribe((s, prev) => {
+      if (s.models !== prev.models) {
+        const nodes = useGraph.getState().nodes;
+        const f = syncTurboSteps(nodes);
+        if (f !== nodes) useGraph.setState({ nodes: f });
+      }
     });
     quiet = false;
     AUTO_KEY = "canvers.autosave.v1";
@@ -5943,6 +6001,10 @@ var init_i18n_cards = __esm({
       "Layout (bbox)": "\uB808\uC774\uC544\uC6C3 (bbox)",
       "Turbo Mode": "\uD130\uBCF4 \uBAA8\uB4DC",
       "Steps (Turbo)": "\uC2A4\uD15D (\uD130\uBCF4)",
+      "Steps with this LoRA": "\uC774 LoRA\uC758 \uC2A4\uD15D \uC218",
+      "turbotime LoRA": "turbotime LoRA",
+      "Turbo LoRA \u2014 EDIT": "\uD130\uBCF4 LoRA \u2014 \uD3B8\uC9D1",
+      "While Turbo Mode is on, the step field of the card shows and uses this count.": "\uD130\uBCF4 \uBAA8\uB4DC\uAC00 \uCF1C\uC838 \uC788\uB294 \uB3D9\uC548 \uCE74\uB4DC\uC758 \uC2A4\uD15D \uCE78\uC5D0 \uC774 \uAC12\uC774 \uBCF4\uC774\uACE0 \uC0AC\uC6A9\uB429\uB2C8\uB2E4.",
       "Magic Prompt rewrites the prompt": "\uB9E4\uC9C1 \uD504\uB86C\uD504\uD2B8\uAC00 \uD504\uB86C\uD504\uD2B8\uB97C \uB2E4\uC2DC \uC500",
       "needs a text-to-image turbo LoRA in Settings": "\uC124\uC815\uC5D0\uC11C T2I \uD130\uBCF4 LoRA\uAC00 \uC788\uC5B4\uC57C \uD568",
       "2 steps, turbotime LoRA": "2\uC2A4\uD15D, turbotime LoRA",
@@ -8561,7 +8623,7 @@ function t2iSampling(g, state) {
   let model = userLoras(g, state);
   if (!(state.turboT2I && isSet(state.turboLoraT2I))) return { model, steps: state.steps ?? 12 };
   g["IG:turbo"] = { class_type: "LoraLoaderModelOnly", inputs: { model, lora_name: state.turboLoraT2I, strength_model: 1 } };
-  return { model: ["IG:turbo", 0], steps: state.turboStepsT2I ?? 4 };
+  return { model: ["IG:turbo", 0], steps: state.turboStepsT2I || 4 };
 }
 function userLoras(g, state) {
   let out = ["IG:unet", 0];
@@ -8637,7 +8699,7 @@ function buildEditGraph(state) {
     g["IG:turbo"] = { class_type: "LoraLoaderModelOnly", inputs: { model, lora_name: state.turboLora, strength_model: 1 } };
     model = ["IG:turbo", 0];
   }
-  let out = sample(g, state, { model, conditioning: ["IG:ref", 0], latent: ["IG:ref", 2], steps: state.turbo ? 2 : state.editSteps ?? 12, width, height });
+  let out = sample(g, state, { model, conditioning: ["IG:ref", 0], latent: ["IG:ref", 2], steps: state.turbo ? state.turboSteps || 2 : state.editSteps || 12, width, height });
   if (state.snapback) {
     g["IG:snap"] = { class_type: "Ideogram46Snapback", inputs: {
       image: out,
@@ -8734,6 +8796,7 @@ async function igState(mode, p, prompt, files, loras2, seed2) {
     editImage: files[0] ?? null,
     editRefs: files.slice(1, 4),
     turbo: !!p.ig_turbo,
+    turboSteps: Number(p.turbo_steps) || 2,
     editSteps: Number(p.ig_steps) || 12,
     snapback: p.snapback !== false,
     snapThreshold: Number(p.snap_threshold ?? 15),
@@ -13162,7 +13225,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.55.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.56.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

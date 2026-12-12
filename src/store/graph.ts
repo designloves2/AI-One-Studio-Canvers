@@ -5,6 +5,7 @@ import { byId, compatible, defaultParams, engineFor } from '../registry';
 import { uid } from '../backend/comfy';
 import { useSettings } from './settings';
 import { saveTurboPick } from '../backend/turboMemory';
+import { syncTurboSteps } from './turboSteps';
 
 export type AppMode = 'director' | 'canvas' | 'simple';
 export type PanelId = null | 'projects' | 'director' | 'canvases' | 'nodes' | 'decks' | 'assets' | 'library' | 'live' | 'settings' | 'models';
@@ -366,7 +367,9 @@ function rememberedTurbo(): Record<string, string> {
 }
 
 // whichever way a Turbo card appears (menu, deck, Live Canvas, load), an empty LoRA is filled with the last pick
-useGraph.subscribe((s) => { const f = fillTurbo(s.nodes); if (f !== s.nodes) useGraph.setState({ nodes: f }); });
+useGraph.subscribe((s) => { const f = syncTurboSteps(fillTurbo(s.nodes)); if (f !== s.nodes) useGraph.setState({ nodes: f }); });
+// a Turbo LoRA or its step count changed in Settings
+useSettings.subscribe((s, prev) => { if (s.models !== prev.models) { const nodes = useGraph.getState().nodes; const f = syncTurboSteps(nodes); if (f !== nodes) useGraph.setState({ nodes: f }); } });
 
 // loading / clearing a canvas replaces nodes and edges - that must not count as an edit
 let quiet = false;

@@ -85,7 +85,8 @@ const ideogramEdit: EngineDef = {
   id: 'ideogram46-edit', label: 'Ideogram 4.6 — edit, up to 3 more references (local)', family: 'ideogram46',
   params: [
     toggle('auto_prompt', 'Auto Prompt', true, { note: 'Magic Prompt rewrites the prompt' }),
-    toggle('ig_turbo', 'Turbo Mode', true, { note: '2 steps, turbotime LoRA' }),
+    toggle('ig_turbo', 'Turbo Mode', true, { note: 'turbotime LoRA' }),
+    num('turbo_steps', 'Steps (Turbo)', 2, { when: (p) => !!p.ig_turbo }, 1, 100, 1),
     num('ig_steps', 'Steps', 12, { when: (p) => !p.ig_turbo }, 1, 100, 1),
     toggle('snapback', 'Snapback (keep unchanged areas)', true),
     num('snap_threshold', 'Threshold', 15, { when: (p) => p.snapback !== false }, 0, 255, 1), num('snap_blur', 'Blur', 8, { when: (p) => p.snapback !== false }, 0, 100, 1), num('snap_feather', 'Feather', 60, { when: (p) => p.snapback !== false }, 0, 500, 1),

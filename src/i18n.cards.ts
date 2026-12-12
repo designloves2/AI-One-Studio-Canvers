@@ -107,6 +107,8 @@ export const KO_CARDS: Record<string, string> = {
   'Layout (bbox)': '레이아웃 (bbox)',
   'Turbo Mode': '터보 모드',
   'Steps (Turbo)': '스텝 (터보)',
+  'Steps with this LoRA': '이 LoRA의 스텝 수', 'turbotime LoRA': 'turbotime LoRA', 'Turbo LoRA — EDIT': '터보 LoRA — 편집',
+  'While Turbo Mode is on, the step field of the card shows and uses this count.': '터보 모드가 켜져 있는 동안 카드의 스텝 칸에 이 값이 보이고 사용됩니다.',
   'Magic Prompt rewrites the prompt': '매직 프롬프트가 프롬프트를 다시 씀',
   'needs a text-to-image turbo LoRA in Settings': '설정에서 T2I 터보 LoRA가 있어야 함',
   '2 steps, turbotime LoRA': '2스텝, turbotime LoRA',
