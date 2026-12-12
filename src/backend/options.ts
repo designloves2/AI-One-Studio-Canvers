@@ -71,10 +71,14 @@ async function load(source: string): Promise<string[]> {
     const r = await getJson<{ models: string[] }>(`${FAMILIES.klein.prefix}/bgremoval_models`);
     return r.models?.length ? r.models : ['birefnet.safetensors'];
   }
-  if (source === 'kdmodels' || source === 'kdweights') {
-    const i = await objectInfo('LoadKandinskyImageSR'); const r = i?.LoadKandinskyImageSR?.input?.required;
-    const l = combo(source === 'kdmodels' ? r?.model : r?.transformer_weights) ?? [];
-    return ['none', ...l.filter((x) => !x.startsWith('(') && (source === 'kdmodels' || !/^(vae|transformer)[\\/]/.test(x)))];
+  if (source === 'kdmodels') {   // node v1.93.0: the files of ComfyUI-KandinskySR; the RunningHub ones are added when that is the backend
+    const i = await objectInfo('KandinskyImageSRLoader'); const l = combo(i?.KandinskyImageSRLoader?.input?.required?.model) ?? [];
+    const cloud = isCloud() || rhActive() ? ['kandinsky_image_sr_2.0_int8_convrot.safetensors', 'kandinsky_image_sr_2.0_bf16.safetensors'] : [];
+    return ['none', ...new Set([...l, ...cloud])];
+  }
+  if (source === 'kdvaes') {
+    const i = await objectInfo('VAELoader'); const l = combo(i?.VAELoader?.input?.required?.vae_name) ?? [];
+    return ['none', ...new Set([...l, ...(isCloud() || rhActive() ? ['ae.safetensors'] : [])])];
   }
   if (source === 'vosrmodels') { const i = await objectInfo('VOSR2ModelLoader'); return combo(i?.VOSR2ModelLoader?.input?.required?.model) ?? ['VOSR2']; }
   if (source === 'upscalers') {

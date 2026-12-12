@@ -9,6 +9,8 @@ import type { ParamDef, Primitive } from '../types';
 import { useSettings } from '../store/settings';
 import { refreshOptions, useOptions } from '../backend/options';
 import { t } from '../i18n';
+import { isCaption } from '../ideogram46/graph.js';
+import { koRead } from '../ideogram46/ko_view.js';
 
 /** where a long text field keeps its Korean view (the KO / EN button, node v1.49.0): the card's params and a setter */
 export interface Bil { id: string; params: Record<string, Primitive>; set(key: string, v: Primitive): void }
@@ -69,8 +71,17 @@ export function AutoText({ value: enValue, onChange: enChange, placeholder, rows
     bil.set(kk.newest, view);
   };
   const stale = !!(slots && field && fieldStale(slots, field, view));
+  // an Ideogram JSON caption is only read in Korean (node ko_view.js): translating it back would break the JSON
+  const [read, setRead] = useState<{ of: string; ko: string } | null>(null);
+  const reading = read && read.of === enValue ? read.ko : null;
   const toggle = async () => {
     if (!bil || !kk || !field || !slots || tbusy) return;
+    if (view === 'en' && isCaption(enValue)) {
+      if (reading !== null) { setRead(null); return; }
+      setTerr(''); setTbusy(true);
+      try { setRead({ of: enValue, ko: await koRead(enValue.trim()) }); } catch (e) { setTerr((e as Error).message); } finally { setTbusy(false); }
+      return;
+    }
     const next = view === 'ko' ? 'en' : 'ko'; setTerr('');
     try {
       if (fieldStale(slots, field, next)) { setTbusy(true); const o = { ...slots }; await whileTranslating(bil.id, field, next, async () => fieldFill(o, field, next, translateLlm(), { protect: await protectWords() })); bil.set(next === 'ko' ? kk.ko : field, String(o[next === 'ko' ? kk.ko : field])); bil.set(kk.newest, ''); }
@@ -116,8 +127,9 @@ export function AutoText({ value: enValue, onChange: enChange, placeholder, rows
   };
   return (
     <div className="mention-wrap">
-      {bil && field && <button type="button" ref={btn} className={`bil-btn nodrag ${stale ? 'stale' : ''}`} disabled={tbusy} onClick={() => void toggle()} title={view === 'ko' ? 'Korean view - click for the English text the model gets' : 'English text the model gets - click for the Korean view'}>{tbusy ? '…' : view === 'ko' ? '한' : 'EN'}{stale && !tbusy ? ' ↻' : ''}</button>}
+      {bil && field && <button type="button" ref={btn} className={`bil-btn nodrag ${stale ? 'stale' : ''}`} disabled={tbusy} onClick={() => void toggle()} title={view === 'ko' ? 'Korean view - click for the English text the model gets' : 'English text the model gets - click for the Korean view'}>{tbusy ? '…' : view === 'ko' || reading !== null ? '한' : 'EN'}{stale && !tbusy ? ' ↻' : ''}</button>}
       {terr && <div className="bil-err">{terr}</div>}
+      {reading !== null && <div className="ig-read nodrag nowheel">{reading}</div>}
       {bil && busyTo && <div className="bil-busy nodrag">{busyTo === 'ko' ? '⏳ 번역중 (한국어로)…' : '⏳ 번역중 (영어로)…'}</div>}
       <ImeTextarea ref={ref} className="nodrag nowheel" rows={rows} value={value} placeholder={placeholder} spellCheck={false}
         style={native ? ({ fieldSizing: 'content', minHeight: rows * 18, maxHeight: AUTO_MAX_H } as React.CSSProperties) : undefined}

@@ -21,6 +21,7 @@ import { runNode, stopNode, addImports, download } from '../engine/actions';
 import { importFile, enhanceInstruction } from '../engine/run';
 import { runLlm } from '../backend/llm';
 import { PromptTools, NoteTools } from './PromptTools';
+import { IdeogramLayout } from './IdeogramLayout';
 import { CameraBody } from './CameraBody';
 import { PairApply } from '../director/PairApply';
 import { useSensitive } from '../backend/sensitive';
@@ -478,6 +479,7 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
           {shown.map((p) => <Field key={p.id} def={p} value={node.params[p.id] ?? p.default} onChange={(v) => setParam(id, p.id, v)} bil={{ id, params: node.params, set: (k, v) => setParam(id, k, v) }} />)}
         </div>
       )}
+      {def.id === 'image-generate' && engine?.id === 'ideogram46' && <IdeogramLayout id={id} />}
       {def.id === 'prompt' && <MentionBar id={id} />}
       {def.id === 'prompt' && <PromptTools id={id} />}
       {def.id === 'prompt' && <PairApply id={id} />}

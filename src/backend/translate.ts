@@ -1,5 +1,6 @@
 // The one Korean <-> English model setting every TJ node shares (node v1.49.0, SPEC_RELAY_V1_49_0 section 1), and the
 // helpers the prompt fields use for the KO / EN button and the generate guard (section 2).
+import { isCaption } from '../ideogram46/graph.js';
 import { useSyncExternalStore } from 'react';
 import { getJson, postJson } from './http';
 import { runLlm } from './llm';
@@ -84,7 +85,7 @@ export async function ensureGraphEnglish(report?: (text: string) => void): Promi
   for (const n of useGraph.getState().nodes) {
     const def = byId.get(n.defId); if (!def) continue;
     // spoken lines in <d>..</d> stay in their own language (a Director prompt has Korean dialogue inside an English text): they are no reason to translate
-    for (const p of def.params) if (p.control.kind === 'text' && p.control.multiline && fieldNeedsEnglish({ ...n.params, [p.id]: String(n.params[p.id] ?? '').replace(/<d>[\s\S]*?<\/d>/g, '') }, p.id)) todo.push({ id: n.id, key: p.id });
+    for (const p of def.params) if (p.control.kind === 'text' && p.control.multiline && fieldNeedsEnglish({ ...n.params, [p.id]: String(n.params[p.id] ?? '').replace(/<d>[\s\S]*?<\/d>/g, '') }, p.id) && !isCaption(String(n.params[p.id] ?? ''))) todo.push({ id: n.id, key: p.id });
   }
   if (!todo.length) return;
   const llm = translateLlm(); const protect = await protectWords();

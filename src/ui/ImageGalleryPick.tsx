@@ -7,7 +7,7 @@ import { libFile, libThumb, listAssets, type LibAsset } from '../backend/assetli
 import { assetFromFile, uploadToInput } from '../backend/comfy';
 import { assetsNeed } from '../backend/installNeed';
 import { mediaKey, useSensitive } from '../backend/sensitive';
-import { getGalleryScoped, getUpscaleGallery, type GalleryItem } from '../backend/studio';
+import { getGalleryScoped, getIdeogramGallery, getUpscaleGallery, type GalleryItem } from '../backend/studio';
 import { useSettings } from '../store/settings';
 import { useT } from '../i18n';
 
@@ -27,7 +27,7 @@ export function GalleryImageButton({ onPick }: { onPick: (a: Asset) => void }) {
 }
 
 /** where the grid looks: generated pictures, or the Asset Library ('' = every category) */
-type View = { at: 'gallery' } | { at: 'upscale' } | { at: 'assets'; cat: string };
+type View = { at: 'gallery' } | { at: 'upscale' } | { at: 'ideogram' } | { at: 'assets'; cat: string };
 
 function Picker({ done }: { done: (a: Asset) => void }) {
   const T = useT();
@@ -41,6 +41,8 @@ function Picker({ done }: { done: (a: Asset) => void }) {
   const revealAll = useSensitive((st) => st.revealAll);
   const [ups, setUps] = useState<GalleryItem[]>([]);
   useEffect(() => { void getUpscaleGallery(0, 200).then((r) => setUps(r.images), () => {}); }, []);
+  const [igs, setIgs] = useState<GalleryItem[]>([]);
+  useEffect(() => { void getIdeogramGallery(0, 200).then((r) => setIgs(r.images), () => {}); }, []);
   const need = assetsNeed();
   const close = () => useImagePick.setState({ done: null });
   const more = async (offset: number) => {
@@ -84,6 +86,7 @@ function Picker({ done }: { done: (a: Asset) => void }) {
           <hr />
           <button className={on(view.at === 'gallery')} onClick={() => setView({ at: 'gallery' })}>🖼 {T('Gallery')}<em>{total || ''}</em></button>
           <button className={on(view.at === 'upscale')} onClick={() => setView({ at: 'upscale' })}>🔍 Upscale<em>{ups.length || ''}</em></button>
+          <button className={on(view.at === 'ideogram')} onClick={() => setView({ at: 'ideogram' })}>🖼 Ideogram 4.6<em>{igs.length || ''}</em></button>
         </nav>
         <div className="gp-main">
           <div className="asset-grid">
@@ -93,7 +96,7 @@ function Picker({ done }: { done: (a: Asset) => void }) {
                 <b>{a.name}</b>
               </div>
             ))}
-            {(view.at === 'gallery' || view.at === 'upscale') && (view.at === 'gallery' ? items : ups).map((it) => (
+            {(view.at === 'gallery' || view.at === 'upscale' || view.at === 'ideogram') && (view.at === 'gallery' ? items : view.at === 'ideogram' ? igs : ups).map((it) => (
               <div key={it.key ?? it.filename} className={`asset-tile${blur(mediaKey(it.filename, it.subfolder))}`} title={it.filename} onClick={() => { done(assetFromFile({ filename: it.filename, subfolder: it.subfolder, type: 'output' }, 'image')); close(); }}>
                 <img src={`/tj_shared/thumb?filename=${encodeURIComponent(it.filename)}&subfolder=${encodeURIComponent(it.subfolder)}&root=output&t=${Math.round(it.mtime || 0)}`} alt="" loading="lazy" />
               </div>

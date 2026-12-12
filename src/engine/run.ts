@@ -14,6 +14,11 @@ import { historyKeyOf, recordPrompt } from '../backend/promptHistory';
 import type { Asset, GraphEdge, GraphNode, NodeDef, Primitive } from '../types';
 import { byId, engineFor, paramsFor } from '../registry';
 import { assetFromFile, clearPlan, ensureInput, fetchBlob, recoverPrompt, runPrompt, takeResume, uid, uploadToInput, writePlan } from '../backend/comfy';
+import { buildEditGraph, igCheck, igEnhance, igState, isCaption } from '../backend/ideogram46';
+import { buildT2IGraph } from '../ideogram46/graph.js';
+import { markMachine } from '../backend/promptHistory';
+import { putEnglish } from '../backend/translate';
+import { useGraph } from '../store/graph';
 import { buildImageGraph, type ImageJob, type ImageMode, type MossBox } from '../backend/imageGen';
 import { FAMILIES, pickModels, type Family } from '../backend/studio';
 import { runLlm } from '../backend/llm';
@@ -141,7 +146,7 @@ export async function executeGraph(g: GraphLike, targetId: string, hooks: Hooks,
       if (usesLocal()) { await loadComfy(); if (usesLocal()) throw new Error(t('The local backend is not connected, so this was not run.')); }
       if (heavy || def.kind === 'edit') hooks.start?.(node.id);
       // in the server's cloud mode every graph already goes through the server
-      if (def.kind === 'generate' && !isCloud() && backendOf(node.params[BACKEND_PARAM]) === 'rh' && !engineLocal(engineFor(def, node.engineId)?.id, true)) rhRuns.add(signal); else rhRuns.delete(signal);   // Kandinsky upscale runs here
+      if (def.kind === 'generate' && !isCloud() && backendOf(node.params[BACKEND_PARAM]) === 'rh' && !engineLocal(engineFor(def, node.engineId)?.id, true)) rhRuns.add(signal); else rhRuns.delete(signal);
       if (isH3Card(def.id, node.engineId) && node.params[GPU_PARAM] === 'plus' && backendOf(node.params[BACKEND_PARAM]) === 'rh') rhPlus.add(signal); else rhPlus.delete(signal);
       const assets = await RUNNERS[def.id]?.(ctx) ?? [];
       local.set(node.id, assets.length || def.kind === 'generate' ? assets : node.results);
@@ -183,6 +188,8 @@ async function runGraph(c: Ctx, graph: Record<string, unknown>, previewKey?: str
   return [...audios, ...files.map((f) => (VIDEO_EXT.test(f.filename) ? assetFromFile(f, 'video', 'video') : assetFromFile(f, 'image', 'image')))];
 }
 
+const KD_CLOUD_MODEL = 'kandinsky_image_sr_2.0_int8_convrot.safetensors', KD_VAE = 'ae.safetensors';
+
 /** node v1.92.0 UPSCALE tab (web/upscale/studio_upscale.js): the same graphs, save prefix, saved settings and error texts */
 async function upscaleTab(c: Ctx, src: Asset): Promise<Asset[]> {
   const p = c.p; const method = c.engineId === 'vosr' || c.engineId === 'seedvr2' ? c.engineId : 'kandinsky';
@@ -191,16 +198,20 @@ async function upscaleTab(c: Ctx, src: Asset): Promise<Asset[]> {
   const save = { class_type: 'SaveImage', inputs: { images: ['UP:run', 0], filename_prefix: 'one_upscale/UP' } };
   const load = (file: string) => ({ class_type: 'LoadImage', inputs: { image: file } });
   if (method === 'kandinsky') {
-    // only fill an empty field, and only when there is exactly one file to choose
-    const only = async (v: string, source: string) => { if (v && v !== 'none') return v; const l = (await loadOptions(source)).filter((x) => x !== 'none'); return l.length === 1 ? l[0] : ''; };
-    const model = await only(str(p.kd_model), 'kdmodels'); const weights = await only(str(p.kd_weights), 'kdweights');
-    if (!model) throw new Error('Kandinsky 모델 폴더를 선택하세요 (models/kandinsky_imagesr).');
-    if (!weights) throw new Error('Kandinsky transformer 파일을 선택하세요.');
-    set = { kdModel: model, kdWeights: weights, kdScale: str(p.kd_scale, 'x2'), kdCreativity: num(p.kd_creativity, 4) };
+    // node v1.93.0: ComfyUI-KandinskySR; on RunningHub nothing has to be installed here, the same file names exist there
+    const rh = isCloud() || (!!c.signal && rhRuns.has(c.signal));
+    const list = async (source: string) => (await loadOptions(source)).filter((x) => x !== 'none');
+    let model = str(p.kd_model); if (!model.endsWith('.safetensors')) model = '';   // a value saved by the earlier node (a bundle folder) is not a model file
+    if (!model) { const l = await list('kdmodels'); model = l.length === 1 ? l[0] : rh ? KD_CLOUD_MODEL : ''; }
+    let vae = str(p.kd_vae); if (!vae || vae === 'none') vae = rh || (await list('kdvaes')).includes(KD_VAE) ? KD_VAE : '';
+    if (!model) throw new Error('Kandinsky 모델 파일을 선택하세요 (models/diffusion_models/kandinsky-sr).');
+    if (!vae) throw new Error('Kandinsky VAE(ae.safetensors)를 선택하세요.');
+    set = { kdModel: model, kdVae: vae, kdScale: str(p.kd_scale) === 'x4' ? 'x4' : 'x2', kdCreativity: num(p.kd_creativity, 4) };
     graph = (file) => ({
       'UP:load': load(file),
-      'UP:model': { class_type: 'LoadKandinskyImageSR', inputs: { model, transformer_weights: weights, compile_vae_decoder: false, compile_vae_encoder: false, compile_dit: false, attention: 'native' } },
-      'UP:run': { class_type: 'KandinskyImageSRUpscale', inputs: { imagesr_model: ['UP:model', 0], image: ['UP:load', 0], scale: set.kdScale, creativity: set.kdCreativity } },
+      'UP:model': { class_type: 'KandinskyImageSRLoader', inputs: { model } },
+      'UP:vae': { class_type: 'VAELoader', inputs: { vae_name: vae } },
+      'UP:run': { class_type: 'KandinskyImageSRUpscale', inputs: { model: ['UP:model', 0], vae: ['UP:vae', 0], image: ['UP:load', 0], scale: set.kdScale === 'x4' ? '4x' : '2x', creativity: set.kdCreativity, tile_batch_size: 1, kernels: 'fast' } },
       'UP:save': save,
     });
   } else if (method === 'vosr') {
@@ -243,12 +254,53 @@ async function upscaleTab(c: Ctx, src: Asset): Promise<Asset[]> {
   return assets;
 }
 
+/** Ideogram 4.6 (node one_node_ideogram46.js Generate): Auto Prompt writes first and its JSON stays in the prompt box; on RunningHub it runs inside the graph. */
+async function ideogramRun(c: Ctx, mode: 't2i' | 'edit'): Promise<Asset[]> {
+  const p = c.p;
+  const seedIn = c.inputs('seed_in')[0];
+  const seedParam = seedIn ? num(seedIn.text, -1) : num(p.seed, -1);
+  const seed = seedParam < 0 ? Math.floor(Math.random() * 1e15) : seedParam;
+  const imgs = c.inputs('image');
+  if (mode === 'edit' && !imgs.length) throw new Error('No source image uploaded for EDIT.');
+  const files: string[] = [];
+  if (mode === 'edit') for (const a of imgs.slice(0, 4)) files.push(await ensureInput(a));
+  const loras = [...[1, 2, 3].map((n) => ({ name: str(p[`ig_lora${n}`], 'none'), strength: num(p[`ig_lora${n}_strength`], 1) })), ...cardLoras(c)];
+  const own = String(c.text('prompt') || c.text('text') || (c.inputs('prompt').length ? '' : p.ig_prompt ?? '')).trim();
+  const boxed = mode === 't2i' && !!p.ig_layout && String(p.ig_boxes || '[]') !== '[]';
+  if (own && !isCaption(own)) void recordPrompt('ideogram46', own, mode);
+  const cam = await withCamera(c.inputs('prompt'), c.text('prompt'), own, mode === 'edit');
+  let prompt = cam.prompt;
+  const rh = isCloud() || backendOf(p[BACKEND_PARAM]) === 'rh';
+  if (p.auto_prompt && !boxed && prompt && !isCaption(prompt) && !rh) {
+    c.progress(1, 'Writing prompt…');
+    prompt = await igEnhance({ mode, params: p, text: prompt, images: imgs, signal: c.signal });
+    void markMachine('ideogram46', prompt);
+    // the JSON stays in the prompt card's box when that box is exactly what was written from
+    const { nodes, edges } = useGraph.getState();
+    const edge = edges.find((e) => e.target === c.node.id && e.targetHandle === 'prompt');
+    const src = edge && nodes.find((n) => n.id === edge.source && n.defId === 'prompt');
+    if (src && String(src.params.text ?? '').trim() === c.text('prompt').trim()) putEnglish(src.id, 'text', prompt);
+  }
+  const state = await igState(mode, p, prompt, files, loras, seed);
+  let graph: Record<string, any> = {};
+  igCheck(() => { graph = mode === 'edit' ? buildEditGraph(state) : buildT2IGraph(state); });
+  const out = await runGraph(c, graph);
+  for (const a of out) {
+    if (!a.file) continue;
+    const meta = { ...state, mode, ...(cam.record || {}) };
+    await postJson('/ideogram46_one/save_meta', { filename: a.file.filename, subfolder: a.file.subfolder || '', meta }).catch(() => {});
+    if (cam.record) a.meta = { ...a.meta, ...cam.record };
+  }
+  return out;
+}
+
 function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
   return async (c) => {
     const eng = engineFor(c.def, c.engineId)!;
     const family = eng.family as Family;
     const m = mode(c);
     const p = c.p;
+    if (family === 'ideogram46') return ideogramRun(c, c.def.id === 'image-edit' ? 'edit' : 't2i');
     const settings = useSettings.getState();
     const seedIn = c.inputs('seed_in')[0];
     const seedParam = seedIn ? num(seedIn.text, -1) : num(p.seed, -1);
@@ -698,7 +750,7 @@ const RUNNERS: Record<string, Runner> = {
   'krea2-identity': imageRunner(() => 'identity'),
   'anima-control': imageRunner(() => 'animactrl'),
   'face-redraw': imageRunner(() => 'facedraw'),
-  'image-edit': imageRunner((c) => (c.engineId === 'moss-depth' ? 'mossdepth' : c.engineId === 'moss-edit' ? 'mossedit' : c.engineId === 'klein-edit' || c.engineId === 'qwen-edit' || c.engineId === 'qwen21-edit' || !c.engineId ? 'edit' : 'i2i')),
+  'image-edit': imageRunner((c) => (c.engineId === 'moss-depth' ? 'mossdepth' : c.engineId === 'moss-edit' ? 'mossedit' : c.engineId === 'klein-edit' || c.engineId === 'qwen-edit' || c.engineId === 'qwen21-edit' || c.engineId === 'ideogram46-edit' || !c.engineId ? 'edit' : 'i2i')),
   inpaint: imageRunner(() => 'inpaint'),
   outpaint: imageRunner(() => 'outpaint'),
   'face-swap': imageRunner(() => 'faceswap'),

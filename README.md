@@ -158,3 +158,7 @@ npm run mock       # GPU 없이 UI 시험용 가짜 ComfyUI (:8188)
 
 ## 라이선스
 GPL-3.0 (LICENSE, NOTICE.md 참고).
+
+## Ideogram 4.6
+
+이미지 생성·편집 카드에서 Ideogram 4.6 을 쓸 수 있습니다. 모델 가중치는 Ideogram 의 **Ideogram 4.6 Non-Commercial** 라이선스(비상업용)이며 이 저장소에 포함되지 않습니다.

@@ -1,7 +1,7 @@
 // Client for the routes that ComfyUI-TJ_NODE_STUDIO_ONE adds to ComfyUI.
 import { getJson, postJson } from './http';
 
-export type Family = 'klein' | 'zimage' | 'krea2' | 'sdxl' | 'anima' | 'qwen' | 'qwen21' | 'moss';
+export type Family = 'klein' | 'zimage' | 'krea2' | 'sdxl' | 'anima' | 'qwen' | 'qwen21' | 'moss' | 'ideogram46';
 
 export const FAMILIES: Record<Family, { prefix: string; label: string; match: RegExp }> = {
   klein: { prefix: '/flux_klein', label: 'Flux.2 Klein', match: /klein/i },
@@ -9,6 +9,7 @@ export const FAMILIES: Record<Family, { prefix: string; label: string; match: Re
   krea2: { prefix: '/krea2_one', label: 'Krea 2', match: /krea/i },
   qwen: { prefix: '/qwen2511_one', label: 'Qwen Image Edit 2511', match: /qwen.*(image|edit)/i },
   qwen21: { prefix: '/qwenimage21_one', label: 'Qwen Image 2.1', match: /qwen.*(image|2\.?1)/i },
+  ideogram46: { prefix: '/ideogram46_one', label: 'Ideogram 4.6', match: /ideogram_4\.6/i },
   anima: { prefix: '/anima_one', label: 'Anima', match: /anima/i },
   moss: { prefix: '/moss_one', label: 'Moss Image', match: /moss/i },
   sdxl: { prefix: '/sdxl_one', label: 'SDXL', match: /xl|juggernaut|pony|illustrious/i },
@@ -59,6 +60,11 @@ export async function getGalleryScoped(f: Family, subfolder: string, offset = 0,
   return { images: out.slice(offset, offset + limit), total: raw >= total ? out.length : Math.max(out.length, offset + limit + 1) };
 }
 
+/** node v1.94.0: Ideogram 4.6 pictures have their own folder and routes */
+export const IDEOGRAM_FOLDER = 'one_ideogram46';
+export const getIdeogramGallery = (offset = 0, limit = 40): Promise<{ images: GalleryItem[]; total: number }> =>
+  getJson(`/ideogram46_one/gallery?subfolder=${IDEOGRAM_FOLDER}&offset=${offset}&limit=${limit}&favonly=0`);
+
 /** node v1.92.0: upscaled pictures have their own folder and routes */
 export const UPSCALE_FOLDER = 'one_upscale';
 export const getUpscaleGallery = (offset = 0, limit = 40): Promise<{ images: GalleryItem[]; total: number }> =>
@@ -91,6 +97,14 @@ export const copyToInput = (f: Family, filename: string, subfolder: string, type
 /** Resolve the model files to use for a family: user override → STUDIO_ONE's saved choice (if installed) → best name match. */
 export async function pickModels(f: Family, override?: { model?: string; textEncoder?: string; vae?: string }) {
   const [lists, cfg] = await Promise.all([getModels(f).catch(() => null), getConfig(f).catch(() => ({} as Record<string, any>))]);
+  if (f === 'ideogram46') {   // only the official 4.6 files: other Ideogram / Qwen files fail in the sampler
+    const one = (given: string | undefined, saved: string | undefined, list: string[] | undefined, re: RegExp) => given || (saved && (!list?.length || list.includes(saved)) ? saved : list?.find((x) => re.test(x)) ?? '');
+    return {
+      model: one(override?.model, cfg.selected_model, lists?.diffusion_models, /ideogram_4\.6_int8_convrot/i),
+      textEncoder: one(override?.textEncoder, cfg.selected_text_encoder, lists?.text_encoders, /qwen3vl_8b_int8_convrot/i),
+      vae: one(override?.vae, cfg.selected_vae, lists?.vaes, /flux2-vae/i), negative: '', suffix: '', lists,
+    };
+  }
   const real = (a?: string[]) => (a ?? []).filter((x) => x && x !== 'none');
   const pick = (given: string | undefined, saved: string | undefined, list: string[] | undefined, re?: RegExp) => {
     const have = real(list);

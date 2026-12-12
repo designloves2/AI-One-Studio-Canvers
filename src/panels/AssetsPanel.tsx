@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { askConfirm } from '../ui/dialog';
-import { getGalleryScoped, getVideoGallery, getUpscaleGallery, deleteOutput, deleteUpscale, upscaleLine, UPSCALE_FOLDER, type GalleryItem } from '../backend/studio';
+import { getGalleryScoped, getVideoGallery, getUpscaleGallery, getIdeogramGallery, IDEOGRAM_FOLDER, deleteOutput, deleteUpscale, upscaleLine, UPSCALE_FOLDER, type GalleryItem } from '../backend/studio';
 import { viewUrl, uid } from '../backend/comfy';
 import { useSettings } from '../store/settings';
 import { useGraph } from '../store/graph';
@@ -15,7 +15,7 @@ export function AssetsPanel() {
   const [total, setTotal] = useState(0);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [kind, setKind] = useState<'image' | 'video' | 'upscale'>('image');
+  const [kind, setKind] = useState<'image' | 'video' | 'upscale' | 'ideogram'>('image');
   const [line, setLine] = useState('');
   const [zoom, setZoom] = useState<GalleryItem | null>(null);
   const clickTimer = useRef<number>();
@@ -27,7 +27,7 @@ export function AssetsPanel() {
   const load = async (offset = 0) => {
     setBusy(true); setErr('');
     try {
-      const r = kind === 'upscale' ? await getUpscaleGallery(offset, 40) : kind === 'video' ? await getVideoGallery(sub, offset, 40) : await getGalleryScoped('klein', sub, offset, 40);
+      const r = kind === 'upscale' ? await getUpscaleGallery(offset, 40) : kind === 'video' ? await getVideoGallery(sub, offset, 40) : kind === 'ideogram' ? await getIdeogramGallery(offset, 40) : await getGalleryScoped('klein', sub, offset, 40);
       setItems((p) => (offset ? [...p, ...r.images] : r.images)); setTotal(r.total);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
@@ -75,8 +75,8 @@ export function AssetsPanel() {
           </div>
         </div>
       )}
-      <div className="gal-tabs"><button className={kind === 'image' ? 'on' : ''} onClick={() => setKind('image')}>{T('Images')}</button><button className={kind === 'video' ? 'on' : ''} onClick={() => setKind('video')}>{T('Video clips')}</button><button className={kind === 'upscale' ? 'on' : ''} onClick={() => setKind('upscale')}>Upscale</button></div>
-      <div className="panel-row"><b>{kind === 'upscale' ? UPSCALE_FOLDER : sub}</b><span className="muted">{total}</span><span className="spacer" />{selectMode && selected.size > 0 && <button className="btn danger" onClick={() => void deleteSelected()} disabled={deleting}>{T('Delete')} {selected.size}</button>}<button className={`btn${selectMode ? ' on' : ''}`} onClick={toggleSelectMode}>{selectMode ? `${selected.size} ${T('Selected')}` : T('Select')}</button><button className="btn" title={T(revealAll ? 'Hide the hidden items again' : 'Temporarily show every hidden item')} onClick={() => useSensitive.getState().setRevealAll(!revealAll)}>{revealAll ? '🙈' : '👁'}</button><button className="btn" onClick={() => void load()} disabled={busy}>↻</button></div>
+      <div className="gal-tabs"><button className={kind === 'image' ? 'on' : ''} onClick={() => setKind('image')}>{T('Images')}</button><button className={kind === 'video' ? 'on' : ''} onClick={() => setKind('video')}>{T('Video clips')}</button><button className={kind === 'upscale' ? 'on' : ''} onClick={() => setKind('upscale')}>Upscale</button><button className={kind === 'ideogram' ? 'on' : ''} onClick={() => setKind('ideogram')}>Ideogram 4.6</button></div>
+      <div className="panel-row"><b>{kind === 'upscale' ? UPSCALE_FOLDER : kind === 'ideogram' ? IDEOGRAM_FOLDER : sub}</b><span className="muted">{total}</span><span className="spacer" />{selectMode && selected.size > 0 && <button className="btn danger" onClick={() => void deleteSelected()} disabled={deleting}>{T('Delete')} {selected.size}</button>}<button className={`btn${selectMode ? ' on' : ''}`} onClick={toggleSelectMode}>{selectMode ? `${selected.size} ${T('Selected')}` : T('Select')}</button><button className="btn" title={T(revealAll ? 'Hide the hidden items again' : 'Temporarily show every hidden item')} onClick={() => useSensitive.getState().setRevealAll(!revealAll)}>{revealAll ? '🙈' : '👁'}</button><button className="btn" onClick={() => void load()} disabled={busy}>↻</button></div>
       {err && <p className="status bad">{err}</p>}
       <div className="thumbs">
         {items.map((it) => {

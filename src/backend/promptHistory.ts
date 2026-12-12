@@ -12,7 +12,7 @@ export function historyKeyOf(defId: string, engineId?: string): string {
   if (eng?.family === 'ltx25') return 'ltx25';
   const f = eng?.family;
   if (f === 'qwen') return 'qwen2511';
-  return f && ['krea2', 'zimage', 'klein', 'sdxl', 'anima', 'moss', 'qwen21'].includes(f) ? f : '';
+  return f && ['krea2', 'zimage', 'klein', 'sdxl', 'anima', 'moss', 'qwen21', 'ideogram46'].includes(f) ? f : '';
 }
 
 /** A prompt card has no tool of its own: use the tool it feeds, else one shared list. */

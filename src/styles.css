@@ -896,3 +896,5 @@ button.save-state.dirty { cursor: pointer; } button.save-state.dirty:hover { bac
 .dlg.rhkey { border-color: #ffb347; width: min(380px, 92vw); display: flex; flex-direction: column; gap: 12px; } .dlg.rhkey p { margin: 0; } .dlg.rhkey label { display: flex; flex-direction: column; gap: 4px; } .dlg.rhkey input { margin: 0; }
 .compare-tags { display: flex; justify-content: space-between; font-size: 11px; opacity: .75; }
 .compare .pager { position: static; transform: none; width: max-content; margin: 4px auto 0; }
+.ig-read { position: absolute; inset: 0; overflow-y: auto; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; user-select: text; background: #14161c; border: 1px solid #7612DA; border-radius: 6px; padding: 7px 40px 7px 7px; font-size: 12px; z-index: 1; }
+.mention-wrap > .bil-btn { z-index: 2; }

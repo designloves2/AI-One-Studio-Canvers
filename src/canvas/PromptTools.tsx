@@ -13,8 +13,10 @@ import { historyKeyOf, markMachine, recordPrompt, unmark, PROMPT_FALLBACK_KEY } 
 import { openHistory } from '../ui/prompt_history.js';
 import { byId } from '../registry';
 import { useT } from '../i18n';
+import { igEnhance } from '../backend/ideogram46';
+import { paramsFor } from '../registry';
 
-const POOLS: Record<string, string> = { krea2: 'krea2', zimage: 'zimage', klein: 'klein', sdxl: 'sdxl', anima: 'anima', moss: 'moss', qwen21: 'qwen21', qwen2511: 'qwen2511' };
+const POOLS: Record<string, string> = { krea2: 'krea2', zimage: 'zimage', klein: 'klein', sdxl: 'sdxl', anima: 'anima', moss: 'moss', ideogram46: 'ideogram46', qwen21: 'qwen21', qwen2511: 'qwen2511' };
 
 export function PromptTools({ id }: { id: string }) {
   const T = useT();
@@ -64,6 +66,19 @@ export function PromptTools({ id }: { id: string }) {
     const cur = current();
     keep(cur, 'Enhance');
     const hasImages = downstreamImages(id).images.length > 0;
+    if (target === 'ideogram46') {   // node v1.94.0: the model's own Magic Prompt, never the LLM backends
+      if (!cur.trim()) { setErr('Nothing to enhance yet — write a prompt first.'); return; }
+      const { nodes, edges } = useGraph.getState();
+      const card = edges.filter((e) => e.source === id).map((e) => nodes.find((n) => n.id === e.target)).find((n) => n && historyKeyOf(n.defId, n.engineId) === 'ideogram46')!;
+      const def = byId.get(card.defId)!;
+      const params = { ...Object.fromEntries(paramsFor(def, card.engineId).map((d) => [d.id, d.default])), ...card.params };
+      await withBusy('Magic Prompt is writing…', async () => {
+        const cam = await cameraForLlm(id);
+        const out = await igEnhance({ mode: card.defId === 'image-edit' ? 'edit' : 't2i', params, text: [cur, cam.sentence].filter(Boolean).join('\n\n'), images: downstreamImages(id).images.map((x) => x.asset) });
+        setPrev(cur); putEnglish(id, 'text', out); cam.mark(out); result(out);
+      });
+      return;
+    }
     if (!hasImages && !cur.trim()) { setErr('Nothing to enhance yet — write a prompt first.'); return; }
     await withBusy('Prompt: Enhance…', async () => {
       const style = styleOf(id, useGraph.getState().nodes.find((n) => n.id === id)!.params);
@@ -94,14 +109,14 @@ export function PromptTools({ id }: { id: string }) {
       <div className="enhance-row">
         <button className="btn" title={T('Prompts you typed before (not the LLM results)')} onClick={() => void openHistory(histKey, { onPick: (text: string) => { unmark(histKey, text); putEnglish(id, 'text', text); void fillKoLater(id, 'text'); } })}>🕘 {T('History')}</button>
         <button className="btn" disabled={busy} onClick={() => void enhance()}>{busy ? '…' : '✨ ' + T('Prompt Enhance')}</button>
-        <button className="btn" disabled={busy} onClick={() => void refine()}>✎ {T('Refine')}</button>
-        <button className={`btn${open ? ' active' : ''}`} title={T('Prompt options')} onClick={() => setOpen(!open)}>⚙</button>
+        {target !== 'ideogram46' && <button className="btn" disabled={busy} onClick={() => void refine()}>✎ {T('Refine')}</button>}
+        {target !== 'ideogram46' && <button className={`btn${open ? ' active' : ''}`} title={T('Prompt options')} onClick={() => setOpen(!open)}>⚙</button>}
         {pool && <button className="btn" disabled={busy} title={T('Save the current prompt into Prompt Preset')} onClick={() => void savePrompt()}>⌨️ Save Prompt</button>}
         {prev !== null && <button className="btn" onClick={() => { putEnglish(id, 'text', prev); if (p.cameraApplied) set('cameraApplied', ''); void fillKoLater(id, 'text'); setPrev(null); }}>{T('Restore')}</button>}
         {downstreamImages(id).images.length > 0 && <label className="switch-note" title={T('Use the existing text (merge the box with the images)')}><input type="checkbox" checked={useExisting} onChange={(e) => { setUseExisting(e.target.checked); try { localStorage.setItem('canvers.enhance_use_existing', e.target.checked ? '1' : '0'); } catch { /* not remembered */ } }} /> {T('Use the existing text (merge the box with the images)')}</label>}
         {err && <span className="error-inline">{err}</span>}
       </div>
-      {open && (
+      {open && target !== 'ideogram46' && (
         <div className="prompt-opts">
           <span className="field-label">{T('Write for')}</span>
           <select value={String(p.fmt ?? AUTO)} onChange={(e) => set('fmt', e.target.value)}>

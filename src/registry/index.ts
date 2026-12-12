@@ -62,6 +62,38 @@ const qwen21 = (id: string, label: string, extra: ParamDef[] = [], size = false)
   id, label, family: 'qwen21',
   params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(20, 1, 'euler'), negative, ...loras('qwen21'), num('batch', 'Batch', 1, { advanced: true }, 1, 4, 1), seed],
 });
+// Ideogram 4.6 (node v1.94.0 web/ideogram46): same defaults as core_ideogram46.js defaultState. The three turbo / Magic Prompt LoRAs are in Settings.
+const IG_RES = ['1184 × 1760 (2:3)', '1760 × 1184 (3:2)', '1440 × 1440 (1:1)', '1248 × 1664 (3:4)', '1664 × 1248 (4:3)', '1088 × 1920 (9:16)', '1920 × 1088 (16:9)', '1024 × 1024 (1:1)', '2048 × 2048 (1:1)', '2048 × 768 (21:9)', 'Custom'];
+const igLora = (n: number): ParamDef[] => [
+  dyn(`ig_lora${n}`, `LoRA ${n}`, 'loras:ideogram46', 'none', { advanced: true }),
+  slider(`ig_lora${n}_strength`, `LoRA ${n} strength`, 0, 2, 0.05, 1, { advanced: true, when: (p) => !!p[`ig_lora${n}`] && p[`ig_lora${n}`] !== 'none' }),
+];
+const igCommon: ParamDef[] = [dyn('ig_sampler', 'Sampler', 'samplers', 'euler', { advanced: true }), slider('temperature', 'Magic Prompt temperature', 0, 2, 0.05, 0.7, { advanced: true }), ...igLora(1), ...igLora(2), ...igLora(3), seed];
+const ideogramT2I: EngineDef = {
+  id: 'ideogram46', label: 'Ideogram 4.6 (local)', family: 'ideogram46',
+  params: [
+    sel('resolution', 'Resolution', IG_RES, IG_RES[0]),
+    num('width', 'Width (px)', 1184, { when: (p) => p.resolution === 'Custom' }, 256, 4096, 32), num('height', 'Height (px)', 1760, { when: (p) => p.resolution === 'Custom' }, 256, 4096, 32),
+    toggle('auto_prompt', 'Auto Prompt', false, { note: 'Magic Prompt rewrites the prompt', when: (p) => !p.ig_layout }),
+    toggle('ig_turbo', 'Turbo Mode', false, { note: 'needs a text-to-image turbo LoRA in Settings' }),
+    num('turbo_steps', 'Steps (Turbo)', 4, { when: (p) => !!p.ig_turbo }, 1, 100, 1),
+    num('ig_steps', 'Steps', 12, { when: (p) => !p.ig_turbo }, 1, 100, 1),
+    ...igCommon,
+  ],
+};
+const ideogramEdit: EngineDef = {
+  id: 'ideogram46-edit', label: 'Ideogram 4.6 — edit, up to 3 more references (local)', family: 'ideogram46',
+  params: [
+    toggle('auto_prompt', 'Auto Prompt', true, { note: 'Magic Prompt rewrites the prompt' }),
+    toggle('ig_turbo', 'Turbo Mode', true, { note: '2 steps, turbotime LoRA' }),
+    num('ig_steps', 'Steps', 12, { when: (p) => !p.ig_turbo }, 1, 100, 1),
+    toggle('snapback', 'Snapback (keep unchanged areas)', true),
+    num('snap_threshold', 'Threshold', 15, { when: (p) => p.snapback !== false }, 0, 255, 1), num('snap_blur', 'Blur', 8, { when: (p) => p.snapback !== false }, 0, 100, 1), num('snap_feather', 'Feather', 60, { when: (p) => p.snapback !== false }, 0, 500, 1),
+    toggle('snap_shade', 'Shade match', true, { when: (p) => p.snapback !== false }),
+    ...igCommon,
+  ],
+};
+
 const moss = (id: string, label: string, extra: ParamDef[] = [], size = false): EngineDef => ({
   id, label, family: 'moss',
   params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(25, 2.5, 'er_sde'), { ...negative, default: 'nsfw, worst quality, bad anatomy, watermark, jpeg artifact' }, toggle('slg', 'Skip layer guidance', false, { note: 'layer 22', advanced: true }), ...loras('moss'), num('batch', 'Batch', 1, { advanced: true }, 1, 4, 1), seed],
@@ -140,6 +172,7 @@ export const REGISTRY: NodeDef[] = [
     engines: [
       { ...krea2('krea2', 'Krea 2 (local)', [], true), default: true },
       qwen21('qwen21', 'Qwen Image 2.1 (local)', [], true),
+      ideogramT2I,
       zimage('zimage', 'Z-Image Turbo (local)', [], true),
       klein('klein', 'Flux.2 Klein (local)', [], true),
       qwen('qwen', 'Qwen Image Edit 2511 (local)', [], true),
@@ -153,6 +186,7 @@ export const REGISTRY: NodeDef[] = [
     engines: [
       { ...klein('klein-edit', 'Flux.2 Klein — edit with references (local)'), default: true },
       qwen21('qwen21-edit', 'Qwen Image 2.1 — up to 10 references (local)'),
+      ideogramEdit,
       { ...qwen('qwen-edit', 'Qwen Image Edit 2511 — up to 3 references (local)') },
       klein('klein-i2i', 'Flux.2 Klein — img2img (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.75)]),
       zimage('zimage-i2i', 'Z-Image Turbo — img2img (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.75)]),
@@ -223,7 +257,7 @@ export const REGISTRY: NodeDef[] = [
     inputs: [P.imgIn(), P.seedIn()], outputs: [P.imgOut()], params: [],
     engines: [
       // node v1.92.0 UPSCALE tab: Kandinsky / VOSR / SeedVR2, same defaults (web/upscale/studio_upscale.js)
-      { id: 'kandinsky', label: 'Kandinsky (local)', family: 'core', default: true, params: [dyn('kd_model', 'Model folder', 'kdmodels', 'none'), dyn('kd_weights', 'Transformer', 'kdweights', 'none'), sel('kd_scale', 'Scale', ['x1', 'x2', 'x4'], 'x2'), slider('kd_creativity', 'Creativity (0–8)', 0, 8, 1, 4, { help: 'Low keeps the source as it is, high makes up new detail. Default 4.' })] },
+      { id: 'kandinsky', label: 'Kandinsky', family: 'core', default: true, params: [dyn('kd_model', 'Model', 'kdmodels', 'none'), dyn('kd_vae', 'VAE', 'kdvaes', 'none'), sel('kd_scale', 'Scale', ['x2', 'x4'], 'x2'), slider('kd_creativity', 'Creativity (0–8)', 0, 8, 1, 4, { help: 'Low keeps the source as it is, high makes up new detail. Default 4.' })] },
       { id: 'vosr', label: 'VOSR (local)', family: 'core', params: [dyn('vosr_model', 'Model', 'vosrmodels', 'VOSR2'), sel('vosr_dtype', 'Precision (dtype)', ['default', 'fp16', 'bf16'], 'default'), num('vosr_scale', 'Upscale (×)', 4, {}, 1, 16, 1), sel('vosr_color', 'Color Alignment', ['wavelet', 'adain', 'none'], 'wavelet'), num('vosr_tile', 'Tile Size', 512, { advanced: true }, 0, 4096, 64), num('vosr_overlap', 'Tile Overlap', 32, { advanced: true }, 0, 512, 8), num('vosr_vae_tile', 'VAE Tile Size', 1024, { advanced: true }, 0, 8192, 64), num('vosr_vae_overlap', 'VAE Tile Overlap', 32, { advanced: true }, 0, 512, 8), num('seed', 'Seed', 42, { advanced: true })] },
       { id: 'seedvr2', label: 'SeedVR2 (local)', family: 'core', params: [dyn('sv_dit', 'DiT model', 'seedvr2dit', 'none'), dyn('sv_vae', 'VAE model', 'seedvr2vae', 'none'), num('sv_res', 'Target resolution (short edge)', 2048, {}, 256, 8192, 64), num('sv_max', 'Max resolution', 4096, { advanced: true }, 512, 16384, 64), sel('sv_color', 'Colour correction', ['lab', 'wavelet', 'wavelet_adaptive', 'hsv', 'adain', 'none'], 'lab', { advanced: true }), sel('sv_offload', 'Offload device', ['cpu', 'none'], 'cpu', { advanced: true }), num('sv_swap', 'Blocks to swap', 0, { advanced: true }, 0, 36, 1), sel('sv_attn', 'Attention', ['sdpa', 'flash_attn_2', 'sageattn_2'], 'sdpa', { advanced: true }), num('sv_batch', 'Batch Size (4n+1)', 1, { advanced: true }, 1, 64, 4), slider('sv_in_noise', 'Input Noise Scale', 0, 1, 0.01, 0, { advanced: true }), slider('sv_lat_noise', 'Latent Noise Scale', 0, 1, 0.01, 0, { advanced: true }), num('seed', 'Seed', 42, { advanced: true })] },
       { id: 'esrgan', label: 'ESRGAN (SDXL)', family: 'core', params: [dyn('upscale_model', 'Model', 'upscalers', 'none'), slider('scale_by', 'Final scale', 0.25, 4, 0.25, 1, { advanced: true })] }],

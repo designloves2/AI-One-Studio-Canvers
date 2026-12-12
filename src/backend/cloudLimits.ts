@@ -14,7 +14,7 @@ const CARDS_OFF = new Set([
   'h3-speed', 'video-preview',   // H3 option cards (Skin Retouch, Film Grain, RefMod, Audio Lock run on this computer: installNeed.ts)
   'controlnet', 'krea2-control', 'face-redraw', 'anima-control', 'camera-angle',   // their model / LoRA / preprocessor lists are not on RunningHub
 ]);
-const ENGINES_OFF = new Set(['moss-depth', 'ltx25', 'h3lat', 'ltx', 'esrgan']);   // MoGe; LTX and latent upscales stay off; ESRGAN needs a local model list (the Upscale card runs SeedVR2 on RunningHub; VOSR runs on RunningHub too; Kandinsky runs on this computer: installNeed.ts)
+const ENGINES_OFF = new Set(['moss-depth', 'ltx25', 'h3lat', 'ltx', 'esrgan']);   // MoGe; LTX and latent upscales stay off; ESRGAN needs a local model list (the Upscale card runs SeedVR2 on RunningHub; VOSR runs on RunningHub too; Kandinsky runs on RunningHub too (node v1.93.0))
 
 export const cardOff = (defId: string, cloud = isCloud()): boolean => {
   const cat = byId.get(defId)?.category ?? '';
