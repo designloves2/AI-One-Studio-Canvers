@@ -6,6 +6,7 @@ import { getJson } from '../backend/http';
 import { buildH3LatGraph, h3LatFrames, h3SegmentPlan } from '../backend/h3Lat';
 import { clipLastFrame, copyToInput, deleteOutput, stitchClips } from '../backend/h3';
 import { buildRefineGraph } from '../backend/ltxRefine';
+import { previewFor } from '../backend/preview';
 import { buildPostGraph, type RtxSize } from '../backend/post';
 import { useSettings } from '../store/settings';
 import { need, num, str } from './util';
@@ -177,8 +178,9 @@ async function runLtxUpscaleCore(c: Ctx): Promise<Asset[]> {
   if (mode !== 'off' && info.total > 0) { const want = mode === 'seconds' ? Math.round(value * info.fps) : Math.ceil(info.total / value); pieces = Math.max(9, Math.floor((want - 1) / 8) * 8 + 1); }
   let result: { filename: string; subfolder: string };
   const runOne = async (extra: { skip?: number; cap?: number; anchor?: string }, label: string, pid?: { attach?: string; onQueued?: (id: string) => void }) => {
-    const g = await buildRefineGraph({ file, ...job, ...extra });
-    const res = await runPrompt(g.graph, { onProgress: (pct, l) => c.progress(pct, `${label} ${l ?? ''}`), signal: c.signal, ...pid });
+    const pv = await previewFor(c.node.id, 'taeltx2_3', false, true);   // the node's "LTX 2.5 Upscale — Live preview" settings
+    const g = await buildRefineGraph({ file, ...job, ...extra, preview: pv });
+    const res = await runPrompt(g.graph, { onProgress: (pct, l) => c.progress(pct, `${label} ${l ?? ''}`), signal: c.signal, previewKey: pv?.key, onPreview: c.preview, ...pid });
     const f = (res.raw[g.save]?.gifs ?? res.raw[g.save]?.images ?? res.raw[g.save]?.videos ?? [])[0];
     if (!f) throw new Error('ComfyUI returned no video');
     return { filename: f.filename as string, subfolder: (f.subfolder ?? '') as string };

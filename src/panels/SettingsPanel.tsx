@@ -14,7 +14,7 @@ import { askConfirm, notify } from '../ui/dialog';
 import { BACKENDS, resetSentKeys, connectCustom, fetchCatalog, loadServerSettings, runLlm, saveOpenRouter, saveServerSettings, type LlmCatalog } from '../backend/llm';
 import { systemStats } from '../backend/comfy';
 import { FAMILIES, clearStudioCache, getModels, pickModels, type Family, type ModelLists } from '../backend/studio';
-import { resetOptions } from '../backend/options';
+import { loadOptions, resetOptions } from '../backend/options';
 import { RhPick, type PickKind } from '../ui/RhSearch';
 import { useT } from '../i18n';
 import { getUseKo, setUseKo, saveTranslateConfig, seedTranslate, toTranslateConfig, translateLlm } from '../backend/translate';
@@ -445,12 +445,34 @@ function MusicModels() {
   );
 }
 
+/** node ONE STUDIO settings › Preview: read from and saved to the node's own config files (H3 and LTX upscale in the H3 one, LTX 2.5 in its own) */
+function PreviewSettings({ api, pre, tinies, title }: { api: 'minimax_h3_one' | 'ltx25_one'; pre: '' | 'ltx_'; tinies: string[]; title: string }) {
+  const T = useT();
+  const [cfg, setCfg] = useState<Record<string, any> | null>(null);
+  useEffect(() => { void getJson<Record<string, any>>(`/${api}/config`).then(setCfg).catch(() => undefined); }, [api]);
+  if (!cfg) return null;   // not read: nothing is shown, so nothing can be overwritten with defaults
+  const save = (key: string, v: unknown) => { setCfg((c) => ({ ...c, [key]: v })); void postJson(`/${api}/config`, { [key]: v }).catch((e) => notify(String(e.message ?? e))); };
+  const vaeKey = pre ? 'ltx_tiny_vae' : 'preview_tiny_vae';
+  const num = (k: string, label: string, d: number) => { const key = `${pre}preview_${k}`; return (
+    <Row key={key} label={T(label)}><input type="number" min={1} defaultValue={cfg[key] ?? d} onBlur={(e) => { const v = Math.max(1, Math.round(Number(e.target.value) || d)); e.target.value = String(v); if (v !== (cfg[key] ?? d)) save(key, v); }} /></Row>); };
+  return (
+    <>
+      <h4>{T(title)}</h4>
+      <Row label={T('Show live frames while sampling')}><input type="checkbox" checked={cfg[`${pre}preview_enabled`] !== false} onChange={(e) => save(`${pre}preview_enabled`, e.target.checked)} /></Row>
+      {num('frames', 'Preview frames', 8)}{num('fps', 'Preview FPS', 12)}{num('max_res', 'Max resolution', 512)}{num('quality', 'JPEG quality', 85)}
+      <Row label={T('Preview VAE (models/vae_approx)')}><select value={cfg[vaeKey] || 'none'} onChange={(e) => save(vaeKey, e.target.value === 'none' ? '' : e.target.value)}>{[...new Set(['none', ...tinies, cfg[vaeKey] || 'none'])].map((x) => <option key={x} value={x}>{x}</option>)}</select></Row>
+    </>
+  );
+}
+
 function VideoModels() {
   const T = useT();
   const video = useSettings((s) => s.video);
   const setVideo = useSettings((s) => s.setVideo);
   const [lists, setLists] = useState<Awaited<ReturnType<typeof import('../backend/ltx').ltxModelLists>> | null>(null);
   const [auto, setAuto] = useState<Record<string, string>>({});
+  const [tinies, setTinies] = useState<string[]>(['none']);
+  useEffect(() => { void loadOptions('tinyvaes').then(setTinies).catch(() => undefined); }, []);
   useEffect(() => {
     if (isCloud()) { void import('../backend/h3').then((h) => h.h3ModelLists()).then((l) => setLists(l as never)).catch(() => undefined); return; }
     void import('../backend/ltx').then(async (m) => { try { setLists(await m.ltxModelLists()); const a = await m.resolveLtxModels({}); const h = await (await import('../backend/h3')).resolveH3Models({}, 't2v'); const hr = await (await import('../backend/h3')).resolveH3Models({}, 'reference'); const hi = await import('../backend/h3Image'); const it = await hi.resolveH3ImageModels({}, false); const ir = await hi.resolveH3ImageModels({}, true); setAuto({ ltx_unet: a.unet, ltx_clip: a.clip, ltx_vae_video: a.vaeVideo, ltx_vae_audio: a.vaeAudio, ltx_upscaler: a.upscaler, h3_unet_fl: h.unet, h3_unet_ref: hr.unet, h3_clip: h.clip, h3_vae_video: h.vaeVideo, h3_vae_audio: h.vaeAudio, h3_img_unet_t2i: it.unet, h3_img_unet_ref2i: ir.unet, h3_img_clip: it.clip, h3_img_vae: it.vae }); } catch { /* no LTX routes */ } });
@@ -468,6 +490,8 @@ function VideoModels() {
       <h3>{T('Video models')}</h3>
       <SubAcc items={([['ltx', 'LTX 2.5', 'ltx_'], ['h3', 'MiniMax H3', 'h3_']] as [string, string, string][]).filter(([id]) => !isCloud() || id === 'h3').map(([id, label, pre]): [string, string, React.ReactNode] => [id, label, <>
         {rows.filter(([k]) => k.startsWith(pre) && (!isCloud() || ['h3_unet_ref', 'h3_clip', 'h3_vae_video', 'h3_vae_audio'].includes(k) || k.startsWith('h3_img_'))).map(([k, l, opts]) => <Row key={k} label={l}><Select value={video[k] ?? ''} onChange={(v) => setVideo(k, v)} kind={/unet/.test(k) ? 'UNET' : /clip/.test(k) ? 'text_encoders' : 'vaes'} options={opts ?? []} blank={isCloud() ? T(k === 'h3_img_clip' ? '(same as the H3 video choice)' : '(choose a model)') : `(auto${auto[k] ? ': ' + auto[k] : ''})`} /></Row>)}
+        {!isCloud() && (id === 'h3' ? <><PreviewSettings api="minimax_h3_one" pre="" tinies={tinies} title="Live preview (ModelPreviewOverrideKJ)" /><PreviewSettings api="minimax_h3_one" pre="ltx_" tinies={tinies} title="LTX 2.5 Upscale — Live preview" /></>
+          : <PreviewSettings api="ltx25_one" pre="" tinies={tinies} title="Live preview (ModelPreviewOverrideKJ)" />)}
       </>])} />
     </section>
   );

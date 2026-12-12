@@ -493,6 +493,7 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
       {def.id === 'video-preview' && (rt?.preview ? <PreviewMedia src={rt.preview} className="vp-img nodrag" /> : <div className="vp-empty">{T('The live video appears here while it is generated')}</div>)}
       {def.id === 'moss-bboxes' && <button className="btn nodrag open-painter" onClick={() => openBoxEditor(id)}>{T('Edit boxes')} ({boxCount(node.params.boxes)})</button>}
 
+      {running && rt?.preview && def.id !== 'video-preview' && <div className="live-own"><PreviewMedia src={rt.preview} className="vp-img nodrag" /></div>}
       {running && <div className="bar"><b style={{ width: `${Math.max(4, rt!.pct)}%` }} /><em>{rt!.label ?? `${rt!.pct}%`}</em></div>}
       {rt?.status === 'error' && <div className="error">{rt.error}</div>}
 

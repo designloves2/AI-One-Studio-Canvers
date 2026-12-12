@@ -27,7 +27,10 @@ export async function runNode(id: string): Promise<void> {
     await executeGraph({ nodes: s.nodes, edges: s.edges }, id, {
       start: (nid) => { runContext.set(ac.signal, { node: nid }); useGraph.getState().setRuntime(nid, { status: 'running', pct: 0, error: undefined }); },
       progress: (nid, pct, label) => useGraph.getState().setRuntime(nid, { status: 'running', pct, label }),
-      preview: (nid, u) => { const g = useGraph.getState(); for (const e of g.edges) if (e.source === nid && e.sourceHandle === 'preview') g.setRuntime(e.target, { preview: u }); },
+      preview: (nid, u) => {   // a wired preview card shows it; otherwise the card being generated does
+        const g = useGraph.getState(); const to = g.edges.filter((e) => e.source === nid && e.sourceHandle === 'preview').map((e) => e.target);
+        for (const t of to.length ? to : [nid]) g.setRuntime(t, { preview: u });
+      },
       done: (nid, assets, mode) => { const g = useGraph.getState(); g.setResults(nid, assets, mode); g.setRuntime(nid, { status: 'idle', pct: 100, label: undefined, preview: undefined }); },
       error: (nid, message) => useGraph.getState().setRuntime(nid, { status: 'error', error: message === 'cancelled' ? 'cancelled' : message }),
     }, ac.signal);

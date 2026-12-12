@@ -26,7 +26,7 @@ import { loadOptions, rhSeedvr2 } from '../backend/options';
 import { getJson } from '../backend/http';
 import { buildMusicGraph } from '../backend/music';
 import { buildLtxGraph, ltxSize } from '../backend/ltx';
-import { previewFor, type PreviewCfg } from '../backend/preview';
+import { addImagePreview, previewFor, type PreviewCfg } from '../backend/preview';
 import { buildH3Graph, h3Size, h3Frames, pickChainFrame, copyToInput, clipLastFrame, stitchClips, ONE_TAKE_OVERLAP_FRAMES, ONE_TAKE_OVERLAP_SEC } from '../backend/h3';
 import { parseWorkflow, setField, VIDEO_EXT } from '../backend/workflow';
 import { useSettings } from '../store/settings';
@@ -284,7 +284,7 @@ async function ideogramRun(c: Ctx, mode: 't2i' | 'edit'): Promise<Asset[]> {
   const state = await igState(mode, p, prompt, files, loras, seed);
   let graph: Record<string, any> = {};
   igCheck(() => { graph = mode === 'edit' ? buildEditGraph(state) : buildT2IGraph(state); });
-  const out = await runGraph(c, graph);
+  const out = await runGraph(c, graph, rh ? undefined : await addImagePreview(graph, c.node.id));
   for (const a of out) {
     if (!a.file) continue;
     const meta = { ...state, mode, ...(cam.record || {}) };
@@ -377,7 +377,8 @@ function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
     }
     const built = await buildImageGraph(job);
     c.progress(2, built.hint);
-    const out = await runGraph(c, built.graph);
+    const onRh = isCloud() || backendOf(p[BACKEND_PARAM]) === 'rh' || (!!c.signal && rhRuns.has(c.signal));
+    const out = await runGraph(c, built.graph, onRh ? undefined : await addImagePreview(built.graph, c.node.id));
     return camera ? out.map((a) => ({ ...a, meta: { ...a.meta, ...camera } })) : out;
   };
 }

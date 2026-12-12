@@ -3046,8 +3046,8 @@ var init_registry = __esm({
         params: [
           num("max_resolution", "Preview max size (px, 0 = full)", 1024, { advanced: true }, 0, 8192, 8),
           num("jpeg_quality", "JPEG quality", 85, { advanced: true }, 30, 100, 1),
-          num("preview_frames", "Frames per preview (1 = still)", 243, { advanced: true }, 1, 1024, 1),
-          num("preview_fps", "Preview FPS", 12, { advanced: true }, 1, 60, 1),
+          num("preview_frames", "Frames per preview (1 = still)", 1024, { advanced: true }, 1, 1024, 1),
+          num("preview_fps", "Preview FPS", 8, { advanced: true }, 1, 60, 1),
           dyn("tiny_vae", "Tiny VAE (auto = the one of the model)", "tinyvaes+auto", "auto", { advanced: true }),
           toggle("with_audio", "Preview with audio", false, { note: "H3: decodes the audio each step", advanced: true })
         ],
@@ -5644,6 +5644,17 @@ var init_i18n_cards = __esm({
       "Audio starts at (s)": "\uC624\uB514\uC624 \uC2DC\uC791 (\uCD08)",
       "Motion video starts at (s)": "\uBAA8\uC158 \uC601\uC0C1 \uC2DC\uC791 (\uCD08)",
       "Motion strength": "\uBAA8\uC158 \uAC15\uB3C4",
+      "Preview FPS": "\uBBF8\uB9AC\uBCF4\uAE30 FPS",
+      "Preview max size (px)": "\uBBF8\uB9AC\uBCF4\uAE30 \uCD5C\uB300 \uD06C\uAE30 (px)",
+      "JPEG quality": "JPEG \uD488\uC9C8",
+      "Preview VAE": "\uBBF8\uB9AC\uBCF4\uAE30 VAE",
+      "On": "\uCF1C\uAE30",
+      "Off": "\uB044\uAE30",
+      "LTX 2.5 Upscale \u2014 Live preview": "LTX 2.5 \uC5C5\uC2A4\uCF00\uC77C \u2014 \uB77C\uC774\uBE0C \uD504\uB9AC\uBDF0",
+      "Live preview (ModelPreviewOverrideKJ)": "\uB77C\uC774\uBE0C \uD504\uB9AC\uBDF0 (ModelPreviewOverrideKJ)",
+      "Show live frames while sampling": "\uC0DD\uC131 \uC911 \uD654\uBA74 \uBCF4\uAE30",
+      "Preview frames": "\uBBF8\uB9AC\uBCF4\uAE30 \uD504\uB808\uC784 \uC218",
+      "Preview VAE (models/vae_approx)": "\uBBF8\uB9AC\uBCF4\uAE30 VAE (models/vae_approx)",
       LoRA: "LoRA",
       "run RTX VSR (TJ) on the result": "\uACB0\uACFC\uC5D0 RTX VSR (TJ) \uC2E4\uD589",
       "2-pass": "2\uD328\uC2A4",
@@ -7864,22 +7875,261 @@ init_http();
 init_http();
 
 // src/backend/preview.ts
+init_http();
 init_options();
+
+// src/backend/post.ts
+init_cloud();
+init_comfy();
+init_http();
+var nodeCache = /* @__PURE__ */ new Map();
+function hasNode(cls) {
+  if (!nodeCache.has(cls)) nodeCache.set(cls, (isCloud() ? getJson("/minimax_h3_one/node_availability").then((r) => !!r.available?.[cls]) : objectInfo(cls).then((r) => !!r?.[cls])).catch(() => false));
+  return nodeCache.get(cls);
+}
+async function need(cls, label, pack) {
+  if (!await hasNode(cls)) throw new Error(`${label} (${cls}) is not installed${pack ? ` \u2014 it comes with ${pack}` : ""}.`);
+}
+async function addReCaVSR(g, p, images, fps) {
+  await need("ReCaVSRLoader", "ReCaVSR", "ComfyUI-ReCaVSR (run install_requirements and restart ComfyUI)");
+  await need("ReCaVSRUpscale", "ReCaVSR", "ComfyUI-ReCaVSR");
+  await need("GetVideoComponents", "GetVideoComponents", "a newer ComfyUI core");
+  if (!p.transformer || p.transformer === "none") throw new Error("ReCaVSR: pick a transformer file (models/recavsr).");
+  const decoder = p.decoder || "flashdecoder";
+  if (decoder === "vae" && (!p.vae || p.vae === "none")) throw new Error('ReCaVSR: the "vae" decoder needs the Wan 2.2 VAE \u2014 pick it.');
+  g["P:rc_load"] = { class_type: "ReCaVSRLoader", inputs: { transformer: p.transformer } };
+  const inputs = {
+    model: ["P:rc_load", 0],
+    images,
+    scale: Math.min(8, Math.max(0.5, p.scale || 2)),
+    color_fix: p.colorFix || "wavelet",
+    seed: Math.max(0, Math.round(Number(p.seed ?? 42)) || 0),
+    decoder,
+    kernels: p.kernels || "fast",
+    kv_offload: !!p.kvOffload,
+    encoder: p.encoder || "auto",
+    fps: Math.round(fps || FPS) || FPS
+  };
+  if (decoder === "vae") {
+    g["P:rc_vae"] = { class_type: "VAELoader", inputs: { vae_name: p.vae } };
+    inputs.vae = ["P:rc_vae", 0];
+  }
+  g["P:rc_up"] = { class_type: "ReCaVSRUpscale", inputs };
+  g["P:rc_frames"] = { class_type: "GetVideoComponents", inputs: { video: ["P:rc_up", 0] } };
+  return ["P:rc_frames", 0];
+}
+async function addRelayVSR(g, p, images) {
+  await need("RelayVSRConditioning", "RelayVSR", "a newer ComfyUI core");
+  await need("VSRDecode", "RelayVSR (VSRDecode)", "a newer ComfyUI core");
+  if (!p.unet || p.unet === "none") throw new Error("RelayVSR: pick the RelayVSR UNET.");
+  if (!p.vae || p.vae === "none") throw new Error("RelayVSR: pick the RelayVSR VAE (the x2 UNET goes with the x2 VAE).");
+  g["P:rl_unet"] = { class_type: "UNETLoader", inputs: { unet_name: p.unet, weight_dtype: "default" } };
+  g["P:rl_cond"] = { class_type: "RelayVSRConditioning", inputs: { model: ["P:rl_unet", 0], images } };
+  g["P:rl_samp"] = { class_type: "KSampler", inputs: { model: ["P:rl_unet", 0], positive: ["P:rl_cond", 0], negative: ["P:rl_cond", 0], latent_image: ["P:rl_cond", 1], seed: p.seed, steps: 1, cfg: 1, sampler_name: "euler", scheduler: "simple", denoise: 1 } };
+  const factor = p.unet.match(/relayvsr_x([24])_/i)?.[1];
+  const vae = factor ? p.vae.replace(/(relayvsr_flash_vae_x)[24]/i, `$1${factor}`) : p.vae;
+  g["P:rl_vae"] = { class_type: "VAELoader", inputs: { vae_name: vae } };
+  g["P:rl_dec"] = { class_type: "VSRDecode", inputs: { vae: ["P:rl_vae", 0], samples: ["P:rl_samp", 0], images, detail: 1 } };
+  return ["P:rl_dec", 0];
+}
+function rtxTarget(r, srcW, srcH) {
+  const round8 = (v) => Math.max(8, Math.round(v / 8) * 8);
+  if (r.mode === "short" || r.mode === "long") {
+    const short = Math.min(srcW, srcH), long = Math.max(srcW, srcH);
+    const target = Math.max(8, Math.round(r.mode === "short" ? r.short : r.long));
+    const other = r.mode === "short" ? target * (long / short) : target * (short / long);
+    const wSide = srcW <= srcH;
+    const width = r.mode === "short" ? wSide ? target : round8(other) : wSide ? round8(other) : target;
+    const height = r.mode === "short" ? wSide ? round8(other) : target : wSide ? target : round8(other);
+    return { type: "dims", width: round8(width), height: round8(height), crop: null };
+  }
+  if (r.mode === "wh") {
+    const width = round8(r.w), height = round8(r.h);
+    const ta = width / height, sa = srcW / srcH;
+    let cw = srcW, ch = srcH;
+    if (sa > ta) cw = Math.round(srcH * ta);
+    else if (sa < ta) ch = Math.round(srcW / ta);
+    const x = r.anchor === "left" ? 0 : r.anchor === "right" ? srcW - cw : Math.round((srcW - cw) / 2);
+    const y = r.anchor === "top" ? 0 : r.anchor === "bottom" ? srcH - ch : Math.round((srcH - ch) / 2);
+    return { type: "dims", width, height, crop: cw < srcW || ch < srcH ? { x, y, width: cw, height: ch } : null };
+  }
+  return { type: "scale", scale: r.scale, width: 0, height: 0, crop: null };
+}
+var GRAIN_SHADER = `#version 300 es
+precision highp float;
+uniform sampler2D u_image0;
+uniform vec2 u_resolution;
+uniform float u_float0; // amount
+uniform float u_float1; // size
+uniform float u_float2; // colour
+uniform float u_float3; // luminance bias
+uniform int   u_int0;   // 0 smooth, 1 grainy
+in vec2 v_texCoord;
+layout(location = 0) out vec4 fragColor0;
+uint pcg(uint v){uint s=v*747796405u+2891336453u;uint w=((s>>((s>>28u)+4u))^s)*277803737u;return (w>>22u)^w;}
+uint hash2d(uvec2 p){return pcg(p.x+pcg(p.y));}
+float hashf(uvec2 p,uint o){return float(pcg(hash2d(p)+o))/float(0xffffffffu);}
+float gauss(uvec2 p,uint o){return (hashf(p,o)+hashf(p,o+1u)+hashf(p,o+2u)+hashf(p,o+3u)-2.0)*0.7;}
+float smoothNoise(vec2 p,uint o){
+  vec2 i=floor(p);vec2 f=fract(p);f=f*f*f*(f*(f*6.0-15.0)+10.0);uvec2 u=uvec2(i);
+  return mix(mix(gauss(u,o),gauss(u+uvec2(1u,0u),o),f.x),mix(gauss(u+uvec2(0u,1u),o),gauss(u+uvec2(1u,1u),o),f.x),f.y);
+}
+void main(){
+  vec4 c=texture(u_image0,v_texCoord);
+  float luma=dot(c.rgb,vec3(0.2126,0.7152,0.0722));
+  vec2 uv=v_texCoord*u_resolution/max(u_float1,0.01);
+  uvec2 gp=uvec2(uv);
+  float g; vec3 rgb;
+  if(u_int0==1){g=gauss(gp,0u);rgb=vec3(gauss(gp,100u),gauss(gp,200u),gauss(gp,300u));}
+  else{g=smoothNoise(uv,0u);rgb=vec3(smoothNoise(uv,100u),smoothNoise(uv,200u),smoothNoise(uv,300u));}
+  float lw=mix(1.0,1.0-luma,clamp(u_float3,0.0,1.0));
+  vec3 gc=mix(vec3(g),rgb,clamp(u_float2,0.0,1.0));
+  c.rgb+=gc*(u_float0*0.15)*lw;
+  fragColor0=vec4(clamp(c.rgb,0.0,1.0),c.a);
+}
+`;
+async function addVideoSave(g, images, audio, fps, prefix, pfx = "S") {
+  if (await hasNode("VHS_VideoCombine")) {
+    g[`${pfx}:save`] = { class_type: "VHS_VideoCombine", inputs: { images, ...audio ? { audio } : {}, frame_rate: fps, loop_count: 0, filename_prefix: prefix, format: "video/nvenc_h264-mp4", pingpong: false, save_output: true } };
+  } else {
+    g[`${pfx}:video`] = { class_type: "CreateVideo", inputs: { images, fps, ...audio ? { audio } : {} } };
+    g[`${pfx}:save`] = { class_type: "SaveVideo", inputs: { video: [`${pfx}:video`, 0], filename_prefix: prefix, format: "auto", codec: "auto" } };
+  }
+  return `${pfx}:save`;
+}
+async function addVideoLoad(g, file, id = "P:load", skip = 0, cap = 0) {
+  await need("VHS_LoadVideo", "Video loader", "ComfyUI-VideoHelperSuite");
+  g[id] = { class_type: "VHS_LoadVideo", inputs: { video: file, force_rate: 0, custom_width: 0, custom_height: 0, frame_load_cap: cap, skip_first_frames: skip, select_every_nth: 1, format: "AnimateDiff" } };
+}
+async function buildPostGraph(job) {
+  const g = {};
+  await addVideoLoad(g, job.file, "P:load", job.skip ?? 0, job.cap ?? 0);
+  let images = ["P:load", 0];
+  let fps = job.fps && job.fps > 0 ? job.fps : FPS;
+  const s = job.step;
+  let label = s.kind;
+  if (s.kind === "deblur") {
+    await need("TJ_RTXDeblur", "RTX Deblur", "ComfyUI-TJ_NODE_STUDIO_ONE (NVIDIA RTX GPU)");
+    g["P:step"] = { class_type: "TJ_RTXDeblur", inputs: { images, strength: s.strength } };
+    images = ["P:step", 0];
+  } else if (s.kind === "denoise") {
+    await need("TJ_NODE_RTXDenoise", "RTX Denoise", "ComfyUI-TJ_NODE (NVIDIA RTX GPU)");
+    g["P:step"] = { class_type: "TJ_NODE_RTXDenoise", inputs: { images, strength: s.strength } };
+    images = ["P:step", 0];
+  } else if (s.kind === "upscale") {
+    label = `upscale (${s.method}${s.twoPass && s.method !== "rtx" ? " + RTX" : ""})`;
+    if (s.method === "flashvsr") {
+      await need("FlashVSRNodeAdv", "FlashVSR", "ComfyUI-FlashVSR_Ultra_Fast");
+      const f = s.flashvsr;
+      g["P:pipe"] = { class_type: "FlashVSRInitPipe", inputs: { model: f.model, mode: f.mode, alt_vae: "none", force_offload: true, precision: "bf16", device: "cuda:0", attention_mode: "sparse_sage_attention" } };
+      g["P:step"] = { class_type: "FlashVSRNodeAdv", inputs: { pipe: ["P:pipe", 0], frames: images, scale: Math.min(4, Math.max(2, Math.round(f.scale))), color_fix: f.colorFix, tiled_vae: true, tiled_dit: true, tile_size: f.tileSize, tile_overlap: f.tileOverlap, unload_dit: false, sparse_ratio: 2, kv_ratio: 3, local_range: 11, seed: f.seed } };
+      images = ["P:step", 0];
+    } else if (s.method === "recavsr") {
+      if (!s.recavsr) throw new Error("ReCaVSR: no settings");
+      images = await addReCaVSR(g, s.recavsr, images, fps);
+    } else if (s.method === "relayvsr") {
+      if (!s.relayvsr) throw new Error("RelayVSR: no settings");
+      images = await addRelayVSR(g, s.relayvsr, images);
+    } else if (s.method === "rtx") {
+      await need("TJ_NODE_RTXVSR", "RTX VSR", "ComfyUI-TJ_NODE (NVIDIA RTX GPU)");
+      const t2 = rtxTarget(s.rtx, s.srcW, s.srcH);
+      if (t2.crop) {
+        g["P:crop"] = { class_type: "ImageCrop", inputs: { image: images, ...t2.crop } };
+        images = ["P:crop", 0];
+      }
+      g["P:step"] = { class_type: "TJ_NODE_RTXVSR", inputs: { images, resize_type: t2.type === "scale" ? "scale by multiplier" : "target dimensions", scale: t2.type === "scale" ? t2.scale : 2, width: t2.width || 1920, height: t2.height || 1080, quality: s.rtx.quality } };
+      images = ["P:step", 0];
+    } else {
+      if (!s.modelName || s.modelName === "none") throw new Error("Pick an upscale model first");
+      g["P:model"] = { class_type: "UpscaleModelLoader", inputs: { model_name: s.modelName } };
+      g["P:step"] = { class_type: "ImageUpscaleWithModel", inputs: { upscale_model: ["P:model", 0], image: images } };
+      images = ["P:step", 0];
+    }
+    if (s.twoPass && s.method !== "rtx") {
+      await need("TJ_NODE_RTXVSR", "2-pass upscale (RTX VSR)", "ComfyUI-TJ_NODE (NVIDIA RTX GPU)");
+      const p = s.pass2;
+      const inp = { images, resize_type: "scale by multiplier", scale: Math.max(1, p.scale), width: 1920, height: 1080, quality: p.quality };
+      if (p.mode === "short" || p.mode === "long") {
+        inp.resize_type = p.mode === "short" ? "short edge" : "long edge";
+        inp.edge = Math.max(8, Math.round(p.mode === "short" ? p.short : p.long));
+      } else if (p.mode === "wh") {
+        inp.resize_type = "target dimensions (crop to fit)";
+        inp.width = Math.max(8, Math.round(p.w));
+        inp.height = Math.max(8, Math.round(p.h));
+        inp.crop_anchor = p.anchor;
+      }
+      g["P:rtx2"] = { class_type: "TJ_NODE_RTXVSR", inputs: inp };
+      images = ["P:rtx2", 0];
+    }
+  } else if (s.kind === "skin") {
+    await need("TJ_SkinRetouch", "Skin Retouch", "ComfyUI-TJ_NODE");
+    g["P:step"] = { class_type: "TJ_SkinRetouch", inputs: { images, evenness: s.evenness, smoothing: s.smoothing, redness: s.redness, shine: s.shine, blemish_mode: s.blemish, preserve_marks: s.preserveMarks, microtexture_strength: s.microtexture } };
+    images = ["P:step", 0];
+  } else if (s.kind === "grain") {
+    await need("GLSLShader", "Film grain (GLSLShader)", "a newer ComfyUI core");
+    await need("SplitImageWithAlpha", "SplitImageWithAlpha", "a newer ComfyUI core");
+    g["P:step"] = { class_type: "GLSLShader", inputs: { fragment_shader: GRAIN_SHADER, size_mode: "from_input", "images.image0": images, "floats.u_float0": s.amount, "floats.u_float1": s.size, "floats.u_float2": s.color, "floats.u_float3": s.lumBias, "ints.u_int0": s.noise === "grainy" ? 1 : 0 } };
+    g["P:dealpha"] = { class_type: "SplitImageWithAlpha", inputs: { image: ["P:step", 0] } };
+    images = ["P:dealpha", 0];
+  } else if (s.kind === "interpolate") {
+    await need("RIFEInterpolation", "RIFE frame interpolation", "ComfyUI-Frame-Interpolation");
+    const dst = Math.max(fps, s.targetFps || fps * 2);
+    g["P:step"] = { class_type: "RIFEInterpolation", inputs: { images, source_fps: fps, target_fps: dst, scale: s.scale, model_name: s.modelName || "flownet.pkl", batch_size: Math.max(1, Math.round(s.batchSize)), use_fp16: s.fp16 } };
+    images = ["P:step", 0];
+    fps = dst;
+  } else if (s.kind === "resize") {
+    await need("TJ_VideoResize", "Video Resize", "ComfyUI-TJ_NODE");
+    g["P:step"] = { class_type: "TJ_VideoResize", inputs: { images, mode: s.mode, upscale_method: s.method, target_px: Math.max(8, Math.round(s.targetPx)), ratio_w: Math.max(1, Math.round(s.ratioW)), ratio_h: Math.max(1, Math.round(s.ratioH)), megapixels: Math.max(0.01, s.megapixels), target_width: Math.max(8, Math.round(s.width)), target_height: Math.max(8, Math.round(s.height)), crop_mode: s.crop } };
+    images = ["P:step", 0];
+  }
+  const save2 = await addVideoSave(g, images, ["P:load", 2], fps, `${job.folder}/${job.stem}_${s.kind}`, "P");
+  return { graph: g, save: save2, label };
+}
+
+// src/backend/preview.ts
+init_rh();
 function addPreview(g, model, pv, has, audioVae) {
   if (!pv || !has("ModelPreviewOverrideKJ")) return model;
-  const inputs = { model, max_resolution: pv.maxResolution, jpeg_quality: pv.quality, suppress_default_preview: true, preview_frames: Math.max(1, pv.frames), preview_fps: pv.fps };
+  const inputs = { model, max_resolution: pv.maxResolution, jpeg_quality: pv.quality, suppress_default_preview: true, preview_frames: Math.max(1, pv.frames), preview_fps: pv.fps, cache_tag: pv.key };
   if (pv.tinyVae && pv.tinyVae !== "none") inputs.tiny_vae = pv.tinyVae;
   if (pv.audio && audioVae) inputs.audio_vae = audioVae;
   g[pv.key] = { class_type: "ModelPreviewOverrideKJ", inputs };
   return [pv.key, 0];
 }
-async function previewFor(nodeId, tiny, stillOnly = false) {
+async function addImagePreview(g, nodeId) {
+  if (!await hasNode("ModelPreviewOverrideKJ")) return void 0;
+  const key = `cvprev_${nodeId}`;
+  const links = /* @__PURE__ */ new Map();
+  for (const node of Object.values(g)) {
+    const model = node?.inputs?.model;
+    if (!/Sampler|Guider/.test(node?.class_type ?? "") || !Array.isArray(model)) continue;
+    let id = links.get(model.join());
+    if (!id) {
+      id = `${key}_${links.size}`;
+      links.set(model.join(), id);
+      g[id] = { class_type: "ModelPreviewOverrideKJ", inputs: { model, max_resolution: 1024, jpeg_quality: 100, suppress_default_preview: true, preview_frames: 1, preview_fps: 1, cache_tag: id } };
+    }
+    node.inputs.model = [id, 0];
+  }
+  return links.size ? key : void 0;
+}
+async function previewFor(nodeId, tiny, stillOnly = false, ltxUpscale = false) {
   let j;
   try {
     const { useGraph: useGraph2 } = await Promise.resolve().then(() => (init_graph(), graph_exports));
     const g = useGraph2.getState();
     const to = g.edges.find((e) => e.source === nodeId && e.sourceHandle === "preview" && g.nodes.find((n3) => n3.id === e.target)?.defId === "video-preview")?.target;
     j = g.nodes.find((n3) => n3.id === to)?.params;
+    if (!j) {
+      const own = g.nodes.find((n3) => n3.id === nodeId);
+      if (!own || backendOf(own.params[BACKEND_PARAM]) === "rh") return void 0;
+      const file = tiny === "taeh3" || ltxUpscale ? "minimax_h3_one" : "ltx25_one";
+      const v = await getJson(`/${file}/config`).catch(() => ({}));
+      const pre = ltxUpscale ? "ltx_" : "";
+      if (v[`${pre}preview_enabled`] === false) return void 0;
+      const at = (k, d) => v[`${pre}preview_${k}`] ?? d;
+      j = { preview_frames: at("frames", 8), preview_fps: at("fps", 12), max_resolution: at("max_res", 512), jpeg_quality: at("quality", 85), tiny_vae: v[ltxUpscale ? "ltx_tiny_vae" : "preview_tiny_vae"] || "none" };
+    }
   } catch {
   }
   if (!j) return void 0;
@@ -7887,7 +8137,7 @@ async function previewFor(nodeId, tiny, stillOnly = false) {
   const auto = have.find((x) => x.startsWith(tiny)) ?? "none";
   const n2 = (v, d) => Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v) : d;
   const tv = String(j.tiny_vae ?? "auto");
-  return { key: `cvprev_${nodeId}`, maxResolution: n2(j.max_resolution, 1024), quality: n2(j.jpeg_quality, 85), frames: stillOnly ? 1 : n2(j.preview_frames, 243), fps: n2(j.preview_fps, 12), tinyVae: tv === "auto" ? auto : tv, audio: !stillOnly && !!j.with_audio };
+  return { key: `cvprev_${nodeId}`, maxResolution: n2(j.max_resolution, 1024), quality: n2(j.jpeg_quality, 85), frames: stillOnly ? 1 : n2(j.preview_frames, 1024), fps: n2(j.preview_fps, 8), tinyVae: tv === "auto" ? auto : tv, audio: !stillOnly && !!j.with_audio };
 }
 
 // src/backend/ltx.ts
@@ -9996,7 +10246,7 @@ init_comfy();
 var textAsset = (text3, port) => ({ id: uid(), type: "text", url: "", text: text3, port });
 var num2 = (v, d = 0) => typeof v === "number" ? v : parseFloat(String(v)) || d;
 var str = (v, d = "") => v === void 0 ? d : String(v);
-function need(v, what) {
+function need2(v, what) {
   if (v === void 0 || Array.isArray(v) && !v.length) throw new Error(`${what} is not connected`);
   return v;
 }
@@ -10219,216 +10469,6 @@ async function withCamera(inputs, written, prompt, reference) {
 init_tiledMigrate();
 init_comfy();
 init_http();
-
-// src/backend/post.ts
-init_cloud();
-init_comfy();
-init_http();
-var nodeCache = /* @__PURE__ */ new Map();
-function hasNode(cls) {
-  if (!nodeCache.has(cls)) nodeCache.set(cls, (isCloud() ? getJson("/minimax_h3_one/node_availability").then((r) => !!r.available?.[cls]) : objectInfo(cls).then((r) => !!r?.[cls])).catch(() => false));
-  return nodeCache.get(cls);
-}
-async function need2(cls, label, pack) {
-  if (!await hasNode(cls)) throw new Error(`${label} (${cls}) is not installed${pack ? ` \u2014 it comes with ${pack}` : ""}.`);
-}
-async function addReCaVSR(g, p, images, fps) {
-  await need2("ReCaVSRLoader", "ReCaVSR", "ComfyUI-ReCaVSR (run install_requirements and restart ComfyUI)");
-  await need2("ReCaVSRUpscale", "ReCaVSR", "ComfyUI-ReCaVSR");
-  await need2("GetVideoComponents", "GetVideoComponents", "a newer ComfyUI core");
-  if (!p.transformer || p.transformer === "none") throw new Error("ReCaVSR: pick a transformer file (models/recavsr).");
-  const decoder = p.decoder || "flashdecoder";
-  if (decoder === "vae" && (!p.vae || p.vae === "none")) throw new Error('ReCaVSR: the "vae" decoder needs the Wan 2.2 VAE \u2014 pick it.');
-  g["P:rc_load"] = { class_type: "ReCaVSRLoader", inputs: { transformer: p.transformer } };
-  const inputs = {
-    model: ["P:rc_load", 0],
-    images,
-    scale: Math.min(8, Math.max(0.5, p.scale || 2)),
-    color_fix: p.colorFix || "wavelet",
-    seed: Math.max(0, Math.round(Number(p.seed ?? 42)) || 0),
-    decoder,
-    kernels: p.kernels || "fast",
-    kv_offload: !!p.kvOffload,
-    encoder: p.encoder || "auto",
-    fps: Math.round(fps || FPS) || FPS
-  };
-  if (decoder === "vae") {
-    g["P:rc_vae"] = { class_type: "VAELoader", inputs: { vae_name: p.vae } };
-    inputs.vae = ["P:rc_vae", 0];
-  }
-  g["P:rc_up"] = { class_type: "ReCaVSRUpscale", inputs };
-  g["P:rc_frames"] = { class_type: "GetVideoComponents", inputs: { video: ["P:rc_up", 0] } };
-  return ["P:rc_frames", 0];
-}
-async function addRelayVSR(g, p, images) {
-  await need2("RelayVSRConditioning", "RelayVSR", "a newer ComfyUI core");
-  await need2("VSRDecode", "RelayVSR (VSRDecode)", "a newer ComfyUI core");
-  if (!p.unet || p.unet === "none") throw new Error("RelayVSR: pick the RelayVSR UNET.");
-  if (!p.vae || p.vae === "none") throw new Error("RelayVSR: pick the RelayVSR VAE (the x2 UNET goes with the x2 VAE).");
-  g["P:rl_unet"] = { class_type: "UNETLoader", inputs: { unet_name: p.unet, weight_dtype: "default" } };
-  g["P:rl_cond"] = { class_type: "RelayVSRConditioning", inputs: { model: ["P:rl_unet", 0], images } };
-  g["P:rl_samp"] = { class_type: "KSampler", inputs: { model: ["P:rl_unet", 0], positive: ["P:rl_cond", 0], negative: ["P:rl_cond", 0], latent_image: ["P:rl_cond", 1], seed: p.seed, steps: 1, cfg: 1, sampler_name: "euler", scheduler: "simple", denoise: 1 } };
-  const factor = p.unet.match(/relayvsr_x([24])_/i)?.[1];
-  const vae = factor ? p.vae.replace(/(relayvsr_flash_vae_x)[24]/i, `$1${factor}`) : p.vae;
-  g["P:rl_vae"] = { class_type: "VAELoader", inputs: { vae_name: vae } };
-  g["P:rl_dec"] = { class_type: "VSRDecode", inputs: { vae: ["P:rl_vae", 0], samples: ["P:rl_samp", 0], images, detail: 1 } };
-  return ["P:rl_dec", 0];
-}
-function rtxTarget(r, srcW, srcH) {
-  const round8 = (v) => Math.max(8, Math.round(v / 8) * 8);
-  if (r.mode === "short" || r.mode === "long") {
-    const short = Math.min(srcW, srcH), long = Math.max(srcW, srcH);
-    const target = Math.max(8, Math.round(r.mode === "short" ? r.short : r.long));
-    const other = r.mode === "short" ? target * (long / short) : target * (short / long);
-    const wSide = srcW <= srcH;
-    const width = r.mode === "short" ? wSide ? target : round8(other) : wSide ? round8(other) : target;
-    const height = r.mode === "short" ? wSide ? round8(other) : target : wSide ? target : round8(other);
-    return { type: "dims", width: round8(width), height: round8(height), crop: null };
-  }
-  if (r.mode === "wh") {
-    const width = round8(r.w), height = round8(r.h);
-    const ta = width / height, sa = srcW / srcH;
-    let cw = srcW, ch = srcH;
-    if (sa > ta) cw = Math.round(srcH * ta);
-    else if (sa < ta) ch = Math.round(srcW / ta);
-    const x = r.anchor === "left" ? 0 : r.anchor === "right" ? srcW - cw : Math.round((srcW - cw) / 2);
-    const y = r.anchor === "top" ? 0 : r.anchor === "bottom" ? srcH - ch : Math.round((srcH - ch) / 2);
-    return { type: "dims", width, height, crop: cw < srcW || ch < srcH ? { x, y, width: cw, height: ch } : null };
-  }
-  return { type: "scale", scale: r.scale, width: 0, height: 0, crop: null };
-}
-var GRAIN_SHADER = `#version 300 es
-precision highp float;
-uniform sampler2D u_image0;
-uniform vec2 u_resolution;
-uniform float u_float0; // amount
-uniform float u_float1; // size
-uniform float u_float2; // colour
-uniform float u_float3; // luminance bias
-uniform int   u_int0;   // 0 smooth, 1 grainy
-in vec2 v_texCoord;
-layout(location = 0) out vec4 fragColor0;
-uint pcg(uint v){uint s=v*747796405u+2891336453u;uint w=((s>>((s>>28u)+4u))^s)*277803737u;return (w>>22u)^w;}
-uint hash2d(uvec2 p){return pcg(p.x+pcg(p.y));}
-float hashf(uvec2 p,uint o){return float(pcg(hash2d(p)+o))/float(0xffffffffu);}
-float gauss(uvec2 p,uint o){return (hashf(p,o)+hashf(p,o+1u)+hashf(p,o+2u)+hashf(p,o+3u)-2.0)*0.7;}
-float smoothNoise(vec2 p,uint o){
-  vec2 i=floor(p);vec2 f=fract(p);f=f*f*f*(f*(f*6.0-15.0)+10.0);uvec2 u=uvec2(i);
-  return mix(mix(gauss(u,o),gauss(u+uvec2(1u,0u),o),f.x),mix(gauss(u+uvec2(0u,1u),o),gauss(u+uvec2(1u,1u),o),f.x),f.y);
-}
-void main(){
-  vec4 c=texture(u_image0,v_texCoord);
-  float luma=dot(c.rgb,vec3(0.2126,0.7152,0.0722));
-  vec2 uv=v_texCoord*u_resolution/max(u_float1,0.01);
-  uvec2 gp=uvec2(uv);
-  float g; vec3 rgb;
-  if(u_int0==1){g=gauss(gp,0u);rgb=vec3(gauss(gp,100u),gauss(gp,200u),gauss(gp,300u));}
-  else{g=smoothNoise(uv,0u);rgb=vec3(smoothNoise(uv,100u),smoothNoise(uv,200u),smoothNoise(uv,300u));}
-  float lw=mix(1.0,1.0-luma,clamp(u_float3,0.0,1.0));
-  vec3 gc=mix(vec3(g),rgb,clamp(u_float2,0.0,1.0));
-  c.rgb+=gc*(u_float0*0.15)*lw;
-  fragColor0=vec4(clamp(c.rgb,0.0,1.0),c.a);
-}
-`;
-async function addVideoSave(g, images, audio, fps, prefix, pfx = "S") {
-  if (await hasNode("VHS_VideoCombine")) {
-    g[`${pfx}:save`] = { class_type: "VHS_VideoCombine", inputs: { images, ...audio ? { audio } : {}, frame_rate: fps, loop_count: 0, filename_prefix: prefix, format: "video/nvenc_h264-mp4", pingpong: false, save_output: true } };
-  } else {
-    g[`${pfx}:video`] = { class_type: "CreateVideo", inputs: { images, fps, ...audio ? { audio } : {} } };
-    g[`${pfx}:save`] = { class_type: "SaveVideo", inputs: { video: [`${pfx}:video`, 0], filename_prefix: prefix, format: "auto", codec: "auto" } };
-  }
-  return `${pfx}:save`;
-}
-async function addVideoLoad(g, file, id = "P:load", skip = 0, cap = 0) {
-  await need2("VHS_LoadVideo", "Video loader", "ComfyUI-VideoHelperSuite");
-  g[id] = { class_type: "VHS_LoadVideo", inputs: { video: file, force_rate: 0, custom_width: 0, custom_height: 0, frame_load_cap: cap, skip_first_frames: skip, select_every_nth: 1, format: "AnimateDiff" } };
-}
-async function buildPostGraph(job) {
-  const g = {};
-  await addVideoLoad(g, job.file, "P:load", job.skip ?? 0, job.cap ?? 0);
-  let images = ["P:load", 0];
-  let fps = job.fps && job.fps > 0 ? job.fps : FPS;
-  const s = job.step;
-  let label = s.kind;
-  if (s.kind === "deblur") {
-    await need2("TJ_RTXDeblur", "RTX Deblur", "ComfyUI-TJ_NODE_STUDIO_ONE (NVIDIA RTX GPU)");
-    g["P:step"] = { class_type: "TJ_RTXDeblur", inputs: { images, strength: s.strength } };
-    images = ["P:step", 0];
-  } else if (s.kind === "denoise") {
-    await need2("TJ_NODE_RTXDenoise", "RTX Denoise", "ComfyUI-TJ_NODE (NVIDIA RTX GPU)");
-    g["P:step"] = { class_type: "TJ_NODE_RTXDenoise", inputs: { images, strength: s.strength } };
-    images = ["P:step", 0];
-  } else if (s.kind === "upscale") {
-    label = `upscale (${s.method}${s.twoPass && s.method !== "rtx" ? " + RTX" : ""})`;
-    if (s.method === "flashvsr") {
-      await need2("FlashVSRNodeAdv", "FlashVSR", "ComfyUI-FlashVSR_Ultra_Fast");
-      const f = s.flashvsr;
-      g["P:pipe"] = { class_type: "FlashVSRInitPipe", inputs: { model: f.model, mode: f.mode, alt_vae: "none", force_offload: true, precision: "bf16", device: "cuda:0", attention_mode: "sparse_sage_attention" } };
-      g["P:step"] = { class_type: "FlashVSRNodeAdv", inputs: { pipe: ["P:pipe", 0], frames: images, scale: Math.min(4, Math.max(2, Math.round(f.scale))), color_fix: f.colorFix, tiled_vae: true, tiled_dit: true, tile_size: f.tileSize, tile_overlap: f.tileOverlap, unload_dit: false, sparse_ratio: 2, kv_ratio: 3, local_range: 11, seed: f.seed } };
-      images = ["P:step", 0];
-    } else if (s.method === "recavsr") {
-      if (!s.recavsr) throw new Error("ReCaVSR: no settings");
-      images = await addReCaVSR(g, s.recavsr, images, fps);
-    } else if (s.method === "relayvsr") {
-      if (!s.relayvsr) throw new Error("RelayVSR: no settings");
-      images = await addRelayVSR(g, s.relayvsr, images);
-    } else if (s.method === "rtx") {
-      await need2("TJ_NODE_RTXVSR", "RTX VSR", "ComfyUI-TJ_NODE (NVIDIA RTX GPU)");
-      const t2 = rtxTarget(s.rtx, s.srcW, s.srcH);
-      if (t2.crop) {
-        g["P:crop"] = { class_type: "ImageCrop", inputs: { image: images, ...t2.crop } };
-        images = ["P:crop", 0];
-      }
-      g["P:step"] = { class_type: "TJ_NODE_RTXVSR", inputs: { images, resize_type: t2.type === "scale" ? "scale by multiplier" : "target dimensions", scale: t2.type === "scale" ? t2.scale : 2, width: t2.width || 1920, height: t2.height || 1080, quality: s.rtx.quality } };
-      images = ["P:step", 0];
-    } else {
-      if (!s.modelName || s.modelName === "none") throw new Error("Pick an upscale model first");
-      g["P:model"] = { class_type: "UpscaleModelLoader", inputs: { model_name: s.modelName } };
-      g["P:step"] = { class_type: "ImageUpscaleWithModel", inputs: { upscale_model: ["P:model", 0], image: images } };
-      images = ["P:step", 0];
-    }
-    if (s.twoPass && s.method !== "rtx") {
-      await need2("TJ_NODE_RTXVSR", "2-pass upscale (RTX VSR)", "ComfyUI-TJ_NODE (NVIDIA RTX GPU)");
-      const p = s.pass2;
-      const inp = { images, resize_type: "scale by multiplier", scale: Math.max(1, p.scale), width: 1920, height: 1080, quality: p.quality };
-      if (p.mode === "short" || p.mode === "long") {
-        inp.resize_type = p.mode === "short" ? "short edge" : "long edge";
-        inp.edge = Math.max(8, Math.round(p.mode === "short" ? p.short : p.long));
-      } else if (p.mode === "wh") {
-        inp.resize_type = "target dimensions (crop to fit)";
-        inp.width = Math.max(8, Math.round(p.w));
-        inp.height = Math.max(8, Math.round(p.h));
-        inp.crop_anchor = p.anchor;
-      }
-      g["P:rtx2"] = { class_type: "TJ_NODE_RTXVSR", inputs: inp };
-      images = ["P:rtx2", 0];
-    }
-  } else if (s.kind === "skin") {
-    await need2("TJ_SkinRetouch", "Skin Retouch", "ComfyUI-TJ_NODE");
-    g["P:step"] = { class_type: "TJ_SkinRetouch", inputs: { images, evenness: s.evenness, smoothing: s.smoothing, redness: s.redness, shine: s.shine, blemish_mode: s.blemish, preserve_marks: s.preserveMarks, microtexture_strength: s.microtexture } };
-    images = ["P:step", 0];
-  } else if (s.kind === "grain") {
-    await need2("GLSLShader", "Film grain (GLSLShader)", "a newer ComfyUI core");
-    await need2("SplitImageWithAlpha", "SplitImageWithAlpha", "a newer ComfyUI core");
-    g["P:step"] = { class_type: "GLSLShader", inputs: { fragment_shader: GRAIN_SHADER, size_mode: "from_input", "images.image0": images, "floats.u_float0": s.amount, "floats.u_float1": s.size, "floats.u_float2": s.color, "floats.u_float3": s.lumBias, "ints.u_int0": s.noise === "grainy" ? 1 : 0 } };
-    g["P:dealpha"] = { class_type: "SplitImageWithAlpha", inputs: { image: ["P:step", 0] } };
-    images = ["P:dealpha", 0];
-  } else if (s.kind === "interpolate") {
-    await need2("RIFEInterpolation", "RIFE frame interpolation", "ComfyUI-Frame-Interpolation");
-    const dst = Math.max(fps, s.targetFps || fps * 2);
-    g["P:step"] = { class_type: "RIFEInterpolation", inputs: { images, source_fps: fps, target_fps: dst, scale: s.scale, model_name: s.modelName || "flownet.pkl", batch_size: Math.max(1, Math.round(s.batchSize)), use_fp16: s.fp16 } };
-    images = ["P:step", 0];
-    fps = dst;
-  } else if (s.kind === "resize") {
-    await need2("TJ_VideoResize", "Video Resize", "ComfyUI-TJ_NODE");
-    g["P:step"] = { class_type: "TJ_VideoResize", inputs: { images, mode: s.mode, upscale_method: s.method, target_px: Math.max(8, Math.round(s.targetPx)), ratio_w: Math.max(1, Math.round(s.ratioW)), ratio_h: Math.max(1, Math.round(s.ratioH)), megapixels: Math.max(0.01, s.megapixels), target_width: Math.max(8, Math.round(s.width)), target_height: Math.max(8, Math.round(s.height)), crop_mode: s.crop } };
-    images = ["P:step", 0];
-  }
-  const save2 = await addVideoSave(g, images, ["P:load", 2], fps, `${job.folder}/${job.stem}_${s.kind}`, "P");
-  return { graph: g, save: save2, label };
-}
-
-// src/engine/more.ts
 init_options();
 
 // src/backend/h3Image.ts
@@ -10855,7 +10895,8 @@ async function buildRefineGraph(j) {
   g.pos = { class_type: "CLIPTextEncode", inputs: { text: j.prompt, clip: ["clip", 0] } };
   g.neg = { class_type: "CLIPTextEncode", inputs: { text: j.negative, clip: ["clip", 0] } };
   g.cond = { class_type: "LTXVConditioning", inputs: { frame_rate: FPS, positive: ["pos", 0], negative: ["neg", 0] } };
-  g.guider = { class_type: "LTXVDualCFGGuider", inputs: { video_cfg: 1, audio_cfg: 1, model, positive: ["cond", 0], negative: ["cond", 1] } };
+  const shown = j.preview && await hasNode("ModelPreviewOverrideKJ") ? addPreview(g, model, j.preview, () => true, ["vaeA", 0]) : model;
+  g.guider = { class_type: "LTXVDualCFGGuider", inputs: { video_cfg: 1, audio_cfg: 1, model: shown, positive: ["cond", 0], negative: ["cond", 1] } };
   g.enc = { class_type: "VAEEncode", inputs: { pixels: ["load", 0], vae: ["vaeV", 0] } };
   g.ups = { class_type: "LTXVLatentUpsampler", inputs: { samples: ["enc", 0], upscale_model: ["upm", 0], vae: ["vaeV", 0] } };
   g.first = j.anchor ? { class_type: "LoadImage", inputs: { image: j.anchor } } : { class_type: "ImageFromBatch", inputs: { image: ["load", 0], batch_index: 0, length: 1 } };
@@ -11289,7 +11330,7 @@ async function runH3LatCore(c) {
   const resume = takeResume(c.node.id);
   const p = migrateTiledParams(c.p);
   const s = useSettings.getState();
-  const v = need(c.inputs("video")[0], "Video");
+  const v = need2(c.inputs("video")[0], "Video");
   const metaPrompt = String(v.meta?.prompt ?? "");
   let prompt = resume ? String(resume.prompt) : c.text("prompt").trim() || (isBaseBrief(metaPrompt) ? metaPrompt : "");
   if (!prompt) {
@@ -11409,7 +11450,7 @@ async function runLtxUpscaleCore(c) {
   const resume = takeResume(c.node.id);
   const p = c.p;
   const s = useSettings.getState();
-  const v = need(c.inputs("video")[0], "Video");
+  const v = need2(c.inputs("video")[0], "Video");
   const metaPrompt = String(v.meta?.prompt ?? "");
   const prompt = resume ? String(resume.prompt) : c.text("prompt").trim() || (metaPrompt && !isH3Brief(metaPrompt) ? metaPrompt : "");
   if (!prompt) throw new Error("LTX 2.5 Upscale: connect an LTX prompt to the Prompt input (this clip carries none).");
@@ -11427,8 +11468,9 @@ async function runLtxUpscaleCore(c) {
   }
   let result;
   const runOne = async (extra, label, pid) => {
-    const g = await buildRefineGraph({ file, ...job, ...extra });
-    const res = await runPrompt(g.graph, { onProgress: (pct, l) => c.progress(pct, `${label} ${l ?? ""}`), signal: c.signal, ...pid });
+    const pv = await previewFor(c.node.id, "taeltx2_3", false, true);
+    const g = await buildRefineGraph({ file, ...job, ...extra, preview: pv });
+    const res = await runPrompt(g.graph, { onProgress: (pct, l) => c.progress(pct, `${label} ${l ?? ""}`), signal: c.signal, previewKey: pv?.key, onPreview: c.preview, ...pid });
     const f = (res.raw[g.save]?.gifs ?? res.raw[g.save]?.images ?? res.raw[g.save]?.videos ?? [])[0];
     if (!f) throw new Error("ComfyUI returned no video");
     return { filename: f.filename, subfolder: f.subfolder ?? "" };
@@ -11606,7 +11648,7 @@ var rtxOf = (p, pre) => ({
 });
 function post(stepOf) {
   return async (c) => {
-    const v = need(c.inputs("video")[0], "Video");
+    const v = need2(c.inputs("video")[0], "Video");
     c.progress(2, "uploading video\u2026");
     const file = await ensureInput(v);
     const size = await videoSize(v.url);
@@ -11659,7 +11701,7 @@ var EXTRA_RUNNERS = {
   "h3-turbo": async (c) => [textAsset(JSON.stringify({ kind: "turbo", ...c.p }), "card")],
   "video-preview": async (c) => [textAsset(JSON.stringify({ kind: "vpreview", ...c.p }), "card")],
   "clip-continuity": async (c) => {
-    const v = need(c.inputs("video")[0], "Previous video");
+    const v = need2(c.inputs("video")[0], "Previous video");
     const f = v.file;
     if (!f) throw new Error("The previous video has no file");
     return [textAsset(JSON.stringify({ kind: "cont", mode: str(c.p.mode, "lastframe"), filename: f.filename, subfolder: f.subfolder ?? "", checkpoint: v.meta?.checkpoint }), "card")];
@@ -11668,7 +11710,7 @@ var EXTRA_RUNNERS = {
   "h3-speed": async (c) => [textAsset(JSON.stringify({ kind: "speed", ...c.p }), "card")],
   "moss-bboxes": async (c) => [textAsset(JSON.stringify({ kind: "mossboxes", ...c.p }), "card")],
   "h3-audiolock": async (c) => {
-    const a = need(c.inputs("audio")[0], "Audio");
+    const a = need2(c.inputs("audio")[0], "Audio");
     return [textAsset(JSON.stringify({ kind: "lock", file: await ensureInput(a), mode: str(c.p.lock_mode, "lock"), strength: num2(c.p.lock_strength, 0.5), fit: str(c.p.lock_fit, "pad_silence") }), "card")];
   },
   "asset-library": async (c) => {
@@ -11816,7 +11858,7 @@ var EXTRA_RUNNERS = {
   "video-refine": async (c) => {
     const p = c.p;
     const s = useSettings.getState();
-    const v = need(c.inputs("video")[0], "Video");
+    const v = need2(c.inputs("video")[0], "Video");
     c.progress(2, "uploading video\u2026");
     const g = await buildRefineGraph({ file: await ensureInput(v), prompt: c.text("prompt"), negative: str(p.negative, "bad anatomy, inconsistent look, low resolution,"), steps: num2(p.steps, 4), denoise: num2(p.denoise, 0.15), sampler: str(p.sampler, "euler_ancestral"), scheduler: str(p.scheduler, "simple"), seed: withLegacySeed(c), loras: cardLoras(c), models: s.video, saveSubfolder: s.saveSubfolder, stem: "MMH3" });
     const res = await runPrompt(g.graph, { onProgress: c.progress, signal: c.signal });
@@ -11838,8 +11880,8 @@ var EXTRA_RUNNERS = {
     return [assetFromFile({ filename: st.filename, subfolder: st.subfolder ?? "", type: "output" }, "video", "video")];
   },
   "video-audio": async (c) => {
-    const v = need(c.inputs("video")[0], "Video");
-    const a = need(c.inputs("audio")[0], "Audio");
+    const v = need2(c.inputs("video")[0], "Video");
+    const a = need2(c.inputs("audio")[0], "Audio");
     const s = useSettings.getState();
     c.progress(10, "preparing\u2026");
     const clip2 = await asOutputClip(v, c);
@@ -11851,7 +11893,7 @@ var EXTRA_RUNNERS = {
   },
   // ---------------- ITDA analysis
   "scene-detect": async (c) => {
-    const v = need(c.inputs("video")[0], "Video");
+    const v = need2(c.inputs("video")[0], "Video");
     c.progress(10, "uploading\u2026");
     const r = await sceneDetect(await itdaUpload(v), num2(c.p.threshold, 0.3));
     if (!r.ok) throw new Error(r.error ?? "scene detection failed");
@@ -11870,8 +11912,8 @@ frames: ${(r.frames ?? []).join(", ")}` : "no cuts found")];
 beats at (s): ${secs.join(", ")}`)];
   },
   "video-bridge": async (c) => {
-    const a = need(c.inputs("a")[0], "Clip A (before)");
-    const b = need(c.inputs("b")[0], "Clip B (after)");
+    const a = need2(c.inputs("a")[0], "Clip A (before)");
+    const b = need2(c.inputs("b")[0], "Clip B (after)");
     c.progress(10, "uploading\u2026");
     const pa = await itdaUpload(a);
     const pb = await itdaUpload(b);
@@ -11884,7 +11926,7 @@ beats at (s): ${secs.join(", ")}`)];
   "face-refine": async (c) => {
     const p = c.p;
     const s = useSettings.getState();
-    const v = need(c.inputs("video")[0], "Video");
+    const v = need2(c.inputs("video")[0], "Video");
     c.progress(2, "uploading video\u2026");
     const file = await ensureInput(v);
     const refs = [];
@@ -11958,7 +12000,7 @@ ${r.error ?? ""}`);
     const p = c.p;
     const s = useSettings.getState();
     const refs = [];
-    for (const a of need(c.inputs("image"), "Character reference").slice(0, 9)) refs.push(await ensureInput(a));
+    for (const a of need2(c.inputs("image"), "Character reference").slice(0, 9)) refs.push(await ensureInput(a));
     const frames = str(p.frames).split(/[,\s]+/).map(Number).filter((n2) => Number.isFinite(n2) && n2 >= 0);
     const v = await buildSheetVideoGraph({
       refs,
@@ -12365,7 +12407,7 @@ async function ideogramRun(c, mode) {
   igCheck(() => {
     graph = mode === "edit" ? buildEditGraph(state) : buildT2IGraph(state);
   });
-  const out = await runGraph(c, graph);
+  const out = await runGraph(c, graph, rh ? void 0 : await addImagePreview(graph, c.node.id));
   for (const a of out) {
     if (!a.file) continue;
     const meta = { ...state, mode, ...cam.record || {} };
@@ -12490,7 +12532,8 @@ function imageRunner(mode) {
     }
     const built = await buildImageGraph(job);
     c.progress(2, built.hint);
-    const out = await runGraph(c, built.graph);
+    const onRh = isCloud() || backendOf(p[BACKEND_PARAM]) === "rh" || !!c.signal && rhRuns.has(c.signal);
+    const out = await runGraph(c, built.graph, onRh ? void 0 : await addImagePreview(built.graph, c.node.id));
     return camera ? out.map((a) => ({ ...a, meta: { ...a.meta, ...camera } })) : out;
   };
 }
@@ -12921,7 +12964,7 @@ var RUNNERS = {
     return [textAsset(await runLlm({ system: textOnlySystem(c), prompt, images, temperature: temperature > 0 ? temperature : void 0 }))];
   },
   "prompt-enhancer": async (c) => {
-    const t2 = need(c.text("text") || void 0, "Text");
+    const t2 = need2(c.text("text") || void 0, "Text");
     c.progress(10, "enhancing\u2026");
     const own = c.inputs("image");
     const down2 = own.length ? null : downstreamImages(c.node.id);
@@ -12931,7 +12974,7 @@ var RUNNERS = {
     return [textAsset(await runLlm({ system: "", prompt: t2, style: ms }))];
   },
   "music-writer": async (c) => {
-    const t2 = need(c.text("text") || void 0, "Text");
+    const t2 = need2(c.text("text") || void 0, "Text");
     const key = { "lyrics from theme": "lyrics_from_theme", "lyrics from title": "lyrics_from_title", "enhance lyrics": "lyrics_enhance", "style caption \u2014 Ace-Step": "caption_acestep", "style caption \u2014 MiniMax Music": "caption_minimax", "style caption \u2014 YuE2": "caption_yue2", "cover prompt": "cover_prompt", "song title": "title" }[str(c.p.task)] ?? "lyrics_from_theme";
     c.progress(10, "loading prompt\u2026");
     const lib = await getJson("/music_one/llm/prompts");
@@ -12941,7 +12984,7 @@ var RUNNERS = {
     return [textAsset(await runLlm({ system, prompt: t2 }))];
   },
   "image-describer": async (c) => {
-    const images = need(c.inputs("image"), "Image");
+    const images = need2(c.inputs("image"), "Image");
     c.progress(10, "looking at the image\u2026");
     const system = ["You describe images.", TASKS[str(c.p.task)] ?? TASKS["Plain description"], "Output ONLY the description, no preamble.", str(c.p.guidelines)].filter(Boolean).join("\n");
     return [textAsset(await runLlm({ system, prompt: "Describe this image.", images }))];
@@ -12967,7 +13010,7 @@ var RUNNERS = {
   "face-swap": imageRunner(() => "faceswap"),
   "remove-bg": imageRunner(() => "removebg"),
   upscale: async (c) => {
-    const src = need(c.inputs("image")[0], "Image");
+    const src = need2(c.inputs("image")[0], "Image");
     if (c.engineId !== "esrgan") return upscaleTab(c, src);
     let model = str(c.p.upscale_model);
     if (!model || model === "none") model = (await loadOptions("upscalers")).find((x) => x !== "none") ?? "";
@@ -13056,27 +13099,27 @@ var RUNNERS = {
   pixelate: opRunner("pixelate"),
   invert: opRunner("invert"),
   channels: async (c) => {
-    const img = await loadBitmap(need(c.inputs("image")[0], "Image"));
+    const img = await loadBitmap(need2(c.inputs("image")[0], "Image"));
     const { image, mask } = channelOp(img, str(c.p.channel));
     return [await canvasToAsset(image, "image"), await canvasToAsset(mask, "mask")];
   },
   blend: async (c) => {
-    const base2 = await loadBitmap(need(c.inputs("base")[0], "Base"));
-    const top = await loadBitmap(need(c.inputs("top")[0], "Top"));
+    const base2 = await loadBitmap(need2(c.inputs("base")[0], "Base"));
+    const top = await loadBitmap(need2(c.inputs("top")[0], "Top"));
     const m = c.inputs("mask")[0];
     return [await canvasToAsset(blendOp(base2, top, m ? await loadBitmap(m) : null, c.p))];
   },
   "mask-grow": async (c) => {
-    const img = await loadBitmap(need(c.inputs("mask")[0], "Mask"));
+    const img = await loadBitmap(need2(c.inputs("mask")[0], "Mask"));
     return [await canvasToAsset(maskGrow(img, num2(c.p.amount, 8), num2(c.p.feather)), "mask")];
   },
-  "invert-mask": async (c) => [await canvasToAsset(invertMask(await loadBitmap(need(c.inputs("mask")[0], "Mask"))), "mask")],
+  "invert-mask": async (c) => [await canvasToAsset(invertMask(await loadBitmap(need2(c.inputs("mask")[0], "Mask"))), "mask")],
   "color-palette": async (c) => {
-    const img = await loadBitmap(need(c.inputs("image")[0], "Image"));
+    const img = await loadBitmap(need2(c.inputs("image")[0], "Image"));
     return [textAsset(palette(img, num2(c.p.count, 5)).join(", "))];
   },
   "extract-frame": async (c) => {
-    const v = need(c.inputs("video")[0], "Video");
+    const v = need2(c.inputs("video")[0], "Video");
     return [await canvasToAsset(await videoFrame(v, num2(c.p.position, 100)))];
   },
   painter: async (c) => {
@@ -13092,7 +13135,7 @@ var RUNNERS = {
 };
 function opRunner(op) {
   return async (c) => {
-    const img = await loadBitmap(need(c.inputs("image")[0], "Image"));
+    const img = await loadBitmap(need2(c.inputs("image")[0], "Image"));
     c.progress(30, op);
     return [await canvasToAsset(applyOp(op, img, c.p))];
   };
@@ -13226,7 +13269,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.56.1" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.57.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

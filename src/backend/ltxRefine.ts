@@ -1,9 +1,10 @@
 // LTX 2.5 video refine ("Video Edit"): 2x latent upscale + light re-sampling of an existing clip, guided by a prompt.
 import { hasNode, addVideoLoad, addVideoSave } from './post';
 import { FPS, resolveLtxModels } from './ltx';
+import { addPreview, type PreviewCfg } from './preview';
 import type { L } from './h3';
 
-export interface RefineJob { file: string; prompt: string; negative: string; steps: number; denoise: number; sampler: string; scheduler: string; seed: number; loras: { name: string; strength: number }[]; models: Record<string, string>; saveSubfolder: string; stem: string; skip?: number; cap?: number; anchor?: string }
+export interface RefineJob { preview?: PreviewCfg; file: string; prompt: string; negative: string; steps: number; denoise: number; sampler: string; scheduler: string; seed: number; loras: { name: string; strength: number }[]; models: Record<string, string>; saveSubfolder: string; stem: string; skip?: number; cap?: number; anchor?: string }
 
 export async function buildRefineGraph(j: RefineJob): Promise<{ graph: Record<string, any>; save: string }> {
   const r = await resolveLtxModels(j.models);
@@ -25,7 +26,8 @@ export async function buildRefineGraph(j: RefineJob): Promise<{ graph: Record<st
   g.pos = { class_type: 'CLIPTextEncode', inputs: { text: j.prompt, clip: ['clip', 0] } };
   g.neg = { class_type: 'CLIPTextEncode', inputs: { text: j.negative, clip: ['clip', 0] } };
   g.cond = { class_type: 'LTXVConditioning', inputs: { frame_rate: FPS, positive: ['pos', 0], negative: ['neg', 0] } };
-  g.guider = { class_type: 'LTXVDualCFGGuider', inputs: { video_cfg: 1, audio_cfg: 1, model, positive: ['cond', 0], negative: ['cond', 1] } };
+  const shown = j.preview && await hasNode('ModelPreviewOverrideKJ') ? addPreview(g, model, j.preview, () => true, ['vaeA', 0]) : model;
+  g.guider = { class_type: 'LTXVDualCFGGuider', inputs: { video_cfg: 1, audio_cfg: 1, model: shown, positive: ['cond', 0], negative: ['cond', 1] } };
   g.enc = { class_type: 'VAEEncode', inputs: { pixels: ['load', 0], vae: ['vaeV', 0] } };
   g.ups = { class_type: 'LTXVLatentUpsampler', inputs: { samples: ['enc', 0], upscale_model: ['upm', 0], vae: ['vaeV', 0] } };
   // a piece of a split run is anchored on the last frame of the piece before it
