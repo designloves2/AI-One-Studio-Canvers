@@ -5655,6 +5655,8 @@ var init_i18n_cards = __esm({
       "Show live frames while sampling": "\uC0DD\uC131 \uC911 \uD654\uBA74 \uBCF4\uAE30",
       "Preview frames": "\uBBF8\uB9AC\uBCF4\uAE30 \uD504\uB808\uC784 \uC218",
       "Preview VAE (models/vae_approx)": "\uBBF8\uB9AC\uBCF4\uAE30 VAE (models/vae_approx)",
+      "Finished cards / cards to run": "\uB05D\uB09C \uCE74\uB4DC / \uC2E4\uD589\uD560 \uCE74\uB4DC",
+      "failed": "\uC2E4\uD328",
       LoRA: "LoRA",
       "run RTX VSR (TJ) on the result": "\uACB0\uACFC\uC5D0 RTX VSR (TJ) \uC2E4\uD589",
       "2-pass": "2\uD328\uC2A4",
@@ -13269,7 +13271,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.57.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.58.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

@@ -4,14 +4,19 @@ import { askConfirm, askText, notify } from '../ui/dialog';
 import { t as tr } from '../i18n';
 import { canvasFileName, listCanvases, loadCanvas, saveCanvas } from '../backend/canvases';
 import { useGraph, type ComposerRun } from '../store/graph';
-import { executeGraph, importFile } from './run';
+import { executeGraph, importFile, upstream } from './run';
+import { create } from 'zustand';
 import { ensureGraphEnglish } from '../backend/translate';
 import { byId, defaultParams, engineFor } from '../registry';
 import { cancelPrompt, interrupt, readInflight, recoverPrompt, runContext, forgetInflight, assetFromFile, uid, viewUrl, readPlans, clearPlan, markResume, rhRuns } from '../backend/comfy';
 
 const controllers = new Map<string, AbortController>();
 
-export async function runNode(id: string): Promise<void> {
+/** "Run all": how many of the cards it has to run are finished (shown beside the button) */
+export const useRunCount = create<{ done: number; total: number; failed: number }>(() => ({ done: 0, total: 0, failed: 0 }));
+let runAllId = 0;   // Stop or a new run ends the loop that is going
+
+export async function runNode(id: string, onCard?: (nid: string, ok: boolean) => void): Promise<void> {
   const s = useGraph.getState();
   if (controllers.has(id)) return;
   const ac = new AbortController(); controllers.set(id, ac);
@@ -31,8 +36,8 @@ export async function runNode(id: string): Promise<void> {
         const g = useGraph.getState(); const to = g.edges.filter((e) => e.source === nid && e.sourceHandle === 'preview').map((e) => e.target);
         for (const t of to.length ? to : [nid]) g.setRuntime(t, { preview: u });
       },
-      done: (nid, assets, mode) => { const g = useGraph.getState(); g.setResults(nid, assets, mode); g.setRuntime(nid, { status: 'idle', pct: 100, label: undefined, preview: undefined }); },
-      error: (nid, message) => useGraph.getState().setRuntime(nid, { status: 'error', error: message === 'cancelled' ? 'cancelled' : message }),
+      done: (nid, assets, mode) => { const g = useGraph.getState(); g.setResults(nid, assets, mode); g.setRuntime(nid, { status: 'idle', pct: 100, label: undefined, preview: undefined }); onCard?.(nid, true); },
+      error: (nid, message) => { useGraph.getState().setRuntime(nid, { status: 'error', error: message === 'cancelled' ? 'cancelled' : message }); if (message !== 'cancelled') onCard?.(nid, false); },
     }, ac.signal);
     useGraph.getState().setRuntime(id, { status: 'idle', pct: 100 });
   } catch { /* reported through hooks.error */ } finally {
@@ -86,6 +91,7 @@ export async function resumeInflight(): Promise<void> {
 }
 
 export function stopAll(): void {
+  runAllId++; useRunCount.setState({ done: 0, total: 0, failed: 0 });
   const runs = [...controllers.values()];
   const waiting = Object.entries(readInflight());
   // RunningHub jobs are cancelled one by one: the local queue (shared with other work) is left alone
@@ -100,7 +106,20 @@ export async function runAll(): Promise<void> {
   const { nodes, edges } = useGraph.getState();
   const fed = new Set(edges.map((e) => e.source));
   const leaves = nodes.filter((n) => byId.get(n.defId) && !fed.has(n.id) && byId.get(n.defId)!.kind !== 'note' && byId.get(n.defId)!.kind !== 'source');
-  for (const n of leaves) await runNode(n.id);
+  const mine = ++runAllId;
+  // the cards that will really run: every generate / LLM / edit card on the way, without the ones whose result is reused
+  const plan = new Map<string, string[]>();
+  try {
+    for (const n of leaves) plan.set(n.id, upstream({ nodes, edges }, n.id).filter((u) => { const k = byId.get(u.defId)?.kind; return k === 'edit' || ((k === 'generate' || k === 'llm') && (u.id === n.id || !u.results.length)); }).map((u) => u.id));
+  } catch { plan.clear(); }   // a loop in the graph: the card's own run reports it
+  const all = new Set([...plan.values()].flat()), ok = new Set<string>(), bad = new Set<string>();
+  const show = () => { if (mine === runAllId) useRunCount.setState({ done: ok.size, total: all.size, failed: bad.size }); };
+  show();
+  for (const n of leaves) {
+    if (mine !== runAllId) return;
+    await runNode(n.id, (nid, good) => { if (all.has(nid)) { (good ? ok : bad).add(nid); if (good) bad.delete(nid); show(); } });
+    if (useGraph.getState().runtime[n.id]?.status !== 'error' && useGraph.getState().runtime[n.id]?.status !== 'running') { for (const x of plan.get(n.id) ?? []) if (!bad.has(x)) ok.add(x); show(); }   // unchanged edit cards report nothing
+  }
 }
 
 // ------------------------------------------------------------------ files

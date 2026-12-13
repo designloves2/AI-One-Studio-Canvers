@@ -75,7 +75,7 @@ function nodeAssets(node: GraphNode, handle: string, local: Map<string, Asset[]>
   return mine[Math.min(node.activeResult, mine.length - 1)] ?? mine[0];
 }
 
-function upstream(g: GraphLike, targetId: string): GraphNode[] {
+export function upstream(g: GraphLike, targetId: string): GraphNode[] {
   const nodes = new Map(g.nodes.map((n) => [n.id, n]));
   const order: GraphNode[] = []; const seen = new Set<string>();
   const visit = (id: string, stack: Set<string>) => {

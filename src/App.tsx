@@ -23,7 +23,7 @@ import { startPairSync } from './director/pairing';
 import { ProjectsPanel } from './panels/ProjectsPanel';
 import { closeTab, newProjectFlow, renameProject, saveAll, startWorkspaceSync, switchTab, useWorkspace } from './store/workspace';
 import { useDirector } from './store/director';
-import { addImports, resumeInflight, runAll, stopAll } from './engine/actions';
+import { addImports, resumeInflight, runAll, stopAll, useRunCount } from './engine/actions';
 import { clearInflight, readInflight, readPlans } from './backend/comfy';
 import { cancelRh, isRhId } from './backend/rh';
 import { loadTurboFromStudio } from './backend/turboMemory';
@@ -163,6 +163,7 @@ function Toolbar({ tool, setTool, onAdd }: { tool: 'select' | 'hand'; setTool(t:
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   const { zoom } = useViewport();
   const running = useGraph((s) => Object.values(s.runtime).some((r) => r.status === 'running'));
+  const count = useRunCount();
   return (
     <div className="toolbar">
       <button className={tool === 'select' ? 'active' : ''} title="Select (V)" onClick={() => setTool('select')}>◰</button>
@@ -177,6 +178,7 @@ function Toolbar({ tool, setTool, onAdd }: { tool: 'select' | 'hand'; setTool(t:
       <button className="tidy" title={T('Tidy up the cards so none overlap (the selected cards, or all of them)')} onClick={() => { const g = useGraph.getState(); tidyCanvas(g.selected.length > 1 ? g.selected : undefined); }}>▦ {T('Tidy up')}</button>
       <i className="sep" />
       {running ? <button className="stop-all" onClick={stopAll}>■ {T('Stop')}</button> : <button className="run-all" onClick={() => void runAll()}>▶ {T('Run all')}</button>}
+      {count.total > 0 && <span className="run-count" title={T('Finished cards / cards to run')}>{count.done} / {count.total}{count.failed > 0 && <em> · {T('failed')} {count.failed}</em>}</span>}
     </div>
   );
 }
