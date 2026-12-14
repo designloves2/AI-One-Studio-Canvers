@@ -5,6 +5,7 @@ export const KO_DIRECTOR: Record<string, string> = {
   // steps
   Brief: '브리프', Casting: '캐스팅', Scenario: '시나리오', Episode: '편 작성', Generate: '생성', Review: '검토', 'Next episode': '다음 편',
   episodes: '편', clips: '클립', Episodes: '편수', Clips: '클립', 'per episode': '/ 편',
+  'Check the script': '대본 진단', 'Check the script: do not change anything, tell me what is weak and how to fix it.': '대본을 진단해줘. 고치지 말고, 약한 부분과 고칠 방법을 알려줘.',
   waiting: '대기 중', 'the crew is working…': '작업팀이 작업 중…', 'waiting for your approval': '승인을 기다리는 중', approved: '승인됨', failed: '실패', finished: '완료', blocked: '막힘',
   // welcome / chat
   'You are the producer. Say what you want to make in the chat below; the crew (writer, director, art, sound, music) does the work and asks for your approval at each step.': '당신은 제작자입니다. 아래 채팅창에 만들고 싶은 것을 말하면 작업팀(작가·감독·미술·음향·음악)이 작업하고, 단계마다 승인을 받습니다.',

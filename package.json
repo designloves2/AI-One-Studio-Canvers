@@ -1,6 +1,6 @@
 {
   "name": "ai-one-studio-canvers",
-  "version": "2.58.0",
+  "version": "2.59.0",
   "private": true,
   "type": "module",
   "description": "Node-canvas frontend for ComfyUI-TJ_NODE_STUDIO_ONE (backend API)",
@@ -13,7 +13,7 @@
     "build:mcp": "node mcp/build.mjs",
     "app:dev": "npm run build && node scripts/prepare-app.mjs && tauri build --debug --no-bundle",
     "app:build": "npm run build && node scripts/prepare-app.mjs && tauri build",
-    "test:director": "node scripts/test-director.mjs && node scripts/test-director-adapter.mjs && node scripts/test-director-execution.mjs && node scripts/test-director-flow.mjs && node scripts/test-director-continuity.mjs && node scripts/test-director-assets.mjs && node scripts/test-director-music.mjs"
+    "test:director": "node scripts/test-director.mjs && node scripts/test-director-adapter.mjs && node scripts/test-director-execution.mjs && node scripts/test-director-flow.mjs && node scripts/test-director-continuity.mjs && node scripts/test-director-assets.mjs && node scripts/test-director-music.mjs && node scripts/test-director-skills.mjs"
   },
   "dependencies": {
     "@xyflow/react": "12.8.2",

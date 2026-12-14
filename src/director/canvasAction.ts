@@ -17,6 +17,7 @@ import { buildCanvasFromDirector, buildCastingCanvas, castPromptText, hasCastPro
 import { stripThinking } from './ai';
 import { runLlm } from '../backend/llm';
 import { formatFor, NO_AESTHETIC } from '../backend/promptStyle';
+import { clipSkills, speakersOf, SKIN_RULE } from './skills';
 import { pickedAudio } from './music';
 import { adoptIntoEmptyCanvas, stampPair } from './pairing';
 import { canvasListChanged } from './useCanvasMissing';
@@ -208,9 +209,10 @@ export async function writeCastPrompts(opt: { refIds?: string[]; engine?: string
     for (const r of targets) d.edit((x) => { const q = x.references.find((z) => z.ref_id === r.ref_id)!; q.prompt_en = castPromptText(q); q.prompt_ok = false; q.prompt_engine = engine; });
     return targets.length;
   }
-  const style = { ...formatFor('image-generate', engine), aesthetic: NO_AESTHETIC, extra_instructions: CAST_PROMPT_RULE };
+  const base = { ...formatFor('image-generate', engine), aesthetic: NO_AESTHETIC };
   let made = 0;
   for (const r of targets) {
+    const style = { ...base, extra_instructions: r.kind === 'character' ? `${CAST_PROMPT_RULE} ${SKIN_RULE}` : CAST_PROMPT_RULE };
     const raw = await runLlm({ system: '', prompt: castPromptText(r), style, where: 'bottom', tag: 'cast prompt' });
     const out = stripThinking(raw).trim();
     d.edit((x) => { const q = x.references.find((z) => z.ref_id === r.ref_id); if (!q) return; q.prompt_en = out || castPromptText(q); q.prompt_ok = false; q.prompt_engine = engine; });
@@ -272,11 +274,13 @@ export async function generateClipPrompts(opt: { no?: number; clipIds?: string[]
     for (const s of targets) { setBusy(s.shot_id, true); await sleep(260); d.edit((x) => { const q = x.shots.find((z) => z.shot_id === s.shot_id); if (q) { q.prompt_user = demoOfficialBrief(q, x.series.language); q.prompt_busy = undefined; } }); }
     return targets.length;
   }
-  const style = { ...formatFor('video-generate', videoEngine()), aesthetic: NO_AESTHETIC, extra_instructions: '' };
+  const base = { ...formatFor('video-generate', videoEngine()), aesthetic: NO_AESTHETIC };
   let made = 0;
   for (const s of targets) {
     setBusy(s.shot_id, true);
     let out = '';
+    const people = shotSubjects(p, s).filter((x) => x.kind === 'character').length;
+    const style = { ...base, extra_instructions: clipSkills({ people, speakers: speakersOf(s.dialogue ?? '') }, s.duration_sec) };   // the skills this clip needs
     try { out = (stripThinking(await runLlm({ system: '', prompt: composeClipPrompt(s, p.series.language, shotSubjects(p, s)), style, where: 'bottom', tag: 'clip prompt' })) ?? '').trim(); } catch { out = ''; }
     d.edit((x) => { const q = x.shots.find((z) => z.shot_id === s.shot_id); if (q) { q.prompt_user = out || composeClipPrompt(q, x.series.language, shotSubjects(x, q)); q.prompt_busy = undefined; } });
     made++;

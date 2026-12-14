@@ -6060,6 +6060,8 @@ var init_i18n_director = __esm({
       Episodes: "\uD3B8\uC218",
       Clips: "\uD074\uB9BD",
       "per episode": "/ \uD3B8",
+      "Check the script": "\uB300\uBCF8 \uC9C4\uB2E8",
+      "Check the script: do not change anything, tell me what is weak and how to fix it.": "\uB300\uBCF8\uC744 \uC9C4\uB2E8\uD574\uC918. \uACE0\uCE58\uC9C0 \uB9D0\uACE0, \uC57D\uD55C \uBD80\uBD84\uACFC \uACE0\uCE60 \uBC29\uBC95\uC744 \uC54C\uB824\uC918.",
       waiting: "\uB300\uAE30 \uC911",
       "the crew is working\u2026": "\uC791\uC5C5\uD300\uC774 \uC791\uC5C5 \uC911\u2026",
       "waiting for your approval": "\uC2B9\uC778\uC744 \uAE30\uB2E4\uB9AC\uB294 \uC911",
@@ -13271,7 +13273,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.58.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.59.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

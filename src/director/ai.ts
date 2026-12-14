@@ -3,6 +3,7 @@
 //
 // Why JSON: the LLM backends here are plain text-in / text-out (same protocol as the Live Canvas). The app checks the reply
 // (clip count, numbers) BEFORE touching the project, asks the model once or twice to fix it, and only then applies it.
+import { crewSkills, storyTask } from './skills';
 import { migrateTiledPreset } from '../backend/tiledMigrate';
 import { addChat, episodeByNo, findReference, mentionedRefs, newEpisode, newReference, newScene, newShot, shotsOfEpisode, syncShotAssets } from './model';
 import { PRESETS, RESOLUTIONS, splitSeconds, usableClipSeconds } from './series';
@@ -142,6 +143,7 @@ Reply with ONE JSON object only (no markdown). All keys are optional except "say
  "suggest": ["up to 3 short next things the producer might say"]
 }
 THIS WORK IS A ${f.label.toUpperCase()}. ${f.guide}
+${crewSkills(p.series.format, p.workflow.stage === 'intake' ? 'brief' : episodeByNo(p, p.workflow.episode_no)?.stage === 'episode' ? 'episode' : p.workflow.stage, p.shots.length > 0)}
 RULES
 - The scene, the shot and the sound are written in the app's system language (${lang} — English when the UI is English, Korean when it is Korean); the official H3 prompt step writes the English brief later. "say" and both picture fields are ${lang}. Keep every description self-contained (characters described again, no "as before").
 - CLIP VIDEO PROMPTS ARE MINIMAX H3 REF2VA SOURCE. "prompt_ko" = the CLIP description (what the camera sees: subject, action, setting, light). "prompt_en" = the SHOT description (the camera moves and how the clip is made of 1-3 shots to fill its length). Both are written in ${lang} (no English translation). In a clip, the people of that clip's "cast" (its character entries, in the order they are listed) are the reference personas S1, S2, ... (the first person is S1, the second S2, ...; props and places are not personas). Write the people as S1/S2 in the descriptions - never as "the woman", "the lead" or only by a name that is not labeled. The people and places of every clip are named with the exact CAST names in "cast" and "location".
@@ -161,8 +163,11 @@ CURRENT STATE
 ${stateText(p)}`;
 }
 
-/** The instruction for an automatic step (the producer did not type it). */
+/** The instruction for an automatic step (the producer did not type it), with what the story skill asks of that step. */
 export function kickoffInstruction(p: DirectorProject, k: Exclude<Kickoff, 'canvas' | null>, part?: Part): string {
+  return stepInstruction(p, k, part) + storyTask(k, p.series.format, formatOf(p.series.format).multi);
+}
+function stepInstruction(p: DirectorProject, k: Exclude<Kickoff, 'canvas' | null>, part?: Part): string {
   const s = p.series;
   if (k === 'brief') return `Write the brief from the producer's request above. FIRST decide the kind of work (series.format) from what the producer asked for; the kinds are:\n${allFormatsGuide()}\nWhen the producer does not give numbers, use that kind's usual numbers. Fill "series" completely (format, title, genre, tone, logline, language, total_episodes, episode_seconds, clip_seconds, aspect, resolution, preset, sound_direction, music_direction) and "brief". Defaults when not said: clip_seconds 10, aspect 16:9, resolution 1080p, preset h3_7plus1_tiled, language ko (when earlier work is given, its settings are the defaults). Series length and episode length must follow what the producer said exactly.`;
   const f = formatOf(s.format);

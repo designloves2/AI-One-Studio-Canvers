@@ -1188,6 +1188,10 @@ function ChatDock({ p, T }: { p: DirectorProject | null; T: (k: string) => strin
           {behind && <button className="btn" disabled={d.busy || d.readOnly} onClick={() => d.reopen(d.focus, view)}>{T('Go back to this step')}</button>}
           <span className="dirx-hint">{looking ? T('You are looking at a step that is not the current one. Tell the crew below what to change, or go back to it.') : status === 'review_required' ? (blocked[0] ? `${T('Not yet')}: ${localizeMsg(blocked[0])}` : T('To change something, tell the crew below.')) : T(STATUS_TEXT[status] ?? status)}</span>
         </div>)}
+      {p && p.shots.length > 0 && (
+        <div className="dirx-skills">
+          <button className="btn small" disabled={d.busy || d.readOnly} onClick={() => void d.send(T('Check the script: do not change anything, tell me what is weak and how to fix it.'))}>{T('Check the script')}</button>
+        </div>)}
       <div className="dirx-input">
         <textarea rows={4} value={text} disabled={d.readOnly} placeholder={p ? T('Tell the crew what to do, or what to change…') : T('Say what you want to make…')}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />

@@ -98,6 +98,7 @@
 
 - 2.53.1: 서버 첫 시작에 ComfyUI 없으면 클라우드 기본(`cloud/index.mjs` GET mode), 설정 버튼은 ComfyUI 없으면 로컬 선택 차단, `rh.ts chooseBackend` 는 설정 읽기 실패를 "키 없음"으로 보지 않음.
 
+- 2.59.0: 디렉터 연출 스킬 = `src/director/skills.ts`(작업팀 `ai.ts`, 캐스팅·클립 프롬프트 `canvasAction.ts`), 시험 `scripts/test-director-skills.mjs`. 실제 LLM 결과·[대본 진단] 화면 미확인.
 - 2.58.0: 전체 실행 카드 수 = `engine/actions.ts` `useRunCount`(버튼 옆 표시는 `App.tsx` Toolbar), `stopAll` 은 전체 실행 반복도 끝냄.
 - 2.57.0: 라이브 프리뷰 — `backend/preview.ts` `addImagePreview`(이미지: 샘플러/가이더 앞, `cache_tag`)·`previewFor`(영상: 원노드 저장값. H3 `/minimax_h3_one/config preview_*`, LTX 업스케일 같은 파일 `ltx_preview_*`, LTX 생성 `/ltx25_one/config preview_*`). 설정 화면 `PreviewSettings` 가 같은 파일에 저장. RunningHub 에는 넣지 않음.
 - 2.56.1(노드 v1.95.2): 터보 ON = 카드 `cfg` 1(`store/turboSteps.ts`, `_turbo_prev.c`). 프롬프트 칸은 `.mention-wrap textarea { min-width:0 }`. 로컬 시험 서버는 `AOS_CLOUD_DIR` 빈 폴더로(사용자 앱이 RunningHub 모드일 수 있음). 노드 v1.95.3(라이브 프리뷰)은 해당 없음: Canvers Ideogram 카드에 라이브 프리뷰 기능이 없음.
