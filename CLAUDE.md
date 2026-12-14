@@ -57,7 +57,7 @@
 ## 6. 절대 하지 말 것
 - **노드 저장소(`ComfyUI-TJ_NODE*`)와 `nodes.py`, 서버 코드는 이 저장소 작업에서 수정 금지.** 그쪽 변경은 이식 명세(`SPEC_RELAY_*`)로만 받는다. 명세와 노드 코드가 다르면 먼저 물어본다.
 - 사용자 파일 삭제는 사용자 동의 필요. `C:\AI\output` 의 갤러리 파일을 지우지 말 것(과거에 실수로 휴지통에 간 적 있어 복구함).
-- **ComfyUI 재시작**: 기본은 `POST /api/manager/reboot`(성공 시 "Failed to fetch"), 사용자 OK + `GET /queue` 가 비었을 때만, 렌더 중 금지. 프로세스를 죽이는 건 8188 이 죽었다고 확인됐을 때만 바탕화면 `ComfyUI.lnk`(→ `C:\AI\ComfyUI-Easy-Install\ComfyUI.bat`)로.
+- **ComfyUI 재시작**: ComfyUI 는 **AI One Studio Manager** 앱이 관리한다. `ComfyUI.bat`·바탕화면 바로가기 실행과 프로세스 kill 금지. 살아 있는 서버는 `GET /queue` 가 빈 것을 확인한 뒤 `POST /api/manager/reboot`(`Content-Type: application/json`, 본문 `{}`), 다시 응답하는지 확인(렌더 중 금지). 죽은 서버는 computer-use 로 Manager 의 ComfyUI 카드 **Restart**(`C:\AI\AI-One-Server\src-tauri\target\release\ai-one-studio-manager.exe`, 세션마다 접근 승인 1회, 트레이에 숨었으면 exe 를 다시 실행해 창 복원).
 - **생성 중에 로컬 LLM(GGUF/comfy/ollama/custom) 호출 금지** — ComfyUI 가 죽는다. OpenRouter 만 안전. 로컬 GGUF 호출이 5분을 넘으면 느린 게 아니라 터진 것으로 보고 `/interrupt` → 안 되면 재실행. 로컬 백엔드 시험을 OpenRouter 로 대체하지 말 것.
 - H3 영상 시험에는 7+1 카드(0.7MP 시작, 1.6MP 마지막)를 붙인다(안 붙이면 매우 느림).
 - VHS 저장 시 `extra_pnginfo.workflow.extra` 의 `VHS_KeepIntermediate:false`, `VHS_MetadataImage:false` 를 유지(무음 mp4·PNG 가 갤러리에 쌓임). `-audio.mp4` 규칙 유지.
