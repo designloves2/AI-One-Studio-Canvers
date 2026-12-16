@@ -71,6 +71,7 @@ function postNodes(g) {
       else if (i.mode === 'Width x Height') g[id] = resize(i.images, 'scale dimensions', { width: i.target_width ?? 1280, height: i.target_height ?? 720, crop: i.crop_mode === 'crop' ? 'center' : 'disabled' });
       else throw new RunningHubError('RunningHub: Resize의 Ratio 방식은 지원하지 않습니다. Long side / Short side / Mega Pixel / Width x Height를 고르세요.');
     } else if (kind === 'FlashVSRInitPipe') i.device = 'cuda';   // RunningHub's copy only knows "cuda"
+    else if (kind === 'TJ_FilmGrain') throw new RunningHubError('RunningHub에는 Film Grain (TJ) 노드가 없습니다. 끄거나 로컬 GPU로 실행하세요.');
     else if (kind === 'GLSLShader') throw new RunningHubError('RunningHub에서는 Film Grain이 색 점을 만듭니다. 끄고 실행한 뒤 로컬에서 Grain을 적용하세요.');
     else if (kind === 'TJ_SkinRetouch') throw new RunningHubError('RunningHub에는 Skin Retouch 노드가 없습니다. 끄거나 로컬 GPU로 실행하세요.');
   }

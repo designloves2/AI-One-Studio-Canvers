@@ -101,7 +101,7 @@ export const spliceBack = (source: string, clip: { filename: string; subfolder: 
   postJson<{ ok?: boolean; skipped?: boolean; filename?: string; subfolder?: string; error?: string }>('/minimax_h3_one/splice', { source, clip, start_frame: skip, frames: cap, fps: FPS });
 /** "x,y,frame" kept on the card, in the source video's own pixels */
 export const parsePoint = (v: unknown) => { const [x, y, frame] = String(v ?? '').split(',').map(Number); return [x, y, frame].every((n) => Number.isFinite(n)) && String(v ?? '').split(',').length === 3 ? { x, y, frame } : undefined; };
-export const videoInfo = (name: string) => { const parts = name.replace(/ \[\w+\]$/, '').split('/'); const filename = parts.pop()!; return postJson<{ ok?: boolean; fps?: number; frames?: number; error?: string }>('/minimax_h3_one/video_info', { filename, subfolder: parts.join('/'), type: 'input' }); };
+export const videoInfo = (name: string) => { const parts = name.replace(/ \[\w+\]$/, '').split('/'); const filename = parts.pop()!; return postJson<{ ok?: boolean; fps?: number; frames?: number; width?: number; height?: number; error?: string }>('/minimax_h3_one/video_info', { filename, subfolder: parts.join('/'), type: 'input' }); };
 export const scanFaces = (body: Record<string, unknown>) =>
   postJson<{ ok?: boolean; shots?: FaceShot[]; error?: string; frames?: number; width?: number; height?: number }>('/h3_facerefine/scan', body);
 export { h3ModelLists };

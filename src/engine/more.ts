@@ -21,7 +21,8 @@ import { buildLtxGraph, ltxSize } from '../backend/ltx';
 import { loadBitmap } from '../editing/ops';
 import { beatDetect, bridgeClip, itdaFileUrl, itdaUpload, sceneDetect } from '../backend/itda';
 import { buildRefineGraph } from '../backend/ltxRefine';
-import { stitchClips } from '../backend/h3';
+import { stitchClips, deleteOutput } from '../backend/h3';
+import { videoInfo } from '../backend/faceRefine';
 import { addVideoLoad, addVideoSave } from '../backend/post';
 import { buildFaceRefineGraph, frRange, parsePoint, spliceBack } from '../backend/faceRefine';
 import { CHARSHEET_PROMPT, CHARSHEET_DEFAULT_FRAMES, buildSheetGridGraph, buildSheetVideoGraph } from '../backend/charSheet';
@@ -154,10 +155,49 @@ function post(stepOf: (c: Ctx, size: { w: number; h: number }) => PostStep): Run
     const file = await ensureInput(v);
     const size = await videoSize(v.url);
     const step = stepOf(c, size);
-    const fps = num(c.p.fps, 0) > 0 ? num(c.p.fps, 24) : (await videoFps(v.url)) ?? 24;
-    const g = await buildPostGraph({ fps, cap: Math.max(0, Math.round(num(c.p.preview_frames, 0))), file, step, folder: useSettings.getState().saveSubfolder, stem: 'canvers' });
-    const res = await runPrompt(g.graph, { onProgress: c.progress, signal: c.signal });
-    return [assetFromFile(outFile(res.raw, g.save), 'video', 'video')];
+    const info = isCloud() ? null : await videoInfo(file).catch(() => null);   // the file's own frame count, size and rate (the browser's guess of the rate can be wrong in a hidden page)
+    const fps = num(c.p.fps, 0) > 0 ? num(c.p.fps, 24) : (Number(info?.fps) > 0 ? Number(info!.fps) : (await videoFps(v.url)) ?? 24);
+    const folder = useSettings.getState().saveSubfolder;
+    let cap = Math.max(0, Math.round(num(c.p.preview_frames, 0)));
+    // a clip too big to hold in RAM runs in pieces (not on RunningHub, which has its own machine)
+    let pieces: { skip: number; cap: number }[] | null = null;
+    if (!isCloud()) {
+      const total = info?.ok ? Number(info.frames) || 0 : 0;
+      const fw = Number(info?.width) || size.w, fh = Number(info?.height) || size.h;   // the file's own size (the browser's is stretched by a non-square pixel shape)
+      if (total && fw && fh) {
+        // float32 RGB per frame in + out (an upscale makes the out side bigger) against an 8 GiB piece budget
+        const up = step.kind === 'upscale' ? Math.max(1, step.method === 'rtx' ? step.rtx.scale : step.flashvsr.scale) || 2 : 1;
+        const cf = Math.max(8, Math.min(240, Math.floor(8 * 1024 ** 3 / (fw * fh * 12 * (1 + up * up)))));
+        const want = cap ? Math.min(cap, total) : total;
+        if (want > cf * 1.2) {
+          if (cap) { cap = cf; void notify(t(`This clip is large ({w}x{h}, {n} frames): Preview shows only the first {cf} frames. Generate runs the whole clip in pieces.`).replace('{w}', String(fw)).replace('{h}', String(fh)).replace('{n}', String(want)).replace('{cf}', String(cf))); }
+          else {
+            const n = Math.ceil(want / cf), per = Math.ceil(want / n);
+            pieces = Array.from({ length: n }, (_, k) => ({ skip: k * per, cap: Math.min(per, want - k * per) }));
+            void notify(t('This clip is large ({w}x{h}, {n} frames), so it is processed in {p} pieces and joined at the end.').replace('{w}', String(fw)).replace('{h}', String(fh)).replace('{n}', String(want)).replace('{p}', String(n)));
+          }
+        }
+      }
+    }
+    if (!pieces) {
+      const g = await buildPostGraph({ fps, cap, file, step, folder, stem: 'canvers' });
+      const res = await runPrompt(g.graph, { onProgress: c.progress, signal: c.signal });
+      return [assetFromFile(outFile(res.raw, g.save), 'video', 'video')];
+    }
+    const parts: { filename: string; subfolder: string }[] = [];
+    for (const [i, pc] of pieces.entries()) {
+      const label = `piece ${i + 1}/${pieces.length}`;
+      c.progress(Math.round((i / pieces.length) * 100), label);
+      const g = await buildPostGraph({ fps, skip: pc.skip, cap: pc.cap, file, step, folder, stem: `canvers_c${String(i).padStart(3, '0')}` });
+      const res = await runPrompt(g.graph, { onProgress: (pct, l) => c.progress(Math.round(((i + pct / 100) / pieces!.length) * 100), `${label}${l ? ` · ${l}` : ''}`), signal: c.signal });
+      const f = outFile(res.raw, g.save); parts.push({ filename: f.filename, subfolder: f.subfolder });
+    }
+    c.progress(99, 'joining the pieces…');
+    // pieces keep their own sound and are stream-copied (the source sound would go through -shortest and lose the last frame or two); trim 0, no overlap
+    const st = await stitchClips(parts, `${folder}/canvers_${step.kind}`, undefined, undefined, 0);
+    if (!st.ok || !st.filename) throw new Error(`stitch failed: ${st.error ?? 'unknown'}`);
+    for (const q of parts) { try { await deleteOutput(q.filename, q.subfolder); } catch { /* scratch */ } }
+    return [assetFromFile({ filename: st.filename, subfolder: st.subfolder ?? '', type: 'output' }, 'video', 'video')];
   };
 }
 
@@ -221,7 +261,7 @@ export const EXTRA_RUNNERS: Record<string, Runner> = {
   'pp-denoise': post((c) => ({ kind: 'denoise', strength: str(c.p.strength, 'MEDIUM') })),
   'pp-upscale': async (c) => (c.engineId === 'h3lat' ? runH3Lat(c) : c.engineId === 'ltx' ? runLtxUpscale(c) : ppUpscale(c)),
   'pp-skin': post((c) => ({ kind: 'skin', evenness: num(c.p.evenness), smoothing: num(c.p.smoothing), redness: num(c.p.redness), shine: num(c.p.shine), blemish: str(c.p.blemish, 'off'), preserveMarks: c.p.preserve !== false, microtexture: num(c.p.microtexture) })),
-  'pp-grain': post((c) => ({ kind: 'grain', amount: num(c.p.amount, 0.25), size: num(c.p.size, 1), color: num(c.p.color), lumBias: num(c.p.lum_bias), noise: str(c.p.noise, 'smooth') as 'smooth' })),
+  'pp-grain': post((c) => ({ kind: 'grain', amount: num(c.p.amount, 0.25), size: num(c.p.size, 1), color: num(c.p.color), lumBias: num(c.p.lum_bias), noise: str(c.p.noise, 'smooth') as 'smooth', animated: c.p.animated !== false })),
   'pp-interpolate': post((c) => ({ kind: 'interpolate', targetFps: num(c.p.target_fps, 48), scale: num(c.p.scale, 1), modelName: str(c.p.model_name, 'flownet.pkl'), batchSize: num(c.p.batch, 8), fp16: c.p.fp16 !== false })),
   'pp-resize': post((c) => ({ kind: 'resize', mode: str(c.p.mode, 'Long side'), method: str(c.p.method, 'lanczos'), targetPx: num(c.p.target_px, 1920), ratioW: num(c.p.ratio_w, 16), ratioH: num(c.p.ratio_h, 9), megapixels: num(c.p.megapixels, 1), width: num(c.p.width, 1280), height: num(c.p.height, 720), crop: str(c.p.crop, 'crop') })),
 

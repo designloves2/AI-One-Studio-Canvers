@@ -3205,7 +3205,7 @@ var init_registry = __esm({
             { id: "model", label: "Model", family: "post", params: [dyn("model_name", "Model", "upscalers", "none"), toggle("two_pass", "2nd pass with RTX VSR", false), ...rtxP("p2_", (p) => !!p.two_pass)] }
           ])),
           pp("pp-skin", "Skin Retouch", [slider("evenness", "Evenness", 0, 1, 0.01, 0.3), slider("smoothing", "Smoothing", 0, 1, 0.01, 0.2), slider("redness", "Redness", 0, 1, 0.01, 0), slider("shine", "Shine", 0, 1, 0.01, 0), sel("blemish", "Blemish fix", ["off", "subtle", "strong"], "off"), toggle("preserve", "Keep moles / scars", true, { advanced: true }), slider("microtexture", "Micro-texture", 0, 3, 0.05, 0, { advanced: true })], "Non-generative skin evening, de-shine and blemish fix."),
-          pp("pp-grain", "Film Grain", [slider("amount", "Amount", 0, 1, 0.01, 0.25), slider("size", "Size", 0.3, 3, 0.05, 1), slider("color", "Colour grain", 0, 1, 0.01, 0), slider("lum_bias", "Shadow bias", 0, 1, 0.01, 0), sel("noise", "Noise", ["smooth", "grainy"], "smooth")], "Add film grain (ComfyUI core GLSL shader)."),
+          pp("pp-grain", "Film Grain", [slider("amount", "Amount", 0, 1, 0.01, 0.25), slider("size", "Size", 0.3, 3, 0.05, 1), slider("color", "Colour grain", 0, 1, 0.01, 0), slider("lum_bias", "Shadow bias", 0, 1, 0.01, 0), sel("noise", "Noise", ["smooth", "grainy"], "smooth"), toggle("animated", "Animated (different grain every frame)", true)], "Add film grain (Film Grain (TJ) when installed, else the ComfyUI core GLSL shader)."),
           pp("pp-interpolate", "Frame Interpolation", [slider("target_fps", "Target FPS", 24, 120, 1, 48), slider("scale", "Flow scale", 0.25, 2, 0.25, 1, { advanced: true }), text("model_name", "RIFE model", "flownet.pkl", false, { advanced: true }), num("batch", "Batch size", 8, { advanced: true }, 1, 64, 1), toggle("fp16", "FP16", true, { advanced: true })], "RIFE: smooth motion by adding in-between frames."),
           pp("pp-resize", "Video Resize", [sel("mode", "Mode", ["Long side", "Short side", "Ratio", "Mega Pixel", "Width x Height"], "Long side"), num("target_px", "Target px", 1920, { when: (p) => p.mode === "Long side" || p.mode === "Short side" }, 8, 16384, 2), num("ratio_w", "Ratio W", 16, { when: (p) => p.mode === "Ratio" }, 1, 64, 1), num("ratio_h", "Ratio H", 9, { when: (p) => p.mode === "Ratio" }, 1, 64, 1), slider("megapixels", "Megapixels", 0.1, 8, 0.1, 1, { when: (p) => p.mode === "Mega Pixel" }), num("width", "Width", 1280, { when: (p) => p.mode === "Width x Height" }, 8, 16384, 2), num("height", "Height", 720, { when: (p) => p.mode === "Width x Height" }, 8, 16384, 2), sel("crop", "Fit", ["crop", "stretch"], "crop", { when: (p) => p.mode === "Width x Height" }), sel("method", "Resampling", ["lanczos", "bilinear", "bicubic", "area", "nearest-exact"], "lanczos", { advanced: true })], "Change the video size or aspect ratio."),
           {
@@ -5657,6 +5657,11 @@ var init_i18n_cards = __esm({
       "Preview VAE (models/vae_approx)": "\uBBF8\uB9AC\uBCF4\uAE30 VAE (models/vae_approx)",
       "Finished cards / cards to run": "\uB05D\uB09C \uCE74\uB4DC / \uC2E4\uD589\uD560 \uCE74\uB4DC",
       "failed": "\uC2E4\uD328",
+      "Animated (different grain every frame)": "\uC560\uB2C8\uBA54\uC774\uC158 (\uD504\uB808\uC784\uB9C8\uB2E4 \uB2E4\uB978 \uADF8\uB808\uC778)",
+      "Add film grain (Film Grain (TJ) when installed, else the ComfyUI core GLSL shader).": "\uD544\uB984 \uADF8\uB808\uC778\uC744 \uB123\uC2B5\uB2C8\uB2E4 (Film Grain (TJ)\uAC00 \uC788\uC73C\uBA74 \uADF8\uAC83\uC744, \uC5C6\uC73C\uBA74 ComfyUI \uAE30\uBCF8 GLSL \uC170\uC774\uB354\uB97C \uC501\uB2C8\uB2E4).",
+      "This clip is large ({w}x{h}, {n} frames): Preview shows only the first {cf} frames. Generate runs the whole clip in pieces.": "\uC601\uC0C1\uC774 \uCEE4\uC11C({w}x{h}, {n}\uD504\uB808\uC784) \uBBF8\uB9AC\uBCF4\uAE30\uB294 \uCC98\uC74C {cf}\uD504\uB808\uC784\uB9CC \uBCF4\uC5EC \uC90D\uB2C8\uB2E4. \uC0DD\uC131\uC740 \uC804\uCCB4\uB97C \uC870\uAC01\uC73C\uB85C \uB098\uB220 \uCC98\uB9AC\uD569\uB2C8\uB2E4.",
+      "This clip is large ({w}x{h}, {n} frames), so it is processed in {p} pieces and joined at the end.": "\uC601\uC0C1\uC774 \uCEE4\uC11C({w}x{h}, {n}\uD504\uB808\uC784) {p}\uC870\uAC01\uC73C\uB85C \uB098\uB220 \uCC98\uB9AC\uD55C \uB4A4 \uB9C8\uC9C0\uB9C9\uC5D0 \uC774\uC5B4 \uBD99\uC785\uB2C8\uB2E4.",
+      "joining the pieces\u2026": "\uC870\uAC01\uC744 \uC774\uC5B4 \uBD99\uC774\uB294 \uC911\u2026",
       LoRA: "LoRA",
       "run RTX VSR (TJ) on the result": "\uACB0\uACFC\uC5D0 RTX VSR (TJ) \uC2E4\uD589",
       "2-pass": "2\uD328\uC2A4",
@@ -8069,6 +8074,9 @@ async function buildPostGraph(job) {
     await need("TJ_SkinRetouch", "Skin Retouch", "ComfyUI-TJ_NODE");
     g["P:step"] = { class_type: "TJ_SkinRetouch", inputs: { images, evenness: s.evenness, smoothing: s.smoothing, redness: s.redness, shine: s.shine, blemish_mode: s.blemish, preserve_marks: s.preserveMarks, microtexture_strength: s.microtexture } };
     images = ["P:step", 0];
+  } else if (s.kind === "grain" && await hasNode("TJ_FilmGrain")) {
+    g["P:step"] = { class_type: "TJ_FilmGrain", inputs: { images, amount: s.amount, size: s.size, color: s.color, lum_bias: s.lumBias, noise_mode: s.noise === "grainy" ? "grainy" : "smooth", seed: 0, animated: s.animated !== false } };
+    images = ["P:step", 0];
   } else if (s.kind === "grain") {
     await need("GLSLShader", "Film grain (GLSLShader)", "a newer ComfyUI core");
     await need("SplitImageWithAlpha", "SplitImageWithAlpha", "a newer ComfyUI core");
@@ -8723,7 +8731,7 @@ var pickChainFrame = (images) => postJson("/minimax_h3_one/pick_chain_frame", { 
 var copyToInput = (f) => postJson("/minimax_h3_one/copy_to_input", f);
 var deleteOutput = (filename, subfolder) => postJson("/minimax_h3_one/delete", { filename, subfolder });
 var clipLastFrame = (filename, subfolder) => postJson("/minimax_h3_one/clip_last_frame", { filename, subfolder });
-var stitchClips = (clips, filenamePrefix, overlapSeconds, overrideAudio) => postJson("/minimax_h3_one/stitch", { clips, filename_prefix: filenamePrefix, ...overlapSeconds ? { overlap_seconds: overlapSeconds } : {}, ...overrideAudio ? { override_audio: { type: "input", subfolder: "", start: 0, ...overrideAudio } } : {} });
+var stitchClips = (clips, filenamePrefix, overlapSeconds, overrideAudio, trimSeconds) => postJson("/minimax_h3_one/stitch", { clips, filename_prefix: filenamePrefix, ...overlapSeconds ? { overlap_seconds: overlapSeconds } : {}, ...trimSeconds !== void 0 ? { trim_seconds: trimSeconds } : {}, ...overrideAudio ? { override_audio: { type: "input", subfolder: "", start: 0, ...overrideAudio } } : {} });
 
 // src/engine/run.ts
 init_i18n();
@@ -11010,6 +11018,11 @@ var parsePoint = (v) => {
   const [x, y, frame] = String(v ?? "").split(",").map(Number);
   return [x, y, frame].every((n2) => Number.isFinite(n2)) && String(v ?? "").split(",").length === 3 ? { x, y, frame } : void 0;
 };
+var videoInfo = (name) => {
+  const parts = name.replace(/ \[\w+\]$/, "").split("/");
+  const filename = parts.pop();
+  return postJson("/minimax_h3_one/video_info", { filename, subfolder: parts.join("/"), type: "input" });
+};
 
 // src/backend/charSheet.ts
 var CHARSHEET_FRAMES = 124;
@@ -11657,10 +11670,54 @@ function post(stepOf) {
     const file = await ensureInput(v);
     const size = await videoSize(v.url);
     const step = stepOf(c, size);
-    const fps = num2(c.p.fps, 0) > 0 ? num2(c.p.fps, 24) : await videoFps(v.url) ?? 24;
-    const g = await buildPostGraph({ fps, cap: Math.max(0, Math.round(num2(c.p.preview_frames, 0))), file, step, folder: useSettings.getState().saveSubfolder, stem: "canvers" });
-    const res = await runPrompt(g.graph, { onProgress: c.progress, signal: c.signal });
-    return [assetFromFile(outFile(res.raw, g.save), "video", "video")];
+    const info = isCloud() ? null : await videoInfo(file).catch(() => null);
+    const fps = num2(c.p.fps, 0) > 0 ? num2(c.p.fps, 24) : Number(info?.fps) > 0 ? Number(info.fps) : await videoFps(v.url) ?? 24;
+    const folder = useSettings.getState().saveSubfolder;
+    let cap = Math.max(0, Math.round(num2(c.p.preview_frames, 0)));
+    let pieces = null;
+    if (!isCloud()) {
+      const total = info?.ok ? Number(info.frames) || 0 : 0;
+      const fw = Number(info?.width) || size.w, fh = Number(info?.height) || size.h;
+      if (total && fw && fh) {
+        const up = step.kind === "upscale" ? Math.max(1, step.method === "rtx" ? step.rtx.scale : step.flashvsr.scale) || 2 : 1;
+        const cf = Math.max(8, Math.min(240, Math.floor(8 * 1024 ** 3 / (fw * fh * 12 * (1 + up * up)))));
+        const want = cap ? Math.min(cap, total) : total;
+        if (want > cf * 1.2) {
+          if (cap) {
+            cap = cf;
+            void notify(t(`This clip is large ({w}x{h}, {n} frames): Preview shows only the first {cf} frames. Generate runs the whole clip in pieces.`).replace("{w}", String(fw)).replace("{h}", String(fh)).replace("{n}", String(want)).replace("{cf}", String(cf)));
+          } else {
+            const n2 = Math.ceil(want / cf), per = Math.ceil(want / n2);
+            pieces = Array.from({ length: n2 }, (_, k) => ({ skip: k * per, cap: Math.min(per, want - k * per) }));
+            void notify(t("This clip is large ({w}x{h}, {n} frames), so it is processed in {p} pieces and joined at the end.").replace("{w}", String(fw)).replace("{h}", String(fh)).replace("{n}", String(want)).replace("{p}", String(n2)));
+          }
+        }
+      }
+    }
+    if (!pieces) {
+      const g = await buildPostGraph({ fps, cap, file, step, folder, stem: "canvers" });
+      const res = await runPrompt(g.graph, { onProgress: c.progress, signal: c.signal });
+      return [assetFromFile(outFile(res.raw, g.save), "video", "video")];
+    }
+    const parts = [];
+    for (const [i, pc] of pieces.entries()) {
+      const label = `piece ${i + 1}/${pieces.length}`;
+      c.progress(Math.round(i / pieces.length * 100), label);
+      const g = await buildPostGraph({ fps, skip: pc.skip, cap: pc.cap, file, step, folder, stem: `canvers_c${String(i).padStart(3, "0")}` });
+      const res = await runPrompt(g.graph, { onProgress: (pct, l) => c.progress(Math.round((i + pct / 100) / pieces.length * 100), `${label}${l ? ` \xB7 ${l}` : ""}`), signal: c.signal });
+      const f = outFile(res.raw, g.save);
+      parts.push({ filename: f.filename, subfolder: f.subfolder });
+    }
+    c.progress(99, "joining the pieces\u2026");
+    const st = await stitchClips(parts, `${folder}/canvers_${step.kind}`, void 0, void 0, 0);
+    if (!st.ok || !st.filename) throw new Error(`stitch failed: ${st.error ?? "unknown"}`);
+    for (const q of parts) {
+      try {
+        await deleteOutput(q.filename, q.subfolder);
+      } catch {
+      }
+    }
+    return [assetFromFile({ filename: st.filename, subfolder: st.subfolder ?? "", type: "output" }, "video", "video")];
   };
 }
 var withLegacySeed = (c) => {
@@ -11736,7 +11793,7 @@ var EXTRA_RUNNERS = {
   "pp-denoise": post((c) => ({ kind: "denoise", strength: str(c.p.strength, "MEDIUM") })),
   "pp-upscale": async (c) => c.engineId === "h3lat" ? runH3Lat(c) : c.engineId === "ltx" ? runLtxUpscale(c) : ppUpscale(c),
   "pp-skin": post((c) => ({ kind: "skin", evenness: num2(c.p.evenness), smoothing: num2(c.p.smoothing), redness: num2(c.p.redness), shine: num2(c.p.shine), blemish: str(c.p.blemish, "off"), preserveMarks: c.p.preserve !== false, microtexture: num2(c.p.microtexture) })),
-  "pp-grain": post((c) => ({ kind: "grain", amount: num2(c.p.amount, 0.25), size: num2(c.p.size, 1), color: num2(c.p.color), lumBias: num2(c.p.lum_bias), noise: str(c.p.noise, "smooth") })),
+  "pp-grain": post((c) => ({ kind: "grain", amount: num2(c.p.amount, 0.25), size: num2(c.p.size, 1), color: num2(c.p.color), lumBias: num2(c.p.lum_bias), noise: str(c.p.noise, "smooth"), animated: c.p.animated !== false })),
   "pp-interpolate": post((c) => ({ kind: "interpolate", targetFps: num2(c.p.target_fps, 48), scale: num2(c.p.scale, 1), modelName: str(c.p.model_name, "flownet.pkl"), batchSize: num2(c.p.batch, 8), fp16: c.p.fp16 !== false })),
   "pp-resize": post((c) => ({ kind: "resize", mode: str(c.p.mode, "Long side"), method: str(c.p.method, "lanczos"), targetPx: num2(c.p.target_px, 1920), ratioW: num2(c.p.ratio_w, 16), ratioH: num2(c.p.ratio_h, 9), megapixels: num2(c.p.megapixels, 1), width: num2(c.p.width, 1280), height: num2(c.p.height, 720), crop: str(c.p.crop, "crop") })),
   // ---------------- H3 still image
@@ -13273,7 +13330,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.59.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.60.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);
