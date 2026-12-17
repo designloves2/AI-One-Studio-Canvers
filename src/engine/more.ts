@@ -14,6 +14,7 @@ import { DEFAULT_OPT, ONE_TAKE_OVERLAP_SEC, copyToInput, type H3Options } from '
 import { buildPostGraph, type PostStep, type RecaVsrParams, type RelayVsrParams, type RtxSize } from '../backend/post';
 import { loadOptions } from '../backend/options';
 import { buildH3ImageGraph } from '../backend/h3Image';
+import { applyGrain } from '../backend/grain';
 import { previewFor } from '../backend/preview';
 import { runLlm } from '../backend/llm';
 import { formatFor, NO_AESTHETIC } from '../backend/promptStyle';
@@ -311,6 +312,7 @@ export const EXTRA_RUNNERS: Record<string, Runner> = {
       sampler: str(p.sampler, 'euler'), scheduler: str(p.scheduler, 'simple'), cfg: num(p.cfg, 1), shiftOn: !!p.shift_on, shift: num(p.shift, 3), promptWeight: p.prompt_weight !== false,
       loras: cardLoras(c), seed: withLegacySeed(c), models: s.video, saveSubfolder: s.saveSubfolder, stem: 'MMH3', preview: pvCfg,
     });
+    await applyGrain(g.graph, p, c.signal);
     const res = await runPrompt(g.graph, { onProgress: c.progress, signal: c.signal, previewKey: pvCfg?.key, onPreview: c.preview });
     const out = assetFromFile(outFile(res.raw, g.save), 'image', 'image');
     return [cam.record ? { ...out, meta: { ...out.meta, ...cam.record } } : out];

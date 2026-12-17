@@ -27,7 +27,16 @@ const sampler = (steps: number, cfg: number, smp: string, sch = 'simple'): Param
   dyn('scheduler', 'Scheduler', 'schedulers', sch, { advanced: true }),
 ];
 
+/** Film Grain on the finished picture (STUDIO_ONE v1.96.13): switch + options only while it is on; local only, needs ComfyUI-TJ_NODE v2.40.0+ */
+const grainParams: ParamDef[] = [
+  toggle('grain_on', 'Film Grain', false, { note: 'adds film grain to the finished picture (local only)' }),
+  slider('grain_amount', 'Amount', 0, 1, 0.05, 0.25, { when: (p) => !!p.grain_on }), slider('grain_size', 'Size', 0.01, 3, 0.05, 0.1, { when: (p) => !!p.grain_on }),
+  slider('grain_color', 'Color', 0, 1, 0.1, 0, { when: (p) => !!p.grain_on }), slider('grain_lum', 'Lum bias', 0, 1, 0.1, 0, { when: (p) => !!p.grain_on }),
+  sel('grain_noise', 'Noise', ['smooth', 'grainy'], 'smooth', { when: (p) => !!p.grain_on }),
+];
+
 const loras = (fam: string): ParamDef[] => [
+  ...grainParams,
   dyn('lora1', 'LoRA 1', `loras:${fam}`, 'none', { advanced: true }),
   slider('lora1_strength', 'LoRA 1 strength', 0, 2, 0.05, 1, { advanced: true, when: (p) => p.lora1 !== 'none' }),
   dyn('lora2', 'LoRA 2', `loras:${fam}`, 'none', { advanced: true }),
@@ -74,6 +83,7 @@ const ideogramT2I: EngineDef = {
   params: [
     sel('resolution', 'Resolution', IG_RES, IG_RES[0]),
     num('width', 'Width (px)', 1184, { when: (p) => p.resolution === 'Custom' }, 256, 4096, 32), num('height', 'Height (px)', 1760, { when: (p) => p.resolution === 'Custom' }, 256, 4096, 32),
+    ...grainParams,
     toggle('auto_prompt', 'Auto Prompt', false, { note: 'Magic Prompt rewrites the prompt', when: (p) => !p.ig_layout }),
     toggle('ig_turbo', 'Turbo Mode', false, { note: 'needs a text-to-image turbo LoRA in Settings' }),
     num('turbo_steps', 'Steps (Turbo)', 4, { when: (p) => !!p.ig_turbo }, 1, 100, 1),
@@ -84,6 +94,7 @@ const ideogramT2I: EngineDef = {
 const ideogramEdit: EngineDef = {
   id: 'ideogram46-edit', label: 'Ideogram 4.6 — edit, up to 3 more references (local)', family: 'ideogram46',
   params: [
+    ...grainParams,
     toggle('auto_prompt', 'Auto Prompt', true, { note: 'Magic Prompt rewrites the prompt' }),
     toggle('ig_turbo', 'Turbo Mode', true, { note: 'turbotime LoRA' }),
     num('turbo_steps', 'Steps (Turbo)', 2, { when: (p) => !!p.ig_turbo }, 1, 100, 1),
@@ -146,7 +157,7 @@ export const REGISTRY: NodeDef[] = [
   // ============================================================ Text / LLM
   { id: 'prompt', title: 'Prompt', category: 'Text / LLM', kind: 'source', inputs: [{ id: 'vars', label: 'Add-ons', type: 'text', optional: true, multi: true }, { id: 'camera', label: 'Camera', type: 'pipe', optional: true }], outputs: [P.textOut()],
     params: [text('text', 'Prompt', '', true)], description: 'Free text. Anything wired into Add-ons is appended.' },
-  { id: 'camera-control', title: 'Camera Control', category: 'Text / LLM', kind: 'source', inputs: [], outputs: [{ id: 'camera', label: 'Camera', type: 'pipe' }],
+  { id: 'camera-control', title: 'Camera Prompt', category: 'Text / LLM', kind: 'source', inputs: [], outputs: [{ id: 'camera', label: 'Camera', type: 'pipe' }],
     params: [], description: 'Wire into the Camera input of a Prompt card: the camera sentence is added to the prompt when an image is generated.' },
   { id: 'concat', title: 'Prompt Concatenator', category: 'Text / LLM', kind: 'source', inputs: [{ id: 'texts', label: 'Texts', type: 'text', multi: true }], outputs: [P.textOut()],
     params: [text('separator', 'Separator', ', ')], description: 'Join several texts into one.' },
@@ -258,9 +269,9 @@ export const REGISTRY: NodeDef[] = [
     inputs: [P.imgIn(), P.seedIn()], outputs: [P.imgOut()], params: [],
     engines: [
       // node v1.92.0 UPSCALE tab: Kandinsky / VOSR / SeedVR2, same defaults (web/upscale/studio_upscale.js)
-      { id: 'kandinsky', label: 'Kandinsky', family: 'core', default: true, params: [dyn('kd_model', 'Model', 'kdmodels', 'none'), dyn('kd_vae', 'VAE', 'kdvaes', 'none'), sel('kd_scale', 'Scale', ['x2', 'x4'], 'x2'), slider('kd_creativity', 'Creativity (0–8)', 0, 8, 1, 4, { help: 'Low keeps the source as it is, high makes up new detail. Default 4.' })] },
-      { id: 'vosr', label: 'VOSR (local)', family: 'core', params: [dyn('vosr_model', 'Model', 'vosrmodels', 'VOSR2'), sel('vosr_dtype', 'Precision (dtype)', ['default', 'fp16', 'bf16'], 'default'), num('vosr_scale', 'Upscale (×)', 4, {}, 1, 16, 1), sel('vosr_color', 'Color Alignment', ['wavelet', 'adain', 'none'], 'wavelet'), num('vosr_tile', 'Tile Size', 512, { advanced: true }, 0, 4096, 64), num('vosr_overlap', 'Tile Overlap', 32, { advanced: true }, 0, 512, 8), num('vosr_vae_tile', 'VAE Tile Size', 1024, { advanced: true }, 0, 8192, 64), num('vosr_vae_overlap', 'VAE Tile Overlap', 32, { advanced: true }, 0, 512, 8), num('seed', 'Seed', 42, { advanced: true })] },
-      { id: 'seedvr2', label: 'SeedVR2 (local)', family: 'core', params: [dyn('sv_dit', 'DiT model', 'seedvr2dit', 'none'), dyn('sv_vae', 'VAE model', 'seedvr2vae', 'none'), num('sv_res', 'Target resolution (short edge)', 2048, {}, 256, 8192, 64), num('sv_max', 'Max resolution', 4096, { advanced: true }, 512, 16384, 64), sel('sv_color', 'Colour correction', ['lab', 'wavelet', 'wavelet_adaptive', 'hsv', 'adain', 'none'], 'lab', { advanced: true }), sel('sv_offload', 'Offload device', ['cpu', 'none'], 'cpu', { advanced: true }), num('sv_swap', 'Blocks to swap', 0, { advanced: true }, 0, 36, 1), sel('sv_attn', 'Attention', ['sdpa', 'flash_attn_2', 'sageattn_2'], 'sdpa', { advanced: true }), num('sv_batch', 'Batch Size (4n+1)', 1, { advanced: true }, 1, 64, 4), slider('sv_in_noise', 'Input Noise Scale', 0, 1, 0.01, 0, { advanced: true }), slider('sv_lat_noise', 'Latent Noise Scale', 0, 1, 0.01, 0, { advanced: true }), num('seed', 'Seed', 42, { advanced: true })] },
+      { id: 'kandinsky', label: 'Kandinsky', family: 'core', default: true, params: [...grainParams, dyn('kd_model', 'Model', 'kdmodels', 'none'), dyn('kd_vae', 'VAE', 'kdvaes', 'none'), sel('kd_scale', 'Scale', ['x2', 'x4'], 'x2'), slider('kd_creativity', 'Creativity (0–8)', 0, 8, 1, 4, { help: 'Low keeps the source as it is, high makes up new detail. Default 4.' })] },
+      { id: 'vosr', label: 'VOSR (local)', family: 'core', params: [...grainParams, dyn('vosr_model', 'Model', 'vosrmodels', 'VOSR2'), sel('vosr_dtype', 'Precision (dtype)', ['default', 'fp16', 'bf16'], 'default'), num('vosr_scale', 'Upscale (×)', 4, {}, 1, 16, 1), sel('vosr_color', 'Color Alignment', ['wavelet', 'adain', 'none'], 'wavelet'), num('vosr_tile', 'Tile Size', 512, { advanced: true }, 0, 4096, 64), num('vosr_overlap', 'Tile Overlap', 32, { advanced: true }, 0, 512, 8), num('vosr_vae_tile', 'VAE Tile Size', 1024, { advanced: true }, 0, 8192, 64), num('vosr_vae_overlap', 'VAE Tile Overlap', 32, { advanced: true }, 0, 512, 8), num('seed', 'Seed', 42, { advanced: true })] },
+      { id: 'seedvr2', label: 'SeedVR2 (local)', family: 'core', params: [...grainParams, dyn('sv_dit', 'DiT model', 'seedvr2dit', 'none'), dyn('sv_vae', 'VAE model', 'seedvr2vae', 'none'), num('sv_res', 'Target resolution (short edge)', 2048, {}, 256, 8192, 64), num('sv_max', 'Max resolution', 4096, { advanced: true }, 512, 16384, 64), sel('sv_color', 'Colour correction', ['lab', 'wavelet', 'wavelet_adaptive', 'hsv', 'adain', 'none'], 'lab', { advanced: true }), sel('sv_offload', 'Offload device', ['cpu', 'none'], 'cpu', { advanced: true }), num('sv_swap', 'Blocks to swap', 0, { advanced: true }, 0, 36, 1), sel('sv_attn', 'Attention', ['sdpa', 'flash_attn_2', 'sageattn_2'], 'sdpa', { advanced: true }), num('sv_batch', 'Batch Size (4n+1)', 1, { advanced: true }, 1, 64, 4), slider('sv_in_noise', 'Input Noise Scale', 0, 1, 0.01, 0, { advanced: true }), slider('sv_lat_noise', 'Latent Noise Scale', 0, 1, 0.01, 0, { advanced: true }), num('seed', 'Seed', 42, { advanced: true })] },
       { id: 'esrgan', label: 'ESRGAN (SDXL)', family: 'core', params: [dyn('upscale_model', 'Model', 'upscalers', 'none'), slider('scale_by', 'Final scale', 0.25, 4, 0.25, 1, { advanced: true })] }],
     description: 'Enlarge a picture with Kandinsky ImageSR 2.0, VOSR 2.0 or SeedVR2 (saved to output/one_upscale).' },
   { id: 'music-generate', title: 'Music Generate', category: 'Audio', kind: 'generate',
@@ -449,7 +460,7 @@ export const REGISTRY: NodeDef[] = [
       dyn('sampler', 'Sampler', 'samplers', 'euler', { advanced: true }), dyn('scheduler', 'Scheduler', 'schedulers', 'simple', { advanced: true }), slider('cfg', 'CFG', 0, 10, 0.1, 1, { advanced: true }),
       toggle('shift_on', 'Use Shift', false, { note: 'H3 Sigma Shift (off = the model own shift)', advanced: true }), slider('shift', 'Shift', 0.01, 12, 0.01, 3, { advanced: true, when: (p) => !!p.shift_on }),
       toggle('prompt_weight', 'H3 prompt weight', true, { note: 'Text to Image: a black 1024x1024 reference image 0 makes the prompt work better', advanced: true }),
-      slider('ref_mp', 'Reference image size (MP, 0 = as uploaded)', 0, 4, 0.25, 1, { advanced: true }), seed,
+      slider('ref_mp', 'Reference image size (MP, 0 = as uploaded)', 0, 4, 0.25, 1, { advanced: true }), ...grainParams, seed,
     ], description: 'A still image from the official MiniMax H3 Image model — text to image, or add reference images (up to 9) or an Asset Library card (For H3 output; @names become <Picture N>) for reference to image. The prompt format follows the mode (T2I / R2I).' },
   { id: 'character-sheet', title: 'Character Sheet', category: 'Image', kind: 'generate',
         inputs: [P.imgIn('image', 'Character reference', false, true), P.textIn('prompt', 'Prompt (optional)', true), P.loraIn(), P.seedIn()],

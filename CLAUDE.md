@@ -98,6 +98,7 @@
 
 - 2.53.1: 서버 첫 시작에 ComfyUI 없으면 클라우드 기본(`cloud/index.mjs` GET mode), 설정 버튼은 ComfyUI 없으면 로컬 선택 차단, `rh.ts chooseBackend` 는 설정 읽기 실패를 "키 없음"으로 보지 않음.
 
+- 2.61.0(노드 v1.96.13, `SPEC_RELAY_V1_96_13.md` 1·2절): 이미지 카드 Film Grain = `backend/grain.ts applyGrain`(최종 SaveImage 앞 `TJ_FilmGrain`)·`registry grainParams`(카드 파라미터 grain_on 등, 노드 없음/RunningHub 은 `installNeed` OPTIONS/CLOUD_OPTIONS), 호출은 `engine/run.ts`·`more.ts`. 카메라 카드 표시 이름 = Camera Prompt(id camera-control 유지). 갤러리 Grain 은 해당 없음. Krea 2 만 실렌더 확인.
 - 2.60.0(노드 v1.96.11~12, `SPEC_RELAY_V1_96_11.md`): 후처리 Film Grain 은 `TJ_FilmGrain`(없으면 GLSLShader) `post.ts`, 큰 영상 조각 처리는 `engine/more.ts post()`(8GiB 예산, `stitchClips` trim 0, 프레임 속도·크기는 `/minimax_h3_one/video_info`). server-lib/cloud 차이 추가: `local.mjs RH_LOCAL`·`h3.mjs`·`runninghub.mjs` 에 TJ_FilmGrain(웹에서 다시 가져올 때 확인). RunningHub 실행·Interpolate 이음매 미확인.
 - 2.59.0: 디렉터 연출 스킬 = `src/director/skills.ts`(작업팀 `ai.ts`, 캐스팅·클립 프롬프트 `canvasAction.ts`), 시험 `scripts/test-director-skills.mjs`. 실제 LLM 결과·[대본 진단] 화면 미확인.
 - 2.58.0: 전체 실행 카드 수 = `engine/actions.ts` `useRunCount`(버튼 옆 표시는 `App.tsx` Toolbar), `stopAll` 은 전체 실행 반복도 끝냄.

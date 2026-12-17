@@ -26,6 +26,7 @@ import { loadOptions, rhSeedvr2 } from '../backend/options';
 import { getJson } from '../backend/http';
 import { buildMusicGraph } from '../backend/music';
 import { buildLtxGraph, ltxSize } from '../backend/ltx';
+import { applyGrain } from '../backend/grain';
 import { addImagePreview, previewFor, type PreviewCfg } from '../backend/preview';
 import { buildH3Graph, h3Size, h3Frames, pickChainFrame, copyToInput, clipLastFrame, stitchClips, ONE_TAKE_OVERLAP_FRAMES, ONE_TAKE_OVERLAP_SEC } from '../backend/h3';
 import { parseWorkflow, setField, VIDEO_EXT } from '../backend/workflow';
@@ -241,7 +242,8 @@ async function upscaleTab(c: Ctx, src: Asset): Promise<Asset[]> {
     });
   }
   const file = await ensureInput(src); const t0 = Date.now();
-  const assets = await runGraph(c, graph(file));
+  const ugraph = graph(file); await applyGrain(ugraph, p, c.signal);
+  const assets = await runGraph(c, ugraph);
   const seconds = Math.round((Date.now() - t0) / 1000);
   const size = (url: string) => new Promise<[number, number]>((res) => { const i = new Image(); i.onload = () => res([i.naturalWidth, i.naturalHeight]); i.onerror = () => res([0, 0]); i.src = url; });
   for (const a of assets) {
@@ -284,6 +286,7 @@ async function ideogramRun(c: Ctx, mode: 't2i' | 'edit'): Promise<Asset[]> {
   const state = await igState(mode, p, prompt, files, loras, seed);
   let graph: Record<string, any> = {};
   igCheck(() => { graph = mode === 'edit' ? buildEditGraph(state) : buildT2IGraph(state); });
+  await applyGrain(graph, p, c.signal);
   const out = await runGraph(c, graph, rh ? undefined : await addImagePreview(graph, c.node.id));
   for (const a of out) {
     if (!a.file) continue;
@@ -378,6 +381,7 @@ function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
     const built = await buildImageGraph(job);
     c.progress(2, built.hint);
     const onRh = isCloud() || backendOf(p[BACKEND_PARAM]) === 'rh' || (!!c.signal && rhRuns.has(c.signal));
+    await applyGrain(built.graph, p, c.signal);
     const out = await runGraph(c, built.graph, onRh ? undefined : await addImagePreview(built.graph, c.node.id));
     return camera ? out.map((a) => ({ ...a, meta: { ...a.meta, ...camera } })) : out;
   };

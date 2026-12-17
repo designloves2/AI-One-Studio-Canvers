@@ -2,6 +2,17 @@
 
 형식: 버전 · 날짜 / 추가 · 변경 · 수정. 버전은 `package.json`, `mcp/server.ts`와 같습니다.
 
+## 2.61.0 — 2026-12-17
+
+### 추가
+- 이미지 카드(모든 로컬 이미지 엔진·Ideogram 4.6·H3 이미지·Upscale)에 Film Grain 옵션: 켰을 때만 Amount/Size/Color/Lum bias/Noise가 보이고, 생성할 때 완성 그림에 그레인을 넣습니다. 코어 Film Grain (TJ, v2.40.0 이상)이 없으면 비활성, RunningHub에서는 로컬 전용(노드 v1.96.13).
+
+### 변경
+- Camera Control 카드 이름을 Camera Prompt(카메라 프롬프트)로 바꿨습니다. 카드 id는 그대로라 저장된 캔버스는 그대로 열립니다.
+
+### 확인
+- Krea 2 패션 룩북 1장 실제 생성에서 그레인 확인. 다른 엔진·RunningHub 거절 화면·노드 없을 때 비활성 화면은 확인하지 않았습니다. 갤러리 Grain은 Canvers 해당 없음.
+
 ## 2.60.0 — 2026-12-17
 
 ### 추가
