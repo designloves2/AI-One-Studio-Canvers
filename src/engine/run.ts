@@ -458,6 +458,27 @@ async function confirmCloudH3(saved: Record<string, string>, clips: number, seco
   if (!(await askConfirm(text))) throw new Error('cancelled');
 }
 
+/** "Upscaling — tile n/N · ETA" of the TJ Tiled step (node one_node_minimax_h3.js); text() is empty outside that step */
+function tileProgress(total: number) {
+  let done = 0, mark = Date.now(), on = false;
+  const durs: number[] = [];
+  const mmss = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const text = (): string | undefined => {
+    if (!on) return undefined;
+    let out = `Upscaling — tile ${Math.min(done + 1, total)}/${total}`;
+    if (durs.length && done < total) out += ` · ETA ~${mmss(Math.max(0, durs.reduce((a, b) => a + b, 0) / durs.length * (total - done) - (Date.now() - mark)))}`;
+    return out;
+  };
+  return {
+    text,
+    step(value: number, max: number, node: string, show: (s: string) => void) {
+      if (node === 'hrTiled') { on = true; if (max === 1 && value >= 1) { durs.push(Date.now() - mark); mark = Date.now(); done++; } show(text()!); }
+      else if (node === 'samp') { on = value >= max && max > 0; if (on) { mark = Date.now(); show(text()!); } }   // stage 1 is done: show tile 1/N while the upscale starts
+      else on = false;
+    },
+  };
+}
+
 async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
   const p = c.p;
   const resume = takeResume(c.node.id) as Record<string, any> | undefined;   // set when the page was reloaded in the middle of this run
@@ -540,6 +561,9 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
     if (opt.hires && opt.hiresUpscaler === 'tiled') { opt.hiresUpscaler = 'h3'; left.push('H3 Latent Upscale Tiled (TJ)'); }
     if (opt.blockCache === 'fbcache') { opt.blockCache = 'none'; left.push('H3 FirstBlockCache'); }
     if (opt.optimizer === 'memory_sparse') { opt.optimizer = 'memory'; left.push('H3 Memory Opt + Sparse'); }
+    // dropping AnyFlow2 would silently run (and charge) the full step count: stop instead
+    if (opt.turbo === 'anyflow2') throw new Error(t('AnyFlow2 is not available on RunningHub. Pick Turbo LoRA (Basic) on the H3 Turbo card.'));
+    if (opt.hiresUpscaleDim === '2d') { opt.hiresUpscaleDim = '3d'; left.push('2D latent upscaler'); }
   }
   const note = left.length ? `${t('Not available on RunningHub, generating without')}: ${[...new Set(left)].join(', ')}` : '';
   let askPoints = onRh && !resume?.confirmed;
@@ -572,7 +596,10 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
       plan(i);
     }
     const base = i / prompts.length;
-    const res = await runPrompt(built.graph, { onProgress: (pct, label) => c.progress(Math.round((base + pct / 100 / prompts.length) * 100), `clip ${i + 1}/${prompts.length} ${label ?? ''}`), signal: c.signal, previewKey: pvCfg?.key, onPreview: c.preview, attach, onQueued: (pid) => plan(i, pid) }).catch((e) => {
+    const report = (pct: number, label?: string) => c.progress(Math.round((base + pct / 100 / prompts.length) * 100), `clip ${i + 1}/${prompts.length} ${label ?? ''}`);
+    // Split Sigma Tiled: one 1-step sampler per tile, so each finished tile is one 1/1 tick of the Tiled node
+    const tiles = built.tiles ? tileProgress(built.tiles) : undefined;
+    const res = await runPrompt(built.graph, { onProgress: (pct, label) => report(pct, tiles?.text() ?? label), onStep: tiles && ((value, max, node) => tiles.step(value, max, node, (text) => report(50, text))), signal: c.signal, previewKey: pvCfg?.key, onPreview: c.preview, attach, onQueued: (pid) => plan(i, pid) }).catch((e) => {
       const msg = e instanceof Error ? e.message : String(e);
       throw /doesn't match the broadcast shape/.test(msg) && opt.hires ? new Error(`${msg}
 If this happened on the last step of Split Sigma, H3 Memory Optimization does not work with this model: tick "Bypass H3 Memory Optimization on the last step" on the H3 Turbo card and run again.`) : e;

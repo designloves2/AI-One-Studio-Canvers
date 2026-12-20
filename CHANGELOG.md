@@ -2,6 +2,18 @@
 
 형식: 버전 · 날짜 / 추가 · 변경 · 수정. 버전은 `package.json`, `mcp/server.ts`와 같습니다.
 
+## 2.62.0 — 2026-12-20
+
+### 추가
+- H3 Turbo 카드: AnyFlow2 (전용 LoRA `.pt`, 기본 4스텝). Split Sigma 확대 모델 3D | 2D 선택. Tiled 확대 중 `tile n/N` 진행 표시.
+
+### 변경
+- Turbo에서 larryvrh·SLA Turbo 삭제(저장된 값은 None으로 열림).
+- RunningHub: AnyFlow2는 흐리게 표시되고 그대로 실행하면 오류로 멈춤(일반 스텝으로 돌아 비용이 나가지 않게). 2D 확대는 3D로 바꿔 생성.
+
+### 확인
+- 타입 검사·디렉터 시험 통과. 로컬 실생성(런웨이, 1MP→2MP, AnyFlow2 3+1): 3D·2D·Tiled 각 1회 성공, Tiled `tile n/6` 표시 확인.
+
 ## 2.61.0 — 2026-12-17
 
 ### 추가

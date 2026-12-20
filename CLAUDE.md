@@ -57,7 +57,7 @@
 ## 6. 절대 하지 말 것
 - **노드 저장소(`ComfyUI-TJ_NODE*`)와 `nodes.py`, 서버 코드는 이 저장소 작업에서 수정 금지.** 그쪽 변경은 이식 명세(`SPEC_RELAY_*`)로만 받는다. 명세와 노드 코드가 다르면 먼저 물어본다.
 - 사용자 파일 삭제는 사용자 동의 필요. `C:\AI\output` 의 갤러리 파일을 지우지 말 것(과거에 실수로 휴지통에 간 적 있어 복구함).
-- **ComfyUI 재시작**: ComfyUI 는 **AI One Studio Manager** 앱이 관리한다. `ComfyUI.bat`·바탕화면 바로가기 실행과 프로세스 kill 금지. 살아 있는 서버는 `GET /queue` 가 빈 것을 확인한 뒤 `POST /api/manager/reboot`(`Content-Type: application/json`, 본문 `{}`), 다시 응답하는지 확인(렌더 중 금지). 죽은 서버는 computer-use 로 Manager 의 ComfyUI 카드 **Restart**(`C:\AI\AI-One-Server\src-tauri\target\release\ai-one-studio-manager.exe`, 세션마다 접근 승인 1회, 트레이에 숨었으면 exe 를 다시 실행해 창 복원).
+- **ComfyUI 재시작**: ComfyUI 는 **AI One Studio Manager** 앱이 관리한다. `ComfyUI.bat`·바탕화면 바로가기 실행과 프로세스 kill 금지. 재시작 전 `GET /queue` 가 비었는지 확인(렌더 중 금지) → `C:\AI\AI-One-Server\src-tauri\target\release\ai-one-studio-manager.exe --restart comfy`(앱이 켜져 있으면 창 없이 전달, 죽은 서버는 시작, 꺼져 있으면 앱과 서버를 켬; 서버 id comfy/web/canvas/lookbook; 생성·업데이트 중이면 거부) → `%APPDATA%\AI One Studio Manager\command-result.txt` 에서 `OK`/`REFUSED` 확인 → 8188 이 200 으로 돌아올 때까지 최대 5분(보통 70~90초). `POST /api/manager/reboot` 도 되지만 `--restart` 권장(reboot 는 앱이 최대 5회 자동 재기동, 5회 실패하면 `--restart`). 앱 창이 안 보여도 트레이에 숨은 것뿐이라 괜찮음.
 - **생성 중에 로컬 LLM(GGUF/comfy/ollama/custom) 호출 금지** — ComfyUI 가 죽는다. OpenRouter 만 안전. 로컬 GGUF 호출이 5분을 넘으면 느린 게 아니라 터진 것으로 보고 `/interrupt` → 안 되면 재실행. 로컬 백엔드 시험을 OpenRouter 로 대체하지 말 것.
 - H3 영상 시험에는 7+1 카드(0.7MP 시작, 1.6MP 마지막)를 붙인다(안 붙이면 매우 느림).
 - VHS 저장 시 `extra_pnginfo.workflow.extra` 의 `VHS_KeepIntermediate:false`, `VHS_MetadataImage:false` 를 유지(무음 mp4·PNG 가 갤러리에 쌓임). `-audio.mp4` 규칙 유지.
@@ -98,6 +98,7 @@
 
 - 2.53.1: 서버 첫 시작에 ComfyUI 없으면 클라우드 기본(`cloud/index.mjs` GET mode), 설정 버튼은 ComfyUI 없으면 로컬 선택 차단, `rh.ts chooseBackend` 는 설정 읽기 실패를 "키 없음"으로 보지 않음.
 
+- 2.62.0(원노드 19bd314, `SPEC_RELAY_ANYFLOW2_2D_UPSCALER.md`): H3 Turbo = None / Turbo LoRA (Basic) / AnyFlow2(`.pt`만, `AnyFlow2LoraLoader`+`AnyFlow2Sigmas`), larryvrh·SLA Turbo 삭제(SLA 어텐션 옵션은 유지), Split Sigma 확대 3D|2D(`h3.ts h3LatentUpNode`), Tiled `tile n/N`(`run.ts tileProgress`, `comfy.ts onStep`). RunningHub 는 AnyFlow2 오류·2D→3D. Face Refine·Postprocess 는 AnyFlow2 없음. 로컬 3D·2D·Tiled 실생성 확인.
 - 2.61.0(노드 v1.96.13, `SPEC_RELAY_V1_96_13.md` 1·2절): 이미지 카드 Film Grain = `backend/grain.ts applyGrain`(최종 SaveImage 앞 `TJ_FilmGrain`)·`registry grainParams`(카드 파라미터 grain_on 등, 노드 없음/RunningHub 은 `installNeed` OPTIONS/CLOUD_OPTIONS), 호출은 `engine/run.ts`·`more.ts`. 카메라 카드 표시 이름 = Camera Prompt(id camera-control 유지). 갤러리 Grain 은 해당 없음. Krea 2 만 실렌더 확인.
 - 2.60.0(노드 v1.96.11~12, `SPEC_RELAY_V1_96_11.md`): 후처리 Film Grain 은 `TJ_FilmGrain`(없으면 GLSLShader) `post.ts`, 큰 영상 조각 처리는 `engine/more.ts post()`(8GiB 예산, `stitchClips` trim 0, 프레임 속도·크기는 `/minimax_h3_one/video_info`). server-lib/cloud 차이 추가: `local.mjs RH_LOCAL`·`h3.mjs`·`runninghub.mjs` 에 TJ_FilmGrain(웹에서 다시 가져올 때 확인). RunningHub 실행·Interpolate 이음매 미확인.
 - 2.59.0: 디렉터 연출 스킬 = `src/director/skills.ts`(작업팀 `ai.ts`, 캐스팅·클립 프롬프트 `canvasAction.ts`), 시험 `scripts/test-director-skills.mjs`. 실제 LLM 결과·[대본 진단] 화면 미확인.

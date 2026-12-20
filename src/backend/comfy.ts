@@ -189,6 +189,8 @@ export interface RunOptions {
   /** Model Preview card: the node id of ModelPreviewOverrideKJ in the graph, and where its frames go */
   previewKey?: string; onPreview?: (dataUrl: string) => void;
   onProgress?: (pct: number, label?: string) => void;
+  /** every progress event with the id of the node it came from, after onProgress */
+  onStep?: (value: number, max: number, node: string) => void;
   signal?: AbortSignal;
   /** stored with the in-flight record so a result re-attached after a reload gets the same meta */
   meta?: Record<string, unknown>;
@@ -287,7 +289,7 @@ async function queuePrompt(graph: Record<string, unknown>, opts: RunOptions): Pr
       // Only one prompt runs at a time, so every preview frame that arrives while this prompt is executing is ours.
       if (d.prompt_id === promptId && m.type !== 'execution_success') seen = true;
       if (m.type === 'kj_preview_override') { if (opts.previewKey && seen && typeof d.image === 'string') opts.onPreview?.(`data:${d.mime ?? 'image/jpeg'};base64,${d.image}`); }
-      else if (m.type === 'progress' && d.max) opts.onProgress?.(Math.round((d.value / d.max) * 100), `${d.value}/${d.max}`);
+      else if (m.type === 'progress' && d.max) { opts.onProgress?.(Math.round((d.value / d.max) * 100), `${d.value}/${d.max}`); opts.onStep?.(d.value, d.max, String(d.node ?? '')); }
       else if (m.type === 'executing' && d.node === null) finish();          // finished (older servers)
       else if (m.type === 'executed') collect(String(d.node), d.output);
       else if (m.type === 'execution_success') finish();

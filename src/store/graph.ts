@@ -4,7 +4,7 @@ import type { Asset, DirectorPair, GraphEdge, GraphNode, NodeRuntime, Primitive,
 import { byId, compatible, defaultParams, engineFor } from '../registry';
 import { uid } from '../backend/comfy';
 import { useSettings } from './settings';
-import { saveTurboPick } from '../backend/turboMemory';
+import { saveAnyflowPick, saveTurboPick } from '../backend/turboMemory';
 import { syncTurboSteps } from './turboSteps';
 
 export type AppMode = 'director' | 'canvas' | 'simple';
@@ -220,7 +220,9 @@ export const useGraph = create<State>((set, get) => ({
     if (defId && REMEMBER_ADVANCED.has(defId) && byId.get(defId)?.params.find((p) => p.id === key)?.advanced) useSettings.getState().rememberParam(defId, key, v);
     set({ nodes: get().nodes.map((n) => (n.id === id ? { ...n, params: { ...n.params, [key]: v } } : n)) });
     // a 7+1 Turbo LoRA picked once stays the choice until it is changed again
+    if (get().nodes.find((n) => n.id === id)?.defId === 'h3-turbo' && (key === 'anyflow_strength' || key === 'anyflow_steps')) saveAnyflowPick(key, v);
     if (get().nodes.find((n) => n.id === id)?.defId === 'h3-turbo' && typeof v === 'string' && v !== 'none' && v !== '') {
+      if (key === 'anyflow_file' || key === 'anyflow_file_reference') saveAnyflowPick(key, v);
       if (key === 'turbo_lora') { useSettings.getState().setH3Turbo({ fl: v }); saveTurboPick('fl', v); }
       else if (key === 'turbo_lora_ref') { useSettings.getState().setH3Turbo({ ref: v }); saveTurboPick('ref', v); }
       const filled = fillTurbo(get().nodes); if (filled !== get().nodes) set({ nodes: filled });
@@ -348,6 +350,8 @@ function fillTurbo(nodes: GraphNode[]): GraphNode[] {
     const mp = migrateTiledParams(n0.params); let n = n0;
     if (mp !== n0.params) { n = { ...n0, params: mp }; changed = true; }
     if (n.defId !== 'h3-turbo') return n;
+    // larryvrh / SLA Turbo were removed from the Turbo menu: an old saved card opens as None
+    if (n.params.turbo === 'larryvrh' || n.params.turbo === 'lightx2v') { n = { ...n, params: { ...n.params, turbo: 'none' } }; changed = true; }
     const patch: Record<string, string> = {};
     if ((!n.params.turbo_lora || n.params.turbo_lora === 'none') && t.fl) patch.turbo_lora = t.fl;
     if ((!n.params.turbo_lora_ref || n.params.turbo_lora_ref === 'none') && t.ref) patch.turbo_lora_ref = t.ref;

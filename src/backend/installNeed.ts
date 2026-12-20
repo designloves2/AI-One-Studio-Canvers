@@ -35,6 +35,7 @@ const UPSCALER = { h3: ['MinimaxH3LatentUpscaler3D'], tiled: ['TJLatentUpscaleTi
 const DEBLUR = ['TJ_RTXDeblur'];
 const OPTIONS: Record<string, Record<string, string[]>> = {   // param id -> value
   hires_upscaler: UPSCALER, h3_upscaler: UPSCALER,
+  turbo: { anyflow2: ['AnyFlow2LoraLoader', 'AnyFlow2Sigmas'] }, hires_upscale_dim: { '2d': ['MinimaxH3LatentUpscalerNode2D'] },
   continuity: { onetake: ['TJ_H3_LatentContinuation'] },
   attn_backend: { solattn_kijai: ['SolAttnPatch'] },
   deblur: { LOW: DEBLUR, MEDIUM: DEBLUR, HIGH: DEBLUR, ULTRA: DEBLUR },
@@ -52,7 +53,7 @@ const CLOUD_OPTIONS: Record<string, Record<string, string[]>> = {
   h3_upscaler: { tiled: UPSCALER.tiled }, mode: { Ratio: LOCAL }, grain_on: { true: LOCAL },
 };
 /** H3 generation options RunningHub cannot take (param id -> values); the cards that are such an option as a whole */
-const RH_OFF: Record<string, string[]> = { hires_upscaler: ['tiled'], continuity: ['onetake'], block_cache: ['fbcache'], optimizer: ['memory_sparse'], mode: ['latent'] };
+const RH_OFF: Record<string, string[]> = { hires_upscaler: ['tiled'], continuity: ['onetake'], block_cache: ['fbcache'], optimizer: ['memory_sparse'], mode: ['latent'], turbo: ['anyflow2'], hires_upscale_dim: ['2d'] };
 const RH_OFF_CARDS = new Set(['h3-audiolock', 'h3-refmod']);
 export const cardRhOff = (defId: string, rh: boolean): boolean => (rh || cloudNow()) && RH_OFF_CARDS.has(defId);
 const cloudOption = (paramId: string, value: string) => CLOUD_OPTIONS[paramId]?.[value];

@@ -26,5 +26,5 @@ export const CLOUD_TURBO_LORAS = {
   fl: ['minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors', 'pika_h3_flex_fl2va_v1_bf16.safetensors', 'MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors'],
   ref: ['minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors', 'pika_h3_flex_ref2va_v1_bf16.safetensors', 'minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors', 'MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors'],
 };
-/** GGUF files need TJ loader nodes, jkass_quality is a custom sampler, the other two turbo types need local nodes */
-export const optionOff = (value: string, cloud = isCloud()): boolean => cloud && (/\.gguf$/i.test(value) || ['jkass_quality', 'larryvrh', 'lightx2v'].includes(value));
+/** GGUF files need TJ loader nodes, jkass_quality is a custom sampler, AnyFlow2 needs local nodes */
+export const optionOff = (value: string, cloud = isCloud()): boolean => cloud && (/\.gguf$/i.test(value) || ['jkass_quality', 'anyflow2'].includes(value));

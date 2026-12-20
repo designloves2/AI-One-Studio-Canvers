@@ -60,7 +60,8 @@ export async function buildFaceRefineGraph(job: FaceRefineJob): Promise<{ graph:
   if (job.select === 'manual' && job.point) Object.assign(track, { select: 'closest_to_xy', X: job.point.x, Y: job.point.y, frame_index: job.point.frame });
   g.track = { class_type: 'H3FaceTrackCrop', inputs: track };
 
-  const turbo = effectiveTurbo(job.opt, has);
+  // Face Refine has no AnyFlow2 (the node leaves it out of its own Turbo list): such a card runs the normal steps
+  const turbo = job.opt.turbo === 'anyflow2' ? 'none' : effectiveTurbo(job.opt, has);
   g.unet = m.unet.toLowerCase().endsWith('.gguf') ? { class_type: 'UnetLoaderGGUF', inputs: { unet_name: m.unet } } : { class_type: 'UNETLoader', inputs: { unet_name: m.unet, weight_dtype: 'default' } };
   const model = h3ModelChain(g, ['unet', 0], { ...job.opt, hires: false }, turbo, job.loras, has);
   g.clip = { class_type: 'CLIPLoader', inputs: { clip_name: m.clip, type: 'minimax', device: 'default' } };
@@ -80,7 +81,7 @@ export async function buildFaceRefineGraph(job: FaceRefineJob): Promise<{ graph:
 
   const steps = turbo === 'none' ? Math.max(1, Math.round(job.steps)) : Math.max(1, Math.round(job.opt.turboSteps));
   g.noise = { class_type: 'RandomNoise', inputs: { noise_seed: job.seed } };
-  g.samp0 = turbo === 'larryvrh' && has('MiniMaxH3TurboSampler') ? { class_type: 'MiniMaxH3TurboSampler', inputs: {} } : { class_type: 'KSamplerSelect', inputs: { sampler_name: turbo === 'pdd' ? 'euler' : job.sampler } };
+  g.samp0 = { class_type: 'KSamplerSelect', inputs: { sampler_name: turbo === 'pdd' ? 'euler' : job.sampler } };
   g.sched = { class_type: 'BasicScheduler', inputs: { model: dm, scheduler: job.scheduler, steps, denoise: job.denoise } };
   let condLink: L = ['cond', 0];
   if (has('TJ_FreeTextEncoderVRAM')) { g.free = { class_type: 'TJ_FreeTextEncoderVRAM', inputs: { clip: ['clip', 0], trigger: condLink } }; condLink = ['free', 0]; }

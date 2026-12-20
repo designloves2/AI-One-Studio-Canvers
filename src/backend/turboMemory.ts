@@ -14,6 +14,12 @@ export function saveTurboPick(kind: 'fl' | 'ref', lora: string): void {
   void postJson('/minimax_h3_one/config', { [KEY[kind]]: lora }).catch(() => undefined);
 }
 
+/** AnyFlow2 picks go to the same saved settings, under One Studio's own key names */
+export function saveAnyflowPick(key: 'anyflow_file' | 'anyflow_file_reference' | 'anyflow_strength' | 'anyflow_steps', value: unknown): void {
+  if (value === '' || value === 'none') return;
+  void postJson('/minimax_h3_one/config', { [key]: value }).catch(() => undefined);
+}
+
 /** at start-up: take the last picks from the server so every new / empty Turbo card gets them */
 export async function loadTurboFromStudio(): Promise<void> {
   try {

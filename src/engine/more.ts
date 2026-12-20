@@ -61,7 +61,8 @@ export function optFromCards(cards: H3Cards): H3Options {
     ...DEFAULT_OPT,
     ...(refMod?.slots.length ? { refMod } : {}),
     ...(s ? { attnBackend: s.attn_backend, attnForward: s.attn_forward, optimizer: s.optimizer, blockCache: s.block_cache, spectrum: !!s.spectrum, fusedModulation: !!s.fused_mod, shiftVideo: s.shift_video, shiftAudio: s.shift_audio } : {}),
-    ...(t ? { turbo: t.turbo, turboLora: t.turbo_lora, turboStrength: t.turbo_strength, turboSteps: t.turbo_steps, hires: !!t.hires, hiresUpscaler: t.hires_upscaler === 'tiled' ? 'tiled' : 'h3', hiresTiledUp: t.hires_tiled_up === 'bicubic' || t.hires_tiled_up === 'trilinear' ? t.hires_tiled_up : 'neural', hiresStartMp: t.hires_upscaler === 'tiled' ? t.hires_tiled_start_mp : t.hires_start_mp, hiresFinalMp: t.hires_upscaler === 'tiled' ? t.hires_tiled_final_mp : t.hires_final_mp, hiresLastFixed: t.hires_last === 'fixed', hiresLastModel: t.hires_last_model, hiresNoOpt: !!t.hires_no_opt, hiresChunkRows: t.hires_chunk_rows, hiresHighSteps: t.hires_high_steps != null ? Number(t.hires_high_steps) : t.hires_split_step != null ? Math.max(1, 8 - Number(t.hires_split_step)) : 1 } : {}),
+    // AnyFlow2 keeps its own file / strength / steps; the removed methods (larryvrh, SLA Turbo) run as None
+    ...(t ? { turbo: t.turbo === 'larryvrh' || t.turbo === 'lightx2v' ? 'none' : t.turbo, ...(t.turbo === 'anyflow2' ? { turboLora: t.anyflow_file, turboStrength: Number(t.anyflow_strength ?? 1), turboSteps: Math.max(1, Math.round(Number(t.anyflow_steps) || 4)) } : { turboLora: t.turbo_lora, turboStrength: t.turbo_strength, turboSteps: t.turbo_steps }), hiresUpscaleDim: t.hires_upscale_dim === '2d' ? '2d' : '3d', hires: !!t.hires, hiresUpscaler: t.hires_upscaler === 'tiled' ? 'tiled' : 'h3', hiresTiledUp: t.hires_tiled_up === 'bicubic' || t.hires_tiled_up === 'trilinear' ? t.hires_tiled_up : 'neural', hiresStartMp: t.hires_upscaler === 'tiled' ? t.hires_tiled_start_mp : t.hires_start_mp, hiresFinalMp: t.hires_upscaler === 'tiled' ? t.hires_tiled_final_mp : t.hires_final_mp, hiresLastFixed: t.hires_last === 'fixed', hiresLastModel: t.hires_last_model, hiresNoOpt: !!t.hires_no_opt, hiresChunkRows: t.hires_chunk_rows, hiresHighSteps: t.hires_high_steps != null ? Number(t.hires_high_steps) : t.hires_split_step != null ? Math.max(1, 8 - Number(t.hires_split_step)) : 1 } : {}),
   };
 }
 
@@ -81,13 +82,18 @@ export async function h3Opt(cards: H3Cards, ref = false): Promise<H3Options> {
   // "Fixed model" with no file picked on the card: use the 7+1 last-step model saved in One Studio's settings
   const last = o.hiresLastFixed && (!o.hiresLastModel || o.hiresLastModel === 'none') && cfg.hires_last_model ? { hiresLastModel: String(cfg.hires_last_model) } : {};
   if (o.turbo === 'none') return { ...o, ...last };
+  if (o.turbo === 'anyflow2') {   // .pt files only, one per mode
+    const key = ref ? 'anyflow_file_reference' : 'anyflow_file';
+    const file = [cards.turbo[key], cfg[key]].map((x) => String(x ?? '')).find((x) => x && x !== 'none');
+    return { ...o, ...last, turboLora: file ?? 'none' };
+  }
   // two LoRA types: first/last-frame videos use `turbo_lora`, multi-reference videos use `turbo_lora_ref`
   const own = String((ref ? cards.turbo.turbo_lora_ref : cards.turbo.turbo_lora) ?? '');
   if (own && own !== 'none') return { ...o, ...last, turboLora: own };
   const mem = useSettings.getState().h3Turbo[ref ? 'ref' : 'fl'];
   if (o.turbo === 'pdd' && mem) return { ...o, ...last, turboLora: mem };
   const pick = o.turbo === 'pdd' ? [ref ? cfg.pdd_file_reference || cfg.pdd_file : cfg.pdd_file, cfg.pdd_lora_strength]
-    : o.turbo === 'lightx2v' ? [cfg.sla_turbo_lora, cfg.sla_turbo_strength] : [cfg.turbo_lora, cfg.turbo_lora_strength];
+    : [cfg.turbo_lora, cfg.turbo_lora_strength];
   return pick[0] ? { ...o, ...last, turboLora: String(pick[0]), turboStrength: typeof pick[1] === 'number' ? pick[1] : o.turboStrength } : { ...o, ...last };
 }
 

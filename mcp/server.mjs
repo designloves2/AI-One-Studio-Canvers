@@ -3012,23 +3012,28 @@ var init_registry = __esm({
         inputs: [],
         outputs: [{ id: "card", label: "Turbo", type: "pipe" }],
         params: [
-          { id: "turbo", label: "Turbo", control: { kind: "select", options: ["pdd", "larryvrh", "lightx2v", "none"], labels: { pdd: "Turbo LoRA (Basic)", larryvrh: "Turbo LoRA (larryvrh)", lightx2v: "SLA Turbo (lightx2v)", none: "None" } }, default: "pdd" },
-          dyn("turbo_lora", "Turbo LoRA (first / last frame)", "loras:h3", "none", { when: (p) => p.turbo !== "none" }),
-          dyn("turbo_lora_ref", "Turbo LoRA (reference)", "loras:h3turbo", "none", { when: (p) => p.turbo !== "none" }),
-          slider("turbo_strength", "Turbo strength", 0, 2, 0.05, 1, { when: (p) => p.turbo !== "none" }),
-          slider("turbo_steps", "Turbo steps", 1, 16, 1, 8, { advanced: true, when: (p) => p.turbo !== "none" }),
+          { id: "turbo", label: "Turbo", control: { kind: "select", options: ["pdd", "anyflow2", "none"], labels: { pdd: "Turbo LoRA (Basic)", anyflow2: "AnyFlow2", none: "None" } }, default: "pdd" },
+          dyn("turbo_lora", "Turbo LoRA (first / last frame)", "loras:h3", "none", { when: (p) => p.turbo === "pdd" }),
+          dyn("turbo_lora_ref", "Turbo LoRA (reference)", "loras:h3turbo", "none", { when: (p) => p.turbo === "pdd" }),
+          slider("turbo_strength", "Turbo strength", 0, 2, 0.05, 1, { when: (p) => p.turbo === "pdd" }),
+          slider("turbo_steps", "Turbo steps", 1, 16, 1, 8, { advanced: true, when: (p) => p.turbo === "pdd" }),
+          dyn("anyflow_file", "AnyFlow2 LoRA (Text / First-Last)", "loras:anyflow2", "none", { when: (p) => p.turbo === "anyflow2", help: "NVIDIA AnyFlow2: a 4-step distilled turbo LoRA. It needs its own loader and sigma node (custom_nodes/AnyFlow2), not a plain LoRA load. Pair the T2VA file with Text / First-Last and the Ref2VA file with Reference. Sampler is euler, CFG 1, shift 12/3." }),
+          dyn("anyflow_file_reference", "AnyFlow2 LoRA (Reference)", "loras:anyflow2", "none", { when: (p) => p.turbo === "anyflow2" }),
+          slider("anyflow_strength", "lora strength", 0, 2, 0.05, 1, { when: (p) => p.turbo === "anyflow2" }),
+          num("anyflow_steps", "Steps (AnyFlow2)", 4, { when: (p) => p.turbo === "anyflow2" }, 1, 16, 1),
           toggle("hires", "Split Sigma", true, { when: (p) => p.turbo === "pdd" || p.turbo === "none", help: "The whole schedule is the Turbo step (Turbo LoRA 4, 6, 8 \u2026 steps; Turbo None = an 8-step checkpoint): LOW + HIGH = Turbo step. LOW Sigma steps run small, the HIGH Sigma steps run after the latent upscale at Final MP (HIGH 1 is recommended)." }),
-          { id: "hires_upscaler", label: "Upscaler", control: { kind: "select", options: ["h3", "tiled"], labels: { h3: "H3 Latent Upscaler", tiled: "H3 Latent Upscale Tiled (TJ)" } }, default: "h3", when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires },
-          { ...num("hires_high_steps", "HIGH Sigma step (1 recommended; LOW = Turbo step \u2212 HIGH)", 1, { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires }, 1, 15, 1), info: { text: "HIGH Sigma: {n} step(s) run after the latent upscale at Final MP; LOW = Turbo step \u2212 HIGH. Tiled is slow, so HIGH 1 is recommended.", calc: (v) => Math.max(1, Math.round(Number(v)) || 1) } },
-          slider("hires_start_mp", "Start size (MP)", 0.2, 1, 0.05, 0.7, { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_upscaler !== "tiled" }),
-          slider("hires_final_mp", "Final size (MP)", 0.4, 3, 0.05, 1.6, { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_upscaler !== "tiled" }),
-          { id: "hires_tiled_up", label: "Latent upscale", control: { kind: "select", options: ["neural", "bicubic", "trilinear"], labels: { neural: "Neural (trained upscaler)", bicubic: "Bicubic (plain interpolation)", trilinear: "Trilinear (plain interpolation)" } }, default: "neural", when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_upscaler === "tiled" },
-          slider("hires_tiled_start_mp", "Start size (MP)", 0.2, 1, 0.05, 0.5, { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_upscaler === "tiled" }),
-          slider("hires_tiled_final_mp", "Final size (MP)", 1, 8.5, 0.1, 2, { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_upscaler === "tiled" }),
-          { id: "hires_last", label: "Split Sigma last step model", control: { kind: "select", options: ["same", "fixed"], labels: { same: "Same as generation", fixed: "Fixed model" } }, default: "same", when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires },
-          dyn("hires_last_model", "Split Sigma last step model (none = One Studio setting)", "h3unets", "none", { when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && p.hires_last === "fixed" }),
-          toggle("hires_no_opt", "Bypass H3 Memory Optimization on the last step", false, { advanced: true, when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires }),
-          num("hires_chunk_rows", "Last step chunk rows", 2048, { advanced: true, when: (p) => (p.turbo === "pdd" || p.turbo === "none") && !!p.hires && !p.hires_no_opt }, 256, 16384, 256)
+          { id: "hires_upscaler", label: "Upscaler", control: { kind: "select", options: ["h3", "tiled"], labels: { h3: "H3 Latent Upscaler", tiled: "H3 Latent Upscale Tiled (TJ)" } }, default: "h3", when: (p) => (p.turbo === "pdd" || p.turbo === "anyflow2" || p.turbo === "none") && !!p.hires },
+          { ...num("hires_high_steps", "HIGH Sigma step (1 recommended; LOW = Turbo step \u2212 HIGH)", 1, { when: (p) => (p.turbo === "pdd" || p.turbo === "anyflow2" || p.turbo === "none") && !!p.hires }, 1, 15, 1), info: { text: "HIGH Sigma: {n} step(s) run after the latent upscale at Final MP; LOW = Turbo step \u2212 HIGH. Tiled is slow, so HIGH 1 is recommended.", calc: (v) => Math.max(1, Math.round(Number(v)) || 1) } },
+          slider("hires_start_mp", "Start size (MP)", 0.2, 1, 0.05, 0.7, { when: (p) => (p.turbo === "pdd" || p.turbo === "anyflow2" || p.turbo === "none") && !!p.hires && p.hires_upscaler !== "tiled" }),
+          slider("hires_final_mp", "Final size (MP)", 0.4, 3, 0.05, 1.6, { when: (p) => (p.turbo === "pdd" || p.turbo === "anyflow2" || p.turbo === "none") && !!p.hires && p.hires_upscaler !== "tiled" }),
+          { id: "hires_upscale_dim", label: "H3 Latent Up Scaler model", control: { kind: "select", options: ["3d", "2d"], labels: { "3d": "3D", "2d": "2D" } }, default: "3d", when: (p) => (p.turbo === "pdd" || p.turbo === "anyflow2" || p.turbo === "none") && !!p.hires && p.hires_upscaler !== "tiled", help: "2D model: minimax_h3_latent_upscaler_2d_conv_v1_bf16.safetensors in models/latent_upscale_models." },
+          { id: "hires_tiled_up", label: "Latent upscale", control: { kind: "select", options: ["neural", "bicubic", "trilinear"], labels: { neural: "Neural (trained upscaler)", bicubic: "Bicubic (plain interpolation)", trilinear: "Trilinear (plain interpolation)" } }, default: "neural", when: (p) => (p.turbo === "pdd" || p.turbo === "anyflow2" || p.turbo === "none") && !!p.hires && p.hires_upscaler === "tiled" },
+          slider("hires_tiled_start_mp", "Start size (MP)", 0.2, 1, 0.05, 0.5, { when: (p) => (p.turbo === "pdd" || p.turbo === "anyflow2" || p.turbo === "none") && !!p.hires && p.hires_upscaler === "tiled" }),
+          slider("hires_tiled_final_mp", "Final size (MP)", 1, 8.5, 0.1, 2, { when: (p) => (p.turbo === "pdd" || p.turbo === "anyflow2" || p.turbo === "none") && !!p.hires && p.hires_upscaler === "tiled" }),
+          { id: "hires_last", label: "Split Sigma last step model", control: { kind: "select", options: ["same", "fixed"], labels: { same: "Same as generation", fixed: "Fixed model" } }, default: "same", when: (p) => (p.turbo === "pdd" || p.turbo === "anyflow2" || p.turbo === "none") && !!p.hires },
+          dyn("hires_last_model", "Split Sigma last step model (none = One Studio setting)", "h3unets", "none", { when: (p) => (p.turbo === "pdd" || p.turbo === "anyflow2" || p.turbo === "none") && !!p.hires && p.hires_last === "fixed" }),
+          toggle("hires_no_opt", "Bypass H3 Memory Optimization on the last step", false, { advanced: true, when: (p) => (p.turbo === "pdd" || p.turbo === "anyflow2" || p.turbo === "none") && !!p.hires }),
+          num("hires_chunk_rows", "Last step chunk rows", 2048, { advanced: true, when: (p) => (p.turbo === "pdd" || p.turbo === "anyflow2" || p.turbo === "none") && !!p.hires && !p.hires_no_opt }, 256, 16384, 256)
         ],
         description: "H3 speed-up: Turbo LoRA and Split Sigma (run the first steps small, scale the latent up, run the rest at full size). Upscaler A: H3 Latent Upscaler (the usual way, last step on the whole picture; 1.6 MP is its sweet spot on 16 GB). Upscaler B: H3 Latent Upscale Tiled (TJ) (new; upscale and last step in one node, in tiles; Final MP 1.0 \u2013 8.5; needs the ComfyUI-Tiled-Minimax-H3-Suite pack). Wire into Video Generate \u2192 H3 option cards."
       },
@@ -3517,7 +3522,7 @@ var init_cloudLimits = __esm({
       fl: ["minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "pika_h3_flex_fl2va_v1_bf16.safetensors", "MiniMax-H3-FL2VA-Acc-8Step_pruned_comfy.safetensors"],
       ref: ["minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors", "pika_h3_flex_ref2va_v1_bf16.safetensors", "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors", "MiniMax-H3-Ref2VA-Acc-8Step_pruned_comfy.safetensors"]
     };
-    optionOff = (value, cloud = isCloud()) => cloud && (/\.gguf$/i.test(value) || ["jkass_quality", "larryvrh", "lightx2v"].includes(value));
+    optionOff = (value, cloud = isCloud()) => cloud && (/\.gguf$/i.test(value) || ["jkass_quality", "anyflow2"].includes(value));
   }
 });
 
@@ -3551,6 +3556,10 @@ var init_tiledMigrate = __esm({
 function saveTurboPick(kind, lora) {
   if (!lora || lora === "none") return;
   void postJson("/minimax_h3_one/config", { [KEY2[kind]]: lora }).catch(() => void 0);
+}
+function saveAnyflowPick(key, value) {
+  if (value === "" || value === "none") return;
+  void postJson("/minimax_h3_one/config", { [key]: value }).catch(() => void 0);
 }
 var KEY2;
 var init_turboMemory = __esm({
@@ -3636,6 +3645,10 @@ function fillTurbo(nodes) {
       changed = true;
     }
     if (n3.defId !== "h3-turbo") return n3;
+    if (n3.params.turbo === "larryvrh" || n3.params.turbo === "lightx2v") {
+      n3 = { ...n3, params: { ...n3.params, turbo: "none" } };
+      changed = true;
+    }
     const patch = {};
     if ((!n3.params.turbo_lora || n3.params.turbo_lora === "none") && t2.fl) patch.turbo_lora = t2.fl;
     if ((!n3.params.turbo_lora_ref || n3.params.turbo_lora_ref === "none") && t2.ref) patch.turbo_lora_ref = t2.ref;
@@ -3878,7 +3891,9 @@ var init_graph = __esm({
         const defId = get().nodes.find((n3) => n3.id === id)?.defId;
         if (defId && REMEMBER_ADVANCED.has(defId) && byId.get(defId)?.params.find((p) => p.id === key)?.advanced) useSettings.getState().rememberParam(defId, key, v);
         set2({ nodes: get().nodes.map((n3) => n3.id === id ? { ...n3, params: { ...n3.params, [key]: v } } : n3) });
+        if (get().nodes.find((n3) => n3.id === id)?.defId === "h3-turbo" && (key === "anyflow_strength" || key === "anyflow_steps")) saveAnyflowPick(key, v);
         if (get().nodes.find((n3) => n3.id === id)?.defId === "h3-turbo" && typeof v === "string" && v !== "none" && v !== "") {
+          if (key === "anyflow_file" || key === "anyflow_file_reference") saveAnyflowPick(key, v);
           if (key === "turbo_lora") {
             useSettings.getState().setH3Turbo({ fl: v });
             saveTurboPick("fl", v);
@@ -4304,6 +4319,7 @@ async function rhSeedvr2() {
 }
 async function load2(source) {
   if (source === "loras:h3turbo") return isCloud() ? ["none", .../* @__PURE__ */ new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref])] : load2("loras:h3");
+  if (source === "loras:anyflow2") return ["none", ...(await load2("loras:h3")).filter((x) => /\.pt$/i.test(x))];
   if (source === "samplers" || source === "schedulers") {
     const info = await objectInfo("KSampler");
     const req = info?.KSampler?.input?.required;
@@ -6048,7 +6064,15 @@ var init_i18n_cards = __esm({
       "Magic Prompt LoRA": "\uB9E4\uC9C1 \uD504\uB86C\uD504\uD2B8 LoRA",
       "Turbo LoRA \u2014 EDIT (2 steps)": "\uD130\uBCF4 LoRA \u2014 \uD3B8\uC9D1 (2\uC2A4\uD15D)",
       "Turbo LoRA \u2014 T2I / LAYOUT": "\uD130\uBCF4 LoRA \u2014 T2I / \uB808\uC774\uC544\uC6C3",
-      "Ideogram 4.6 \u2014 edit, up to 3 more references (local)": "Ideogram 4.6 \u2014 \uD3B8\uC9D1, \uCC38\uC870 3\uC7A5\uAE4C\uC9C0 (\uB85C\uCEEC)"
+      "Ideogram 4.6 \u2014 edit, up to 3 more references (local)": "Ideogram 4.6 \u2014 \uD3B8\uC9D1, \uCC38\uC870 3\uC7A5\uAE4C\uC9C0 (\uB85C\uCEEC)",
+      "AnyFlow2 LoRA (Text / First-Last)": "AnyFlow2 LoRA (\uD14D\uC2A4\uD2B8 / \uCCAB\xB7\uB05D \uD504\uB808\uC784)",
+      "AnyFlow2 LoRA (Reference)": "AnyFlow2 LoRA (\uB808\uD37C\uB7F0\uC2A4)",
+      "Steps (AnyFlow2)": "\uC2A4\uD15D (AnyFlow2)",
+      "H3 Latent Up Scaler model": "H3 \uB798\uD134\uD2B8 \uC5C5\uC2A4\uCF00\uC77C\uB7EC \uBAA8\uB378",
+      "NVIDIA AnyFlow2: a 4-step distilled turbo LoRA. It needs its own loader and sigma node (custom_nodes/AnyFlow2), not a plain LoRA load. Pair the T2VA file with Text / First-Last and the Ref2VA file with Reference. Sampler is euler, CFG 1, shift 12/3.": "NVIDIA AnyFlow2: 4\uC2A4\uD15D\uC73C\uB85C \uC99D\uB958\uD55C \uD130\uBCF4 LoRA\uC785\uB2C8\uB2E4. \uC77C\uBC18 LoRA \uB85C\uB354\uAC00 \uC544\uB2C8\uB77C \uC804\uC6A9 \uB85C\uB354\uC640 \uC2DC\uADF8\uB9C8 \uB178\uB4DC(custom_nodes/AnyFlow2)\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4. \uD14D\uC2A4\uD2B8 / \uCCAB\xB7\uB05D \uD504\uB808\uC784\uC5D0\uB294 T2VA \uD30C\uC77C, \uB808\uD37C\uB7F0\uC2A4\uC5D0\uB294 Ref2VA \uD30C\uC77C\uC744 \uACE0\uB974\uC138\uC694. \uC0D8\uD50C\uB7EC euler, CFG 1, shift 12/3.",
+      "2D model: minimax_h3_latent_upscaler_2d_conv_v1_bf16.safetensors in models/latent_upscale_models.": "2D \uBAA8\uB378: models/latent_upscale_models \uC758 minimax_h3_latent_upscaler_2d_conv_v1_bf16.safetensors",
+      "AnyFlow2 is not available on RunningHub. Pick Turbo LoRA (Basic) on the H3 Turbo card.": "AnyFlow2\uB294 RunningHub\uC5D0\uC11C \uC4F8 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. H3 \uD130\uBCF4 \uCE74\uB4DC\uC5D0\uC11C Turbo LoRA (Basic)\uB97C \uACE0\uB974\uC138\uC694.",
+      "2D latent upscaler": "2D \uB798\uD134\uD2B8 \uC5C5\uC2A4\uCF00\uC77C\uB7EC"
     };
   }
 });
@@ -7726,8 +7750,10 @@ async function queuePrompt(graph, opts) {
       if (d.prompt_id === promptId && m.type !== "execution_success") seen = true;
       if (m.type === "kj_preview_override") {
         if (opts.previewKey && seen && typeof d.image === "string") opts.onPreview?.(`data:${d.mime ?? "image/jpeg"};base64,${d.image}`);
-      } else if (m.type === "progress" && d.max) opts.onProgress?.(Math.round(d.value / d.max * 100), `${d.value}/${d.max}`);
-      else if (m.type === "executing" && d.node === null) finish();
+      } else if (m.type === "progress" && d.max) {
+        opts.onProgress?.(Math.round(d.value / d.max * 100), `${d.value}/${d.max}`);
+        opts.onStep?.(d.value, d.max, String(d.node ?? ""));
+      } else if (m.type === "executing" && d.node === null) finish();
       else if (m.type === "executed") collect(String(d.node), d.output);
       else if (m.type === "execution_success") finish();
       else if (m.type === "execution_error") finish(new Error(friendlyError(d.exception_message || "execution error")));
@@ -7840,6 +7866,8 @@ var OPTIONS = {
   // param id -> value
   hires_upscaler: UPSCALER,
   h3_upscaler: UPSCALER,
+  turbo: { anyflow2: ["AnyFlow2LoraLoader", "AnyFlow2Sigmas"] },
+  hires_upscale_dim: { "2d": ["MinimaxH3LatentUpscalerNode2D"] },
   continuity: { onetake: ["TJ_H3_LatentContinuation"] },
   attn_backend: { solattn_kijai: ["SolAttnPatch"] },
   deblur: { LOW: DEBLUR, MEDIUM: DEBLUR, HIGH: DEBLUR, ULTRA: DEBLUR },
@@ -8459,10 +8487,33 @@ function h3Size(aspect2, mp) {
 }
 function effectiveTurbo(o, has) {
   const lora = !!o.turboLora && o.turboLora !== "none";
-  if (o.turbo === "larryvrh") return has("MiniMaxH3TurboLoRA") && lora ? "larryvrh" : "none";
-  if (o.turbo === "lightx2v") return has("H3SLAAttention") && lora ? "lightx2v" : "none";
+  if (o.turbo === "anyflow2") return lora && has("AnyFlow2LoraLoader") && has("AnyFlow2Sigmas") ? "anyflow2" : "none";
   if (o.turbo === "pdd") return lora ? "pdd" : "none";
-  return o.turbo;
+  return "none";
+}
+var isDistilled = (turbo) => turbo === "pdd" || turbo === "anyflow2";
+var distilledLoraNode = (o, turbo, model) => turbo === "anyflow2" ? { class_type: "AnyFlow2LoraLoader", inputs: { model, lora_name: o.turboLora, strength: o.turboStrength } } : { class_type: "LoraLoaderModelOnly", inputs: { model, lora_name: o.turboLora, strength_model: o.turboStrength } };
+function h3LatentUpNode(o, latent, width, height) {
+  if (o.hiresUpscaleDim === "2d") return { class_type: "MinimaxH3LatentUpscalerNode2D", inputs: { latent, model_name: "minimax_h3_latent_upscaler_2d_conv_v1_bf16.safetensors", mode: "target dimensions", "mode.width": width, "mode.height": height, sharpness: 1, align: 32, temporal_chunking: "chunked", "temporal_chunking.chunk_frames": 32, force_unload: true, device: "cuda", precision: "fp16" } };
+  return { class_type: "MinimaxH3LatentUpscaler3D", inputs: { latent, model_name: "minimax_h3_latent_upscaler_3d_bf16.safetensors", mode: "target dimensions", "mode.width": width, "mode.height": height, align: 32, enable_temporal_chunking: true, force_unload: true, device: "cuda", precision: "fp16" } };
+}
+function tiledTileCount(srcW, srcH, mp) {
+  const curW = Math.floor(srcW / 16) * 16, curH = Math.floor(srcH / 16) * 16;
+  const aspect2 = curW / curH;
+  const rawH = Math.sqrt(Math.max(1, Math.min(8.5, mp)) * 1e6 / aspect2), rawW = rawH * aspect2;
+  const px = (v) => Math.max(32, Math.round(v / 32) * 32);
+  const lat = (v) => Math.max(2, Math.floor(px(v) / 16 / 2) * 2);
+  const coords = (total, win, overlap) => {
+    if (total <= win) return [0];
+    const stride = Math.max(2, Math.floor((win - overlap) / 2) * 2);
+    const out = [];
+    for (let c = 0; c < total - win; c += stride) out.push(c);
+    if (!out.length || out[out.length - 1] !== total - win) out.push(total - win);
+    return out;
+  };
+  const H = lat(rawH), W = lat(rawW);
+  const winH = Math.min(H, 44), winW = Math.min(W, 56);
+  return coords(H, winH, Math.min(12, Math.floor(winH / 3))).length * coords(W, winW, Math.min(16, Math.floor(winW / 3))).length;
 }
 function h3ModelChain(g, start, o, turbo, loras2, has) {
   let model = start;
@@ -8484,18 +8535,15 @@ function h3ModelChain(g, start, o, turbo, loras2, has) {
     g.solSag = { class_type: "MiniMaxH3ScheduledSolAttentionPatch", inputs: { model, enabled: true, tau_start: 1.3, tau_end: 0.8, curve: "linear", min_tokens: 4096, strict: false, dense_percent: 0, thresh_type: "diag", int8_qk: false, int8_pv: false, sink_conditioning: "exact_kv", dense_blocks: "" } };
     model = ["solSag", 0];
   }
-  g.shift = { class_type: "MiniMaxH3SigmaShift", inputs: { model, shift_video: turbo === "pdd" ? 12 : o.shiftVideo, shift_audio: turbo === "pdd" ? 3 : o.shiftAudio } };
+  g.shift = { class_type: "MiniMaxH3SigmaShift", inputs: { model, shift_video: isDistilled(turbo) ? 12 : o.shiftVideo, shift_audio: isDistilled(turbo) ? 3 : o.shiftAudio } };
   model = ["shift", 0];
   loras2.forEach((l, i) => {
     if (!l.name || l.name === "none" || !(l.strength > 0)) return;
     g[`lora${i}`] = { class_type: "LoraLoaderModelOnly", inputs: { model, lora_name: l.name, strength_model: l.strength } };
     model = [`lora${i}`, 0];
   });
-  if (turbo === "larryvrh") {
-    g.turbo = { class_type: "MiniMaxH3TurboLoRA", inputs: { model, lora_name: o.turboLora, strength: o.turboStrength, low_vram: false } };
-    model = ["turbo", 0];
-  } else if (turbo === "lightx2v" || turbo === "pdd") {
-    g.turbo = { class_type: "LoraLoaderModelOnly", inputs: { model, lora_name: o.turboLora, strength_model: o.turboStrength } };
+  if (isDistilled(turbo)) {
+    g.turbo = distilledLoraNode(o, turbo, model);
     model = ["turbo", 0];
   }
   if (o.blockCache === "fbcache" && turbo === "none" && has("ApplyMiniMaxH3FirstBlockCache")) {
@@ -8518,7 +8566,7 @@ function h3ModelChain(g, start, o, turbo, loras2, has) {
     g.fused = { class_type: "MiniMaxH3FusedModulation", inputs: { model, enabled: true } };
     model = ["fused", 0];
   }
-  if ((o.attnBackend === "sla" || turbo === "lightx2v") && has("H3SLAAttention")) {
+  if (o.attnBackend === "sla" && has("H3SLAAttention")) {
     g.sla = { class_type: "H3SLAAttention", inputs: { model, sparsity_ratio: 0.9, block_size: "64", min_seq_len: 8192, dense_last_steps: 0, protect_audio: true, enabled: true } };
     model = ["sla", 0];
   }
@@ -8538,7 +8586,7 @@ async function buildH3Graph(job) {
   };
   const frames = h3Frames(job.seconds);
   const turbo = effectiveTurbo(o, has);
-  const hires = o.hires && (turbo === "pdd" || o.turbo === "none");
+  const hires = o.hires && (isDistilled(turbo) || o.turbo === "none");
   const final = job.size ?? h3Size(job.aspect, hires ? o.hiresFinalMp : job.megapixels);
   const start = hires ? h3Size(job.aspect, o.hiresStartMp) : final;
   const steps = hires ? hiresTotalSteps(o, o.turbo === "none" ? "none" : turbo) : turbo === "none" ? Math.max(1, Math.round(job.steps)) : Math.max(1, Math.round(o.turboSteps));
@@ -8595,8 +8643,8 @@ async function buildH3Graph(job) {
   const hrCond = hires && (imageCond || tiledFl);
   if (hrCond) cond("hrCond", final.width, final.height, tiledFl);
   g.noise = { class_type: "RandomNoise", inputs: { noise_seed: job.seed } };
-  g.sel = turbo === "larryvrh" && has("MiniMaxH3TurboSampler") ? { class_type: "MiniMaxH3TurboSampler", inputs: {} } : { class_type: "KSamplerSelect", inputs: { sampler_name: turbo === "pdd" ? "euler" : job.sampler } };
-  g.sched = { class_type: "BasicScheduler", inputs: { model, scheduler: job.scheduler, steps, denoise: 1 } };
+  g.sel = { class_type: "KSamplerSelect", inputs: { sampler_name: isDistilled(turbo) ? "euler" : job.sampler } };
+  g.sched = turbo === "anyflow2" ? { class_type: "AnyFlow2Sigmas", inputs: { steps, mode: job.mode === "reference" ? "ref2va" : "t2va" } } : { class_type: "BasicScheduler", inputs: { model, scheduler: job.scheduler, steps, denoise: 1 } };
   let condLink = ["cond", 0], hrCondLink = hrCond ? ["hrCond", 0] : condLink;
   if (o.refMod && job.mode === "reference") {
     needNode("MiniMaxH3RefModsLoader", "RefMod");
@@ -8668,11 +8716,11 @@ async function buildH3Graph(job) {
       g[`hrLora${i}`] = { class_type: "LoraLoaderModelOnly", inputs: { model: hm, lora_name: l.name, strength_model: l.strength } };
       hm = [`hrLora${i}`, 0];
     });
-    if (turbo === "pdd") {
-      g.hrPdd = { class_type: "LoraLoaderModelOnly", inputs: { model: hm, lora_name: o.turboLora, strength_model: o.turboStrength } };
+    if (isDistilled(turbo)) {
+      g.hrPdd = distilledLoraNode(o, turbo, hm);
       hm = ["hrPdd", 0];
     }
-    g.hrShift = { class_type: "MiniMaxH3SigmaShift", inputs: { model: hm, shift_video: turbo === "pdd" ? 12 : o.shiftVideo, shift_audio: turbo === "pdd" ? 3 : o.shiftAudio } };
+    g.hrShift = { class_type: "MiniMaxH3SigmaShift", inputs: { model: hm, shift_video: isDistilled(turbo) ? 12 : o.shiftVideo, shift_audio: isDistilled(turbo) ? 3 : o.shiftAudio } };
     let stage = ["hrShift", 0];
     if (!o.hiresNoOpt) {
       g.hrMem = { class_type: "H3MemoryOptimization", inputs: { model: stage, fused_qkv: "auto", preserve_precision: true, embedding_memory_mode: "Auto", mlp_memory: "auto", chunk_rows: Math.round(o.hiresChunkRows ?? 2048), precision_mode: "Preserve native", qkv_streaming_mode: "Forced", kitchen_v_memory_mode: "Lower VRAM (slower)" } };
@@ -8682,9 +8730,9 @@ async function buildH3Graph(job) {
     g.hrTiled = { class_type: "TJLatentUpscaleTiledMP", inputs: { model: stage, conditioning: hrCondLink, latent: ["samp", 1], noise: ["noise", 0], sampler: ["sel", 0], sigmas: ["split", 1], negative: ["hrNeg", 0], model_name: o.hiresTiledUp === "bicubic" ? "None (Bicubic)" : o.hiresTiledUp === "trilinear" ? "None (Trilinear)" : "minimax_h3_latent_upscaler_3d_bf16.safetensors", upscale_by: "megapixels", target_megapixels: o.hiresFinalMp, scale: 2, align: 32, precision: "fp16", cfg: 1, color_match: true } };
     samples = ["hrTiled", 0];
   } else if (hires) {
-    for (const n3 of ["MinimaxH3LatentUpscaler3D", ...o.hiresNoOpt ? [] : ["H3MemoryOptimization"], "BlockSparseAttention"]) needNode(n3, "Split Sigma");
+    for (const n3 of [o.hiresUpscaleDim === "2d" ? "MinimaxH3LatentUpscalerNode2D" : "MinimaxH3LatentUpscaler3D", ...o.hiresNoOpt ? [] : ["H3MemoryOptimization"], "BlockSparseAttention"]) needNode(n3, "Split Sigma");
     g.hrSep = { class_type: "LTXVSeparateAVLatent", inputs: { av_latent: ["samp", 1] } };
-    g.hrUp = { class_type: "MinimaxH3LatentUpscaler3D", inputs: { latent: ["hrSep", 0], model_name: "minimax_h3_latent_upscaler_3d_bf16.safetensors", mode: "target dimensions", "mode.width": final.width, "mode.height": final.height, align: 32, enable_temporal_chunking: true, force_unload: true, device: "cuda", precision: "fp16" } };
+    g.hrUp = h3LatentUpNode(o, ["hrSep", 0], final.width, final.height);
     g.hrCat = { class_type: "LTXVConcatAVLatent", inputs: { video_latent: ["hrUp", 0], audio_latent: ["hrSep", 1] } };
     let hl = ["hrCat", 0];
     if (locked) {
@@ -8701,11 +8749,11 @@ async function buildH3Graph(job) {
       g[`hrLora${i}`] = { class_type: "LoraLoaderModelOnly", inputs: { model: hm, lora_name: l.name, strength_model: l.strength } };
       hm = [`hrLora${i}`, 0];
     });
-    if (turbo === "pdd") {
-      g.hrPdd = { class_type: "LoraLoaderModelOnly", inputs: { model: hm, lora_name: o.turboLora, strength_model: o.turboStrength } };
+    if (isDistilled(turbo)) {
+      g.hrPdd = distilledLoraNode(o, turbo, hm);
       hm = ["hrPdd", 0];
     }
-    g.hrShift = { class_type: "MiniMaxH3SigmaShift", inputs: { model: hm, shift_video: turbo === "pdd" ? 12 : o.shiftVideo, shift_audio: turbo === "pdd" ? 3 : o.shiftAudio } };
+    g.hrShift = { class_type: "MiniMaxH3SigmaShift", inputs: { model: hm, shift_video: isDistilled(turbo) ? 12 : o.shiftVideo, shift_audio: isDistilled(turbo) ? 3 : o.shiftAudio } };
     let stage = ["hrShift", 0];
     if (!o.hiresNoOpt) {
       g.hrMem = { class_type: "H3MemoryOptimization", inputs: { model: stage, fused_qkv: "auto", preserve_precision: true, embedding_memory_mode: "Auto", mlp_memory: "auto", chunk_rows: Math.round(o.hiresChunkRows ?? 2048), precision_mode: "Preserve native", qkv_streaming_mode: "Forced", kitchen_v_memory_mode: "Lower VRAM (slower)" } };
@@ -8732,7 +8780,7 @@ async function buildH3Graph(job) {
     g.video = { class_type: "CreateVideo", inputs: { images, fps: FPS, audio } };
     g.save = { class_type: "SaveVideo", inputs: { video: ["video", 0], filename_prefix: prefix, format: "auto", codec: "auto" } };
   }
-  const out = { graph: g, videoNode: "save", checkpoint: job.checkpoint };
+  const out = { graph: g, videoNode: "save", checkpoint: job.checkpoint, ...tiled ? { tiles: tiledTileCount(start.width, start.height, o.hiresFinalMp) } : {} };
   if (job.saveLastFrame) {
     g.lastF = { class_type: "ImageFromBatch", inputs: { image: images, batch_index: Math.max(0, frames - 1), length: 1 } };
     g.saveLF = { class_type: "SaveImage", inputs: { images: ["lastF", 0], filename_prefix: `${job.saveSubfolder}/frames/${job.stem}_clip${tag}_last` } };
@@ -11026,7 +11074,7 @@ async function buildFaceRefineGraph(job) {
   }
   if (job.select === "manual" && job.point) Object.assign(track, { select: "closest_to_xy", X: job.point.x, Y: job.point.y, frame_index: job.point.frame });
   g.track = { class_type: "H3FaceTrackCrop", inputs: track };
-  const turbo = effectiveTurbo(job.opt, has);
+  const turbo = job.opt.turbo === "anyflow2" ? "none" : effectiveTurbo(job.opt, has);
   g.unet = m.unet.toLowerCase().endsWith(".gguf") ? { class_type: "UnetLoaderGGUF", inputs: { unet_name: m.unet } } : { class_type: "UNETLoader", inputs: { unet_name: m.unet, weight_dtype: "default" } };
   const model = h3ModelChain(g, ["unet", 0], { ...job.opt, hires: false }, turbo, job.loras, has);
   g.clip = { class_type: "CLIPLoader", inputs: { clip_name: m.clip, type: "minimax", device: "default" } };
@@ -11045,7 +11093,7 @@ async function buildFaceRefineGraph(job) {
   const dm = ["den", 2];
   const steps = turbo === "none" ? Math.max(1, Math.round(job.steps)) : Math.max(1, Math.round(job.opt.turboSteps));
   g.noise = { class_type: "RandomNoise", inputs: { noise_seed: job.seed } };
-  g.samp0 = turbo === "larryvrh" && has("MiniMaxH3TurboSampler") ? { class_type: "MiniMaxH3TurboSampler", inputs: {} } : { class_type: "KSamplerSelect", inputs: { sampler_name: turbo === "pdd" ? "euler" : job.sampler } };
+  g.samp0 = { class_type: "KSamplerSelect", inputs: { sampler_name: turbo === "pdd" ? "euler" : job.sampler } };
   g.sched = { class_type: "BasicScheduler", inputs: { model: dm, scheduler: job.scheduler, steps, denoise: job.denoise } };
   let condLink = ["cond", 0];
   if (has("TJ_FreeTextEncoderVRAM")) {
@@ -11610,7 +11658,8 @@ function optFromCards(cards) {
     ...DEFAULT_OPT,
     ...refMod?.slots.length ? { refMod } : {},
     ...s ? { attnBackend: s.attn_backend, attnForward: s.attn_forward, optimizer: s.optimizer, blockCache: s.block_cache, spectrum: !!s.spectrum, fusedModulation: !!s.fused_mod, shiftVideo: s.shift_video, shiftAudio: s.shift_audio } : {},
-    ...t2 ? { turbo: t2.turbo, turboLora: t2.turbo_lora, turboStrength: t2.turbo_strength, turboSteps: t2.turbo_steps, hires: !!t2.hires, hiresUpscaler: t2.hires_upscaler === "tiled" ? "tiled" : "h3", hiresTiledUp: t2.hires_tiled_up === "bicubic" || t2.hires_tiled_up === "trilinear" ? t2.hires_tiled_up : "neural", hiresStartMp: t2.hires_upscaler === "tiled" ? t2.hires_tiled_start_mp : t2.hires_start_mp, hiresFinalMp: t2.hires_upscaler === "tiled" ? t2.hires_tiled_final_mp : t2.hires_final_mp, hiresLastFixed: t2.hires_last === "fixed", hiresLastModel: t2.hires_last_model, hiresNoOpt: !!t2.hires_no_opt, hiresChunkRows: t2.hires_chunk_rows, hiresHighSteps: t2.hires_high_steps != null ? Number(t2.hires_high_steps) : t2.hires_split_step != null ? Math.max(1, 8 - Number(t2.hires_split_step)) : 1 } : {}
+    // AnyFlow2 keeps its own file / strength / steps; the removed methods (larryvrh, SLA Turbo) run as None
+    ...t2 ? { turbo: t2.turbo === "larryvrh" || t2.turbo === "lightx2v" ? "none" : t2.turbo, ...t2.turbo === "anyflow2" ? { turboLora: t2.anyflow_file, turboStrength: Number(t2.anyflow_strength ?? 1), turboSteps: Math.max(1, Math.round(Number(t2.anyflow_steps) || 4)) } : { turboLora: t2.turbo_lora, turboStrength: t2.turbo_strength, turboSteps: t2.turbo_steps }, hiresUpscaleDim: t2.hires_upscale_dim === "2d" ? "2d" : "3d", hires: !!t2.hires, hiresUpscaler: t2.hires_upscaler === "tiled" ? "tiled" : "h3", hiresTiledUp: t2.hires_tiled_up === "bicubic" || t2.hires_tiled_up === "trilinear" ? t2.hires_tiled_up : "neural", hiresStartMp: t2.hires_upscaler === "tiled" ? t2.hires_tiled_start_mp : t2.hires_start_mp, hiresFinalMp: t2.hires_upscaler === "tiled" ? t2.hires_tiled_final_mp : t2.hires_final_mp, hiresLastFixed: t2.hires_last === "fixed", hiresLastModel: t2.hires_last_model, hiresNoOpt: !!t2.hires_no_opt, hiresChunkRows: t2.hires_chunk_rows, hiresHighSteps: t2.hires_high_steps != null ? Number(t2.hires_high_steps) : t2.hires_split_step != null ? Math.max(1, 8 - Number(t2.hires_split_step)) : 1 } : {}
   };
 }
 async function h3Opt(cards, ref = false) {
@@ -11626,11 +11675,16 @@ async function h3Opt(cards, ref = false) {
   const cfg2 = await getJson("/minimax_h3_one/config").catch(() => ({}));
   const last = o.hiresLastFixed && (!o.hiresLastModel || o.hiresLastModel === "none") && cfg2.hires_last_model ? { hiresLastModel: String(cfg2.hires_last_model) } : {};
   if (o.turbo === "none") return { ...o, ...last };
+  if (o.turbo === "anyflow2") {
+    const key = ref ? "anyflow_file_reference" : "anyflow_file";
+    const file = [cards.turbo[key], cfg2[key]].map((x) => String(x ?? "")).find((x) => x && x !== "none");
+    return { ...o, ...last, turboLora: file ?? "none" };
+  }
   const own = String((ref ? cards.turbo.turbo_lora_ref : cards.turbo.turbo_lora) ?? "");
   if (own && own !== "none") return { ...o, ...last, turboLora: own };
   const mem = useSettings.getState().h3Turbo[ref ? "ref" : "fl"];
   if (o.turbo === "pdd" && mem) return { ...o, ...last, turboLora: mem };
-  const pick = o.turbo === "pdd" ? [ref ? cfg2.pdd_file_reference || cfg2.pdd_file : cfg2.pdd_file, cfg2.pdd_lora_strength] : o.turbo === "lightx2v" ? [cfg2.sla_turbo_lora, cfg2.sla_turbo_strength] : [cfg2.turbo_lora, cfg2.turbo_lora_strength];
+  const pick = o.turbo === "pdd" ? [ref ? cfg2.pdd_file_reference || cfg2.pdd_file : cfg2.pdd_file, cfg2.pdd_lora_strength] : [cfg2.turbo_lora, cfg2.turbo_lora_strength];
   return pick[0] ? { ...o, ...last, turboLora: String(pick[0]), turboStrength: typeof pick[1] === "number" ? pick[1] : o.turboStrength } : { ...o, ...last };
 }
 async function asOutputClip(a, c) {
@@ -12727,6 +12781,40 @@ async function confirmCloudH3(saved, clips, seconds, cardSteps, opt, ref, note) 
   ].join("\n");
   if (!await askConfirm(text3)) throw new Error("cancelled");
 }
+function tileProgress(total) {
+  let done = 0, mark = Date.now(), on = false;
+  const durs = [];
+  const mmss = (ms) => {
+    const s = Math.round(ms / 1e3);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  };
+  const text3 = () => {
+    if (!on) return void 0;
+    let out = `Upscaling \u2014 tile ${Math.min(done + 1, total)}/${total}`;
+    if (durs.length && done < total) out += ` \xB7 ETA ~${mmss(Math.max(0, durs.reduce((a, b) => a + b, 0) / durs.length * (total - done) - (Date.now() - mark)))}`;
+    return out;
+  };
+  return {
+    text: text3,
+    step(value, max, node, show2) {
+      if (node === "hrTiled") {
+        on = true;
+        if (max === 1 && value >= 1) {
+          durs.push(Date.now() - mark);
+          mark = Date.now();
+          done++;
+        }
+        show2(text3());
+      } else if (node === "samp") {
+        on = value >= max && max > 0;
+        if (on) {
+          mark = Date.now();
+          show2(text3());
+        }
+      } else on = false;
+    }
+  };
+}
 async function runH3Core(c, temp) {
   const p = c.p;
   const resume = takeResume(c.node.id);
@@ -12852,6 +12940,11 @@ async function runH3Core(c, temp) {
       opt.optimizer = "memory";
       left.push("H3 Memory Opt + Sparse");
     }
+    if (opt.turbo === "anyflow2") throw new Error(t("AnyFlow2 is not available on RunningHub. Pick Turbo LoRA (Basic) on the H3 Turbo card."));
+    if (opt.hiresUpscaleDim === "2d") {
+      opt.hiresUpscaleDim = "3d";
+      left.push("2D latent upscaler");
+    }
   }
   const note = left.length ? `${t("Not available on RunningHub, generating without")}: ${[...new Set(left)].join(", ")}` : "";
   let askPoints = onRh && !resume?.confirmed;
@@ -12904,7 +12997,9 @@ async function runH3Core(c, temp) {
       plan(i);
     }
     const base2 = i / prompts.length;
-    const res = await runPrompt(built.graph, { onProgress: (pct, label) => c.progress(Math.round((base2 + pct / 100 / prompts.length) * 100), `clip ${i + 1}/${prompts.length} ${label ?? ""}`), signal: c.signal, previewKey: pvCfg?.key, onPreview: c.preview, attach, onQueued: (pid) => plan(i, pid) }).catch((e) => {
+    const report2 = (pct, label) => c.progress(Math.round((base2 + pct / 100 / prompts.length) * 100), `clip ${i + 1}/${prompts.length} ${label ?? ""}`);
+    const tiles = built.tiles ? tileProgress(built.tiles) : void 0;
+    const res = await runPrompt(built.graph, { onProgress: (pct, label) => report2(pct, tiles?.text() ?? label), onStep: tiles && ((value, max, node) => tiles.step(value, max, node, (text3) => report2(50, text3))), signal: c.signal, previewKey: pvCfg?.key, onPreview: c.preview, attach, onQueued: (pid) => plan(i, pid) }).catch((e) => {
       const msg = e instanceof Error ? e.message : String(e);
       throw /doesn't match the broadcast shape/.test(msg) && opt.hires ? new Error(`${msg}
 If this happened on the last step of Split Sigma, H3 Memory Optimization does not work with this model: tick "Bypass H3 Memory Optimization on the last step" on the H3 Turbo card and run again.`) : e;
@@ -13382,7 +13477,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.61.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.62.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);
