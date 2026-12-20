@@ -6071,8 +6071,9 @@ var init_i18n_cards = __esm({
       "H3 Latent Up Scaler model": "H3 \uB798\uD134\uD2B8 \uC5C5\uC2A4\uCF00\uC77C\uB7EC \uBAA8\uB378",
       "NVIDIA AnyFlow2: a 4-step distilled turbo LoRA. It needs its own loader and sigma node (custom_nodes/AnyFlow2), not a plain LoRA load. Pair the T2VA file with Text / First-Last and the Ref2VA file with Reference. Sampler is euler, CFG 1, shift 12/3.": "NVIDIA AnyFlow2: 4\uC2A4\uD15D\uC73C\uB85C \uC99D\uB958\uD55C \uD130\uBCF4 LoRA\uC785\uB2C8\uB2E4. \uC77C\uBC18 LoRA \uB85C\uB354\uAC00 \uC544\uB2C8\uB77C \uC804\uC6A9 \uB85C\uB354\uC640 \uC2DC\uADF8\uB9C8 \uB178\uB4DC(custom_nodes/AnyFlow2)\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4. \uD14D\uC2A4\uD2B8 / \uCCAB\xB7\uB05D \uD504\uB808\uC784\uC5D0\uB294 T2VA \uD30C\uC77C, \uB808\uD37C\uB7F0\uC2A4\uC5D0\uB294 Ref2VA \uD30C\uC77C\uC744 \uACE0\uB974\uC138\uC694. \uC0D8\uD50C\uB7EC euler, CFG 1, shift 12/3.",
       "2D model: minimax_h3_latent_upscaler_2d_conv_v1_bf16.safetensors in models/latent_upscale_models.": "2D \uBAA8\uB378: models/latent_upscale_models \uC758 minimax_h3_latent_upscaler_2d_conv_v1_bf16.safetensors",
-      "AnyFlow2 is not available on RunningHub. Pick Turbo LoRA (Basic) on the H3 Turbo card.": "AnyFlow2\uB294 RunningHub\uC5D0\uC11C \uC4F8 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. H3 \uD130\uBCF4 \uCE74\uB4DC\uC5D0\uC11C Turbo LoRA (Basic)\uB97C \uACE0\uB974\uC138\uC694.",
-      "2D latent upscaler": "2D \uB798\uD134\uD2B8 \uC5C5\uC2A4\uCF00\uC77C\uB7EC"
+      "2D latent upscaler": "2D \uB798\uD134\uD2B8 \uC5C5\uC2A4\uCF00\uC77C\uB7EC",
+      "AnyFlow2 is local only. Change Turbo or switch the backend to Local.": "AnyFlow2\uB294 \uB85C\uCEEC \uC804\uC6A9\uC785\uB2C8\uB2E4. Turbo\uB97C \uBC14\uAFB8\uAC70\uB098 \uBC31\uC5D4\uB4DC\uB97C Local\uB85C \uBC14\uAFD4 \uC8FC\uC138\uC694.",
+      "Local only": "\uB85C\uCEEC \uC804\uC6A9"
     };
   }
 });
@@ -11667,6 +11668,7 @@ async function h3Opt(cards, ref = false) {
   if (!cards.turbo) return o;
   if (isCloud()) {
     if (o.turbo === "none") return { ...o, hires: false };
+    if (o.turbo === "anyflow2") throw new Error(t("AnyFlow2 is local only. Change Turbo or switch the backend to Local."));
     const picked = String((ref ? cards.turbo.turbo_lora_ref : cards.turbo.turbo_lora) ?? "");
     const ok = CLOUD_TURBO_LORAS[ref ? "ref" : "fl"];
     if (o.turbo !== "pdd" || !ok.includes(picked)) throw new Error(`${t(ref ? "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)" : "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, first/last)")}: ${ok.join(" / ")}`);
@@ -12940,7 +12942,7 @@ async function runH3Core(c, temp) {
       opt.optimizer = "memory";
       left.push("H3 Memory Opt + Sparse");
     }
-    if (opt.turbo === "anyflow2") throw new Error(t("AnyFlow2 is not available on RunningHub. Pick Turbo LoRA (Basic) on the H3 Turbo card."));
+    if (opt.turbo === "anyflow2") throw new Error(t("AnyFlow2 is local only. Change Turbo or switch the backend to Local."));
     if (opt.hiresUpscaleDim === "2d") {
       opt.hiresUpscaleDim = "3d";
       left.push("2D latent upscaler");
@@ -13477,7 +13479,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.62.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.62.1" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

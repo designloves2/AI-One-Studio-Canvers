@@ -86,7 +86,7 @@ export const cardNeed = (defId: string): string => (cardDown(defId) ? '' : why((
 export const engineNeed = (defId: string, engineId: string | undefined): string => (engineDown(engineId) ? '' : why(cloudNow() ? CLOUD_ENGINES[engineId ?? ''] : ENGINES[`${defId}/${engineId}`] ?? ENGINES[engineId ?? '']));
 export const optionNeed = (paramId: string, value: string, rh = false): string => {
   if (rh || cloudNow()) {
-    if (RH_OFF[paramId]?.includes(value)) return t(NA_TEXT);
+    if (RH_OFF[paramId]?.includes(value)) return t(value === 'anyflow2' ? 'Local only' : NA_TEXT);
   }
   if (optionDown(paramId, value, rh)) return '';
   return why(cloudNow() ? cloudOption(paramId, value) : /\.gguf$/i.test(value) ? GGUF : OPTIONS[paramId]?.[value]);

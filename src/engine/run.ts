@@ -562,7 +562,7 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
     if (opt.blockCache === 'fbcache') { opt.blockCache = 'none'; left.push('H3 FirstBlockCache'); }
     if (opt.optimizer === 'memory_sparse') { opt.optimizer = 'memory'; left.push('H3 Memory Opt + Sparse'); }
     // dropping AnyFlow2 would silently run (and charge) the full step count: stop instead
-    if (opt.turbo === 'anyflow2') throw new Error(t('AnyFlow2 is not available on RunningHub. Pick Turbo LoRA (Basic) on the H3 Turbo card.'));
+    if (opt.turbo === 'anyflow2') throw new Error(t('AnyFlow2 is local only. Change Turbo or switch the backend to Local.'));
     if (opt.hiresUpscaleDim === '2d') { opt.hiresUpscaleDim = '3d'; left.push('2D latent upscaler'); }
   }
   const note = left.length ? `${t('Not available on RunningHub, generating without')}: ${[...new Set(left)].join(', ')}` : '';

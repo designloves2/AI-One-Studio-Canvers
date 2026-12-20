@@ -146,6 +146,7 @@ export const KO_CARDS: Record<string, string> = {
   'H3 Latent Up Scaler model': 'H3 래턴트 업스케일러 모델',
   'NVIDIA AnyFlow2: a 4-step distilled turbo LoRA. It needs its own loader and sigma node (custom_nodes/AnyFlow2), not a plain LoRA load. Pair the T2VA file with Text / First-Last and the Ref2VA file with Reference. Sampler is euler, CFG 1, shift 12/3.': 'NVIDIA AnyFlow2: 4스텝으로 증류한 터보 LoRA입니다. 일반 LoRA 로더가 아니라 전용 로더와 시그마 노드(custom_nodes/AnyFlow2)가 필요합니다. 텍스트 / 첫·끝 프레임에는 T2VA 파일, 레퍼런스에는 Ref2VA 파일을 고르세요. 샘플러 euler, CFG 1, shift 12/3.',
   '2D model: minimax_h3_latent_upscaler_2d_conv_v1_bf16.safetensors in models/latent_upscale_models.': '2D 모델: models/latent_upscale_models 의 minimax_h3_latent_upscaler_2d_conv_v1_bf16.safetensors',
-  'AnyFlow2 is not available on RunningHub. Pick Turbo LoRA (Basic) on the H3 Turbo card.': 'AnyFlow2는 RunningHub에서 쓸 수 없습니다. H3 터보 카드에서 Turbo LoRA (Basic)를 고르세요.',
   '2D latent upscaler': '2D 래턴트 업스케일러',
+  'AnyFlow2 is local only. Change Turbo or switch the backend to Local.': 'AnyFlow2는 로컬 전용입니다. Turbo를 바꾸거나 백엔드를 Local로 바꿔 주세요.',
+  'Local only': '로컬 전용',
 };

@@ -73,6 +73,7 @@ export async function h3Opt(cards: H3Cards, ref = false): Promise<H3Options> {
   // cloud: only the LoRA picked on the card, never a saved or default one
   if (isCloud()) {
     if (o.turbo === 'none') return { ...o, hires: false };
+    if (o.turbo === 'anyflow2') throw new Error(t('AnyFlow2 is local only. Change Turbo or switch the backend to Local.'));
     const picked = String((ref ? cards.turbo.turbo_lora_ref : cards.turbo.turbo_lora) ?? '');
     const ok = CLOUD_TURBO_LORAS[ref ? 'ref' : 'fl'];
     if (o.turbo !== 'pdd' || !ok.includes(picked)) throw new Error(`${t(ref ? 'Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)' : 'Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, first/last)')}: ${ok.join(' / ')}`);
