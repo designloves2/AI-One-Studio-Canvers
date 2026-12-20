@@ -12,9 +12,9 @@ import { ensureEnglish, fieldFill, koKey, newestKey, viewKey, fieldNeedsEnglish,
 
 export interface TranslateConfig {
   backend: 'native' | 'openrouter' | 'llamagguf' | 'custom'; native_clip: string; or_model: string; llama_model: string;
-  llama_n_ctx: number; llama_max_tokens: number; custom_base: string; custom_model: string; custom_ctx: number;
+  llama_n_ctx: number; llama_max_tokens: number; llama_thinking: boolean; custom_base: string; custom_model: string; custom_ctx: number;
 }
-export const TRANSLATE_DEFAULTS: TranslateConfig = { backend: 'native', native_clip: '', or_model: '', llama_model: '', llama_n_ctx: 16000, llama_max_tokens: 4096, custom_base: '', custom_model: '', custom_ctx: 0 };
+export const TRANSLATE_DEFAULTS: TranslateConfig = { backend: 'native', native_clip: '', or_model: '', llama_model: '', llama_n_ctx: 16000, llama_max_tokens: 4096, llama_thinking: false, custom_base: '', custom_model: '', custom_ctx: 0 };
 
 let cfg: TranslateConfig = { ...TRANSLATE_DEFAULTS };
 let loaded: Promise<TranslateConfig> | null = null;
@@ -39,14 +39,14 @@ export function setUseKo(on: boolean) { try { localStorage.setItem(KO_KEY, on ? 
 
 /** the shared (node) translate backend that matches a Translation LLM of the settings; the nodes of the ComfyUI page keep using the server copy */
 export function toTranslateConfig(l: LlmSettings): Partial<TranslateConfig> {
-  if (l.backend === 'local') return { backend: 'llamagguf', llama_model: l.gguf_model, llama_n_ctx: l.n_ctx || 16000 };
+  if (l.backend === 'local') return { backend: 'llamagguf', llama_model: l.gguf_model, llama_n_ctx: l.n_ctx || 16000, llama_thinking: !!l.llama_thinking };
   if (l.backend === 'comfy') return { backend: 'native', native_clip: l.text_encoder_name };
   if (l.backend === 'openrouter') return { backend: 'openrouter', or_model: l.or_model_text };
   return { backend: 'custom', custom_base: l.custom_base, custom_model: l.custom_model, custom_ctx: l.custom_ctx };
 }
 /** the other way: the first time, the Translation LLM starts from what the server already has */
 export function fromTranslateConfig(c: TranslateConfig): Partial<LlmSettings> {
-  if (c.backend === 'llamagguf') return { backend: 'local', gguf_model: c.llama_model, n_ctx: c.llama_n_ctx };
+  if (c.backend === 'llamagguf') return { backend: 'local', gguf_model: c.llama_model, n_ctx: c.llama_n_ctx, llama_thinking: !!c.llama_thinking };
   if (c.backend === 'native') return { backend: 'comfy', text_encoder_name: c.native_clip };
   if (c.backend === 'openrouter') return { backend: 'openrouter', or_model_text: c.or_model };
   return { backend: 'custom', custom_base: c.custom_base, custom_model: c.custom_model, custom_ctx: c.custom_ctx };
@@ -69,7 +69,7 @@ export const translateLlm = () => async (system: string, user: string): Promise<
     const msg = 'OpenRouter 모델이 선택되지 않았습니다. 설정 > LLM > 번역 에서 모델을 선택하세요.';
     void notify(msg); throw new Error(msg);
   }
-  return runLlm({ system, prompt: user, max_tokens: 4096, temperature: 0.2, llm: l });
+  return runLlm({ system, prompt: user, max_tokens: 4096, temperature: 0.2, llm: l, noThink: l.backend === 'local' && !l.llama_thinking });
 };
 
 /** the keys a card's long text fields keep their Korean view in */

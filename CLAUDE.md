@@ -98,6 +98,7 @@
 
 - 2.53.1: 서버 첫 시작에 ComfyUI 없으면 클라우드 기본(`cloud/index.mjs` GET mode), 설정 버튼은 ComfyUI 없으면 로컬 선택 차단, `rh.ts chooseBackend` 는 설정 읽기 실패를 "키 없음"으로 보지 않음.
 
+- 2.62.2(원노드 v1.97.3): 번역 LLM 이 로컬 GGUF 면 설정에 Thinking(기본 Off) — `llama_thinking`(settings·`translate.ts`, 공용 translate_config), 꺼짐이면 enhance 에 `no_think:true`. 실제 번역 미확인.
 - 2.62.1(원노드 6648407): RunningHub 에서 AnyFlow2 는 "로컬 전용" 표시, 저장값이 AnyFlow2 면 `AnyFlow2는 로컬 전용입니다…` 로 멈춤(`installNeed.optionNeed`, `run.ts`, `more.ts h3Opt`). 화면 눈 확인 안 함.
 - 2.62.0(원노드 19bd314, `SPEC_RELAY_ANYFLOW2_2D_UPSCALER.md`): H3 Turbo = None / Turbo LoRA (Basic) / AnyFlow2(`.pt`만, `AnyFlow2LoraLoader`+`AnyFlow2Sigmas`), larryvrh·SLA Turbo 삭제(SLA 어텐션 옵션은 유지), Split Sigma 확대 3D|2D(`h3.ts h3LatentUpNode`), Tiled `tile n/N`(`run.ts tileProgress`, `comfy.ts onStep`). RunningHub 는 AnyFlow2 오류·2D→3D. Face Refine·Postprocess 는 AnyFlow2 없음. 로컬 3D·2D·Tiled 실생성 확인.
 - 2.61.0(노드 v1.96.13, `SPEC_RELAY_V1_96_13.md` 1·2절): 이미지 카드 Film Grain = `backend/grain.ts applyGrain`(최종 SaveImage 앞 `TJ_FilmGrain`)·`registry grainParams`(카드 파라미터 grain_on 등, 노드 없음/RunningHub 은 `installNeed` OPTIONS/CLOUD_OPTIONS), 호출은 `engine/run.ts`·`more.ts`. 카메라 카드 표시 이름 = Camera Prompt(id camera-control 유지). 갤러리 Grain 은 해당 없음. Krea 2 만 실렌더 확인.

@@ -9343,6 +9343,7 @@ function common(l, req) {
     temperature: req.temperature ?? nat?.temperature ?? l.temperature,
     max_tokens: req.max_tokens ?? nat?.max_tokens ?? l.max_tokens,
     ...nat ? { seed: nat.seed, native: nat.native } : {},
+    ...req.noThink ? { no_think: true } : {},
     gguf_model: l.gguf_model,
     mmproj_file: l.mmproj_file,
     n_ctx: l.n_ctx,
@@ -9474,7 +9475,7 @@ var koKey = (key) => `${key}Ko`;
 var newestKey = (key) => `${key}Newest`;
 
 // src/backend/translate.ts
-var TRANSLATE_DEFAULTS = { backend: "native", native_clip: "", or_model: "", llama_model: "", llama_n_ctx: 16e3, llama_max_tokens: 4096, custom_base: "", custom_model: "", custom_ctx: 0 };
+var TRANSLATE_DEFAULTS = { backend: "native", native_clip: "", or_model: "", llama_model: "", llama_n_ctx: 16e3, llama_max_tokens: 4096, llama_thinking: false, custom_base: "", custom_model: "", custom_ctx: 0 };
 var cfg = { ...TRANSLATE_DEFAULTS };
 function putEnglish(id, key, text3, ko = "") {
   const g = useGraph.getState();
@@ -13479,7 +13480,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.62.1" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.62.2" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

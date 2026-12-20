@@ -129,6 +129,8 @@ export interface LlmRequest {
   tag?: string;
   /** set by runLlm: the number the server echoes in its events and its answer */
   callId?: string;
+  /** local GGUF only: turn the model's reasoning off (translation) */
+  noThink?: boolean;
 }
 
 const toDataUrl = (b: Blob) => new Promise<string>((res, rej) => {
@@ -161,6 +163,7 @@ function common(l: LlmSettings, req: LlmRequest) {
     temperature: req.temperature ?? nat?.temperature ?? l.temperature,
     max_tokens: req.max_tokens ?? nat?.max_tokens ?? l.max_tokens,
     ...(nat ? { seed: nat.seed, native: nat.native } : {}),
+    ...(req.noThink ? { no_think: true } : {}),
     gguf_model: l.gguf_model, mmproj_file: l.mmproj_file,
     n_ctx: l.n_ctx, n_gpu_layers: l.n_gpu_layers,
     text_encoder_name: l.text_encoder_name, clip_loader_type: l.clip_loader_type,

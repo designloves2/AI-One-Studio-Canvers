@@ -360,6 +360,7 @@ export function Llm({ target = 'main' }: { target?: 'main' | 'live' | 'vision' |
       {llm.backend === 'comfy' ? <NativeLlmOptions /> : <>
         <Row label={T('Temperature')}><input type="number" step={0.05} min={0} max={2} value={llm.temperature} onChange={(e) => setLlm({ temperature: +e.target.value })} /></Row>
         <Row label={T('Max tokens')}><input type="number" step={50} min={50} max={8192} value={llm.max_tokens} onChange={(e) => setLlm({ max_tokens: +e.target.value })} /></Row>
+        {tr && llm.backend === 'local' && <Row label={T('Thinking')}><select value={llm.llama_thinking ? 'on' : 'off'} onChange={(e) => setLlm({ llama_thinking: e.target.value === 'on' })}><option value="off">{T('Off (answer at once)')}</option><option value="on">{T('On (model default)')}</option></select></Row>}
       </>}
 
       <div className="srow-actions">
