@@ -21,7 +21,7 @@ export async function addImagePreview(g: Record<string, any>, nodeId: string): P
   const links = new Map<string, string>();   // one preview node per distinct model link
   for (const node of Object.values(g)) {
     const model = node?.inputs?.model;
-    if (!/Sampler|Guider/.test(node?.class_type ?? '') || !Array.isArray(model)) continue;
+    if (!/Sampler|Guider|^Krea2EfficientEdit$/.test(node?.class_type ?? '') || !Array.isArray(model)) continue;
     let id = links.get(model.join());
     if (!id) {
       id = `${key}_${links.size}`; links.set(model.join(), id);

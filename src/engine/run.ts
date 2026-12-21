@@ -179,8 +179,33 @@ function sizeFrom(aspect: string, mp: number): { w: number; h: number } {
   return { w: round16(Math.sqrt(px * r)), h: round16(Math.sqrt(px / r)) };
 }
 
+/**
+ * Krea2EfficientEdit samples twice (whole picture, then the edited box): node web/one_node_krea2.js counts both passes as one run,
+ * never paints the step-0 frame of a pass and keeps the whole picture while the second pass (only the box) runs.
+ */
+function twoPass(c: Ctx, steps: number) {
+  const pass = () => { let last = 0, total = 0, done = 0; return (step: number, max: number) => { if (step <= last) done += total; last = step; total = max; return { at: done + step, of: Math.max(steps, done + max), second: done > 0 }; }; };
+  const bar = pass(), frame = pass();
+  return {
+    onProgress: (pct: number, label?: string) => {
+      const [v, m] = String(label ?? '').split('/').map(Number);
+      if (!v || !m) return c.progress(pct, label);
+      const p = bar(v, m); c.progress(Math.round((p.at / p.of) * 100), `${p.at}/${p.of}`);
+    },
+    onPreview: (url: string, step?: number, total?: number) => {
+      if (total && !step) return;
+      if (step && total) {
+        const p = frame(step, total); c.progress(Math.round((p.at / p.of) * 100), `${p.at}/${p.of}`);   // the node's step bar follows the preview frames
+        if (p.second) return;
+      }
+      c.preview?.(url);
+    },
+  };
+}
+
 async function runGraph(c: Ctx, graph: Record<string, unknown>, previewKey?: string): Promise<Asset[]> {
-  const res = await runPrompt(graph, { onProgress: c.progress, signal: c.signal, previewKey, onPreview: c.preview });
+  const edit = Object.values(graph as Record<string, any>).find((n) => n?.class_type === 'Krea2EfficientEdit');
+  const res = await runPrompt(graph, { signal: c.signal, previewKey, ...(edit ? twoPass(c, edit.inputs.steps) : { onProgress: c.progress, onPreview: c.preview }) });
   const files = [...res.images, ...res.videos];
   if (!files.length && !res.audios.length) throw new Error('ComfyUI finished but returned no image, video or audio');
   // SaveVideo reports mp4 files under `images`; sort by extension
@@ -318,6 +343,13 @@ function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
 
     let { w, h } = typeof p.aspect === 'string' && (m === 't2i' || m === 'r2i' || m === 'krea2control' || m === 'identity' || m === 'animactrl')
       ? (p.size_mode === 'wh' ? sizeCustom(num(p.width, 1024), num(p.height, 1024)) : sizeFrom(String(p.aspect), num(p.megapixels, 1))) : { w: 0, h: 0 };
+    // node EDIT tab: the output is the source's own size (≤2MP, multiple of 8); one side typed = the other follows the source ratio
+    if (m === 'regionedit' && imgs[0]) {
+      const bm = await loadBitmap(imgs[0]); const k = Math.min(1, Math.sqrt((2 * 1024 * 1024) / (bm.width * bm.height)));
+      const snap8 = (v: number) => Math.max(8, Math.round(v / 8) * 8);
+      const ew = num(p.ed_width, 0), eh = num(p.ed_height, 0);
+      w = snap8(ew || (eh ? eh * bm.width / bm.height : bm.width * k)); h = snap8(eh || (ew ? ew * bm.height / bm.width : bm.height * k));
+    }
     // Moss I2I / inpaint work at the source's own size (multiple of 16)
     if (family === 'moss' && (m === 'i2i' || m === 'inpaint' || m === 'mossdepth') && imgs[0]) { const bm = await loadBitmap(imgs[0]); ({ w, h } = sizeCustom(bm.width, bm.height)); }
     // Moss R2I: the boxes were drawn on the card's own canvas; scale them to the size that is rendered
@@ -350,6 +382,7 @@ function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
       control: { preprocessor: str(p.cn_pre, 'DepthAnythingPreprocessor'), resolution: num(p.cn_res, 1024), strength: num(p.cn_strength, 1), patch: str(p.cn_patch, 'none') },
       kcontrol: { type: str(p.kc_type, 'depth') as 'depth', lora: str(p.kc_lora, 'none'), strength: num(p.kc_strength, 1), resolution: num(p.kc_res, 512), depthCkpt: '', cannyLow: num(p.canny_low, 100), cannyHigh: num(p.canny_high, 200) },
       identity: { lora: str(p.id_lora, 'none'), strength: num(p.id_strength, 1), fit: str(p.id_fit, 'fit'), refBoost: num(p.id_boost, 1), groundingPx: num(p.id_ground, 768), width: w || 1024, height: h || 1024 },
+      redit: { lora: str(p.id_lora, 'none'), strength: num(p.id_strength, 1), refBoost: num(p.ed_boost, 4), groundingPx: num(p.ed_ground, 768), region: str(p.ed_region, 'crop'), cropAfter: num(p.ed_crop_after, 0.25), maxCrop: num(p.ed_max_crop, 0.7), width: w || 1024, height: h || 1024 },
       anima: { type: str(p.an_type, 'anycontrol') as 'anycontrol', patch: str(p.an_patch, 'none'), strength: num(p.an_strength, 1), start: num(p.an_start, 0), end: num(p.an_end, 1), depthCkpt: '', resolution: num(p.an_res, 512) },
       face: { detector: str(p.fr_detector, 'none'), threshold: num(p.fr_threshold, 0.5), dilation: num(p.fr_dilation, 4), context: num(p.fr_context, 1.8), size: num(p.fr_size, 1024) },
       moss: { slg: !!p.slg, boxes: mossBoxes, characters: mossChars },
@@ -779,6 +812,7 @@ const RUNNERS: Record<string, Runner> = {
   },
   controlnet: imageRunner(() => 'controlnet'),
   'krea2-control': imageRunner(() => 'krea2control'),
+  'krea2-edit': imageRunner(() => 'regionedit'),
   'krea2-identity': imageRunner(() => 'identity'),
   'anima-control': imageRunner(() => 'animactrl'),
   'face-redraw': imageRunner(() => 'facedraw'),

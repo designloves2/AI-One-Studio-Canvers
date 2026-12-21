@@ -112,6 +112,9 @@ npm run build && npm start
 npm run mock       # GPU 없이 UI 시험용 가짜 ComfyUI (:8188)
 ```
 
+## Krea 2 부분 편집 (Region Edit)
+지시문으로 바뀌는 부분만 다시 그리고 나머지는 원본 그대로 둡니다. 로컬 전용이며 커스텀 노드 [comfyui-krea2-efficient-edit](https://github.com/BenDLH/comfyui-krea2-efficient-edit) 와 Krea 2 Identity Edit LoRA 가 필요합니다. 감사합니다, **BenDLH**(이 노드) · **Conrad Locke**(comfyui-krea2edit 와 Identity Edit LoRA).
+
 ## H3 여러 클립 쓰는 법
 영상 생성 노드(H3)에 프롬프트를 **`---` 한 줄로 구분**해서 넣으면 클립이 여러 개 만들어집니다.
 - *Several clips*: `lastframe`(앞 클립의 마지막 장면에서 이어서) · `onetake`(latent 그대로 이어서, TJ_NODE 필요) · `none`

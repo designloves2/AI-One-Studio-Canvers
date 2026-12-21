@@ -11,6 +11,7 @@ timeline format from it (derived from LTX-2.5-Director by CGlide, itself a fork 
 - `server-lib/cloud/` is copied from AI One Studio Web (designloves2); it ports the LLM and ComfyUI-compatible routes of ComfyUI-TJ_NODE_STUDIO_ONE (GPL-3.0), includes its Z-Image / Klein workflow templates (`data/workflows/`) and carries data files of ComfyUI-TJ_NODE (MIT, see `server-lib/cloud/data/LICENSE-TJ_NODE`).
 - LTX-2.5-Director (CGlide) and LTX Director (WhatDreamsCost) — GPL-3.0; timeline data format ported in `src/backend/ltxTimeline.ts`.
 - Kandinsky ImageSR 2.0 (kandinskylab/kandinsky-image-sr, MIT) — used through the ComfyUI-KandinskySR nodes (https://github.com/PedroMarinhoDev/ComfyUI-KandinskySR, GPL-3.0); not included here.
+- comfyui-krea2-efficient-edit (BenDLH, https://github.com/BenDLH/comfyui-krea2-efficient-edit, Apache-2.0) — used by the Krea 2 Region Edit card; not included here. It builds on comfyui-krea2edit and the Identity Edit LoRA by Conrad Locke. Thanks to both.
 - freavy (MIT) — the node-canvas interaction concept was studied; no code is copied.
 - Libraries: React, @xyflow/react, zustand, Vite … under their own (MIT) licenses.
 

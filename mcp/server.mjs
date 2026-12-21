@@ -2779,6 +2779,31 @@ var init_registry = __esm({
         description: "Krea 2 following a depth map or canny edges of a control image (Control LoRA)."
       },
       {
+        id: "krea2-edit",
+        title: "Region Edit (Krea 2)",
+        category: "Image",
+        kind: "generate",
+        inputs: [P.textIn("prompt", "Edit instruction"), P.imgIn("image", "Image (+ optional 2nd)", false, true), P.loraIn(), P.seedIn()],
+        outputs: [P.imgOut()],
+        params: [],
+        engines: [{ id: "krea2-region", label: "Krea 2 region edit (local)", family: "krea2", default: true, params: [
+          dyn("id_lora", "Identity-edit LoRA", "loras:krea2", "none"),
+          slider("id_strength", "LoRA strength", 0, 2, 0.05, 1),
+          sel("ed_region", "Edit region", ["crop", "whole frame"], "crop"),
+          slider("ed_boost", "Reference boost", 0.5, 8, 0.05, 4),
+          slider("ed_ground", "Grounding px", 0, 1536, 64, 768),
+          slider("ed_crop_after", "Read region after (share of steps)", 0.05, 0.9, 0.05, 0.25, { advanced: true, when: (p) => p.ed_region !== "whole frame" }),
+          slider("ed_max_crop", "Largest crop (share of frame)", 0.1, 1, 0.05, 0.7, { advanced: true, when: (p) => p.ed_region !== "whole frame" }),
+          num("ed_width", "Width (px, 0 = source)", 0, { advanced: true }, 0, 4096, 8),
+          num("ed_height", "Height (px, 0 = source)", 0, { advanced: true }, 0, 4096, 8),
+          autoEnhance,
+          ...sampler(8, 1, "euler"),
+          ...loras("krea2"),
+          seed
+        ] }],
+        description: "Redraws only the part the instruction changes and keeps the rest of the picture. A second image can be the subject or face (Krea 2 Identity Edit LoRA)."
+      },
+      {
         id: "krea2-identity",
         title: "Identity Edit (Krea 2)",
         category: "Image",
@@ -3506,6 +3531,7 @@ var init_cloudLimits = __esm({
       "video-preview",
       // H3 option cards (Skin Retouch, Film Grain, RefMod, Audio Lock run on this computer: installNeed.ts)
       "controlnet",
+      "krea2-edit",
       "krea2-control",
       "face-redraw",
       "anima-control",
@@ -5810,6 +5836,13 @@ var init_i18n_cards = __esm({
       "Canny low": "\uCE90\uB2C8 \uD558\uD55C",
       "Canny high": "\uCE90\uB2C8 \uC0C1\uD55C",
       "Identity Edit (Krea 2)": "\uC544\uC774\uB374\uD2F0\uD2F0 \uD3B8\uC9D1 (Krea 2)",
+      "Region Edit (Krea 2)": "\uBD80\uBD84 \uD3B8\uC9D1 (Krea 2)",
+      "Edit region": "\uD3B8\uC9D1 \uC601\uC5ED",
+      "Read region after (share of steps)": "\uC601\uC5ED \uD310\uB2E8 \uC2DC\uC810 (\uC2A4\uD15D \uBE44\uC728)",
+      "Largest crop (share of frame)": "\uCD5C\uB300 \uC798\uB77C\uB0B4\uAE30 (\uD654\uBA74 \uBE44\uC728)",
+      "Width (px, 0 = source)": "\uB108\uBE44 (px, 0 = \uC6D0\uBCF8)",
+      "Height (px, 0 = source)": "\uB192\uC774 (px, 0 = \uC6D0\uBCF8)",
+      "Redraws only the part the instruction changes and keeps the rest of the picture. A second image can be the subject or face (Krea 2 Identity Edit LoRA).": "\uC9C0\uC2DC\uBB38\uC73C\uB85C \uBC14\uB00C\uB294 \uBD80\uBD84\uB9CC \uB2E4\uC2DC \uADF8\uB9AC\uACE0 \uB098\uBA38\uC9C0\uB294 \uC6D0\uBCF8 \uADF8\uB300\uB85C \uB461\uB2C8\uB2E4. \uB450 \uBC88\uC9F8 \uC774\uBBF8\uC9C0\uB294 \uC778\uBB3C\xB7\uC5BC\uAD74\uB85C \uC4F8 \uC218 \uC788\uC2B5\uB2C8\uB2E4 (Krea 2 Identity Edit LoRA).",
       "Control / Inpaint (Anima)": "\uCEE8\uD2B8\uB864 / \uC778\uD398\uC778\uD2B8 (Anima)",
       "Edit instruction": "\uD3B8\uC9D1 \uC9C0\uC2DC\uBB38",
       "Image (+ optional 2nd)": "\uC774\uBBF8\uC9C0 (+ \uC120\uD0DD 2\uBC88\uC9F8)",
@@ -7750,7 +7783,7 @@ async function queuePrompt(graph, opts) {
       if (d.prompt_id && d.prompt_id !== promptId) return;
       if (d.prompt_id === promptId && m.type !== "execution_success") seen = true;
       if (m.type === "kj_preview_override") {
-        if (opts.previewKey && seen && typeof d.image === "string") opts.onPreview?.(`data:${d.mime ?? "image/jpeg"};base64,${d.image}`);
+        if (opts.previewKey && seen && typeof d.image === "string") opts.onPreview?.(`data:${d.mime ?? "image/jpeg"};base64,${d.image}`, d.step, d.total);
       } else if (m.type === "progress" && d.max) {
         opts.onProgress?.(Math.round(d.value / d.max * 100), `${d.value}/${d.max}`);
         opts.onStep?.(d.value, d.max, String(d.node ?? ""));
@@ -7839,6 +7872,7 @@ init_cloudLimits();
 init_i18n();
 var SEEDVR2 = ["SeedVR2LoadDiTModel", "SeedVR2LoadVAEModel", "SeedVR2VideoUpscaler"];
 var CARDS = {
+  "krea2-edit": ["Krea2EfficientEdit", "Krea2EditGroundedEncode"],
   "krea2-identity": ["Krea2EditModelPatch", "Krea2EditGroundedEncode"],
   "krea2-control": ["Krea2ControlLoRALoader", "Krea2ControlImageEncode", "Krea2ControlApply"],
   controlnet: ["AIO_Preprocessor"],
@@ -7876,7 +7910,7 @@ var OPTIONS = {
 };
 var GGUF = ["UnetLoaderGGUF"];
 var LOCAL = ["TJ_H3Reference"];
-var CLOUD_CARDS = { "pp-skin": ["TJ_SkinRetouch"], "pp-grain": LOCAL };
+var CLOUD_CARDS = { "pp-skin": ["TJ_SkinRetouch"], "pp-grain": LOCAL, "krea2-edit": LOCAL };
 var CLOUD_ENGINES = { recavsr: ENGINES.recavsr };
 var CLOUD_OPTIONS = {
   h3_upscaler: { tiled: UPSCALER.tiled },
@@ -8160,7 +8194,7 @@ async function addImagePreview(g, nodeId) {
   const links = /* @__PURE__ */ new Map();
   for (const node of Object.values(g)) {
     const model = node?.inputs?.model;
-    if (!/Sampler|Guider/.test(node?.class_type ?? "") || !Array.isArray(model)) continue;
+    if (!/Sampler|Guider|^Krea2EfficientEdit$/.test(node?.class_type ?? "") || !Array.isArray(model)) continue;
     let id = links.get(model.join());
     if (!id) {
       id = `${key}_${links.size}`;
@@ -9769,8 +9803,52 @@ function buildZImage(job, m) {
   }
   throw new Error(`Z-Image Turbo has no "${job.mode}" mode`);
 }
+function buildKrea2Region(job, m) {
+  const c = job.redit;
+  if (!job.images[0]) throw new Error("Source image is required");
+  if (!c.lora || c.lora === "none") throw new Error("Pick the Krea 2 identity-edit LoRA on the card");
+  if (!job.prompt.trim()) throw new Error("Write an edit instruction (for example: recolor the coat to deep red)");
+  const g = {};
+  g["K:unet"] = isGguf(m.model) ? { class_type: "TJ_NODE_Krea2UnetLoaderGGUF", inputs: { unet_name: m.model } } : unet(m.model);
+  g["K:clip"] = isGguf(m.textEncoder) ? { class_type: "TJ_NODE_Krea2ClipLoaderGGUF", inputs: { clip_name: m.textEncoder } } : clip(m.textEncoder, "krea2");
+  g["K:vae"] = { class_type: "VAELoader", inputs: { vae_name: m.vae } };
+  g["ED:lora"] = { class_type: "LoraLoaderModelOnly", inputs: { model: ["K:unet", 0], lora_name: c.lora, strength_model: c.strength } };
+  const model = loraChain(g, ["ED:lora", 0], job.loras, "ED:");
+  g["ED:load"] = { class_type: "LoadImage", inputs: { image: job.images[0] } };
+  g["ED:scale"] = { class_type: "ImageScale", inputs: { image: ["ED:load", 0], upscale_method: "lanczos", width: c.width, height: c.height, crop: "center" } };
+  const second = {};
+  if (job.images[1]) {
+    g["ED:loadB"] = { class_type: "LoadImage", inputs: { image: job.images[1] } };
+    second.image_b = ["ED:loadB", 0];
+  }
+  const enc = (prompt) => ({ class_type: "Krea2EditGroundedEncode", inputs: { clip: ["K:clip", 0], prompt, image: ["ED:scale", 0], grounding_px: c.groundingPx, ...second } });
+  g["ED:positive"] = enc(job.prompt);
+  g["ED:negative"] = enc("");
+  g["ED:edit"] = { class_type: "Krea2EfficientEdit", inputs: {
+    model,
+    positive: ["ED:positive", 0],
+    negative: ["ED:negative", 0],
+    vae: ["K:vae", 0],
+    image: ["ED:scale", 0],
+    seed: job.seed,
+    steps: job.steps,
+    cfg: job.cfg,
+    sampler_name: job.sampler,
+    scheduler: job.scheduler,
+    ref_boost: c.refBoost,
+    ref_boost_a: 1,
+    mode: c.region,
+    crop_after: c.cropAfter,
+    max_crop: c.maxCrop,
+    batch_size: 1,
+    ...second
+  } };
+  g["ED:save"] = saveNode(job, ["ED:edit", 0], "K2");
+  return { graph: g, hint: "Krea 2 region edit" };
+}
 function buildKrea2(job, m, anima2 = false) {
   const label = anima2 ? "Anima" : "Krea 2";
+  if (job.mode === "regionedit" && !anima2) return buildKrea2Region(job, m);
   if (job.mode !== "t2i" && job.mode !== "i2i" && job.mode !== "edit" && !(job.mode === "krea2control" && !anima2) && !(job.mode === "identity" && !anima2) && !(job.mode === "animactrl" && anima2)) throw new Error(`${label} has no "${job.mode}" mode`);
   const g = {};
   g["K:unet"] = isGguf(m.model) && !anima2 ? { class_type: "TJ_NODE_Krea2UnetLoaderGGUF", inputs: { unet_name: m.model } } : unet(m.model);
@@ -12457,8 +12535,38 @@ function sizeFrom(aspect2, mp) {
   const round16 = (v) => Math.max(256, Math.round(v / 16) * 16);
   return { w: round16(Math.sqrt(px * r)), h: round16(Math.sqrt(px / r)) };
 }
+function twoPass(c, steps) {
+  const pass = () => {
+    let last = 0, total = 0, done = 0;
+    return (step, max) => {
+      if (step <= last) done += total;
+      last = step;
+      total = max;
+      return { at: done + step, of: Math.max(steps, done + max), second: done > 0 };
+    };
+  };
+  const bar = pass(), frame = pass();
+  return {
+    onProgress: (pct, label) => {
+      const [v, m] = String(label ?? "").split("/").map(Number);
+      if (!v || !m) return c.progress(pct, label);
+      const p = bar(v, m);
+      c.progress(Math.round(p.at / p.of * 100), `${p.at}/${p.of}`);
+    },
+    onPreview: (url2, step, total) => {
+      if (total && !step) return;
+      if (step && total) {
+        const p = frame(step, total);
+        c.progress(Math.round(p.at / p.of * 100), `${p.at}/${p.of}`);
+        if (p.second) return;
+      }
+      c.preview?.(url2);
+    }
+  };
+}
 async function runGraph(c, graph, previewKey) {
-  const res = await runPrompt(graph, { onProgress: c.progress, signal: c.signal, previewKey, onPreview: c.preview });
+  const edit2 = Object.values(graph).find((n3) => n3?.class_type === "Krea2EfficientEdit");
+  const res = await runPrompt(graph, { signal: c.signal, previewKey, ...edit2 ? twoPass(c, edit2.inputs.steps) : { onProgress: c.progress, onPreview: c.preview } });
   const files = [...res.images, ...res.videos];
   if (!files.length && !res.audios.length) throw new Error("ComfyUI finished but returned no image, video or audio");
   const audios = res.audios.map((f) => assetFromFile(f, "audio", "audio"));
@@ -12604,6 +12712,14 @@ function imageRunner(mode) {
     const maskA = c.inputs("mask")[0];
     const maskFile = maskA ? await ensureInput(maskA) : void 0;
     let { w, h } = typeof p.aspect === "string" && (m === "t2i" || m === "r2i" || m === "krea2control" || m === "identity" || m === "animactrl") ? p.size_mode === "wh" ? sizeCustom(num2(p.width, 1024), num2(p.height, 1024)) : sizeFrom(String(p.aspect), num2(p.megapixels, 1)) : { w: 0, h: 0 };
+    if (m === "regionedit" && imgs[0]) {
+      const bm = await loadBitmap(imgs[0]);
+      const k = Math.min(1, Math.sqrt(2 * 1024 * 1024 / (bm.width * bm.height)));
+      const snap8 = (v) => Math.max(8, Math.round(v / 8) * 8);
+      const ew = num2(p.ed_width, 0), eh = num2(p.ed_height, 0);
+      w = snap8(ew || (eh ? eh * bm.width / bm.height : bm.width * k));
+      h = snap8(eh || (ew ? ew * bm.height / bm.width : bm.height * k));
+    }
     if (family === "moss" && (m === "i2i" || m === "inpaint" || m === "mossdepth") && imgs[0]) {
       const bm = await loadBitmap(imgs[0]);
       ({ w, h } = sizeCustom(bm.width, bm.height));
@@ -12656,6 +12772,7 @@ function imageRunner(mode) {
       control: { preprocessor: str(p.cn_pre, "DepthAnythingPreprocessor"), resolution: num2(p.cn_res, 1024), strength: num2(p.cn_strength, 1), patch: str(p.cn_patch, "none") },
       kcontrol: { type: str(p.kc_type, "depth"), lora: str(p.kc_lora, "none"), strength: num2(p.kc_strength, 1), resolution: num2(p.kc_res, 512), depthCkpt: "", cannyLow: num2(p.canny_low, 100), cannyHigh: num2(p.canny_high, 200) },
       identity: { lora: str(p.id_lora, "none"), strength: num2(p.id_strength, 1), fit: str(p.id_fit, "fit"), refBoost: num2(p.id_boost, 1), groundingPx: num2(p.id_ground, 768), width: w || 1024, height: h || 1024 },
+      redit: { lora: str(p.id_lora, "none"), strength: num2(p.id_strength, 1), refBoost: num2(p.ed_boost, 4), groundingPx: num2(p.ed_ground, 768), region: str(p.ed_region, "crop"), cropAfter: num2(p.ed_crop_after, 0.25), maxCrop: num2(p.ed_max_crop, 0.7), width: w || 1024, height: h || 1024 },
       anima: { type: str(p.an_type, "anycontrol"), patch: str(p.an_patch, "none"), strength: num2(p.an_strength, 1), start: num2(p.an_start, 0), end: num2(p.an_end, 1), depthCkpt: "", resolution: num2(p.an_res, 512) },
       face: { detector: str(p.fr_detector, "none"), threshold: num2(p.fr_threshold, 0.5), dilation: num2(p.fr_dilation, 4), context: num2(p.fr_context, 1.8), size: num2(p.fr_size, 1024) },
       moss: { slg: !!p.slg, boxes: mossBoxes, characters: mossChars }
@@ -13212,6 +13329,7 @@ var RUNNERS = {
   },
   controlnet: imageRunner(() => "controlnet"),
   "krea2-control": imageRunner(() => "krea2control"),
+  "krea2-edit": imageRunner(() => "regionedit"),
   "krea2-identity": imageRunner(() => "identity"),
   "anima-control": imageRunner(() => "animactrl"),
   "face-redraw": imageRunner(() => "facedraw"),
@@ -13480,7 +13598,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.62.2" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.63.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

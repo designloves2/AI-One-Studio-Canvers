@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { isCloud } from './cloud';
 import { getWorkflow, pickModels, type Family } from './studio';
 
-export type ImageMode = 't2i' | 'i2i' | 'edit' | 'inpaint' | 'outpaint' | 'faceswap' | 'removebg' | 'controlnet' | 'facedraw' | 'krea2control' | 'identity' | 'animactrl' | 'r2i' | 'mossdepth' | 'mossedit';
+export type ImageMode = 't2i' | 'i2i' | 'edit' | 'inpaint' | 'outpaint' | 'faceswap' | 'removebg' | 'controlnet' | 'facedraw' | 'krea2control' | 'identity' | 'regionedit' | 'animactrl' | 'r2i' | 'mossdepth' | 'mossedit';
 
 export interface Lora { name: string; strength: number }
 
@@ -38,6 +38,8 @@ export interface ImageJob {
   kcontrol?: { type: 'depth' | 'canny'; lora: string; strength: number; resolution: number; depthCkpt: string; cannyLow: number; cannyHigh: number };
   /** Krea 2 identity edit (Krea2EditModelPatch + identity LoRA) */
   identity?: { lora: string; strength: number; fit: string; refBoost: number; groundingPx: number; width: number; height: number };
+  /** Krea 2 region edit (node v1.98.x EDIT tab, Krea2EfficientEdit) */
+  redit?: { lora: string; strength: number; refBoost: number; groundingPx: number; region: string; cropAfter: number; maxCrop: number; width: number; height: number };
   /** Anima LLLite control: any | depth | inpaint */
   anima?: { type: 'anycontrol' | 'depthcontrol' | 'inpaint'; patch: string; strength: number; start: number; end: number; depthCkpt: string; resolution: number };
   face?: { detector: string; threshold: number; dilation: number; context: number; size: number };
@@ -300,8 +302,37 @@ function buildZImage(job: ImageJob, m: { model: string; textEncoder: string; vae
 }
 
 // ------------------------------------------------------------------------- Krea 2
+/** node web/krea2/graph_builder_krea2.js buildEditGraph (v1.98.2) */
+function buildKrea2Region(job: ImageJob, m: { model: string; textEncoder: string; vae: string }): Built {
+  const c = job.redit!;
+  if (!job.images[0]) throw new Error('Source image is required');
+  if (!c.lora || c.lora === 'none') throw new Error('Pick the Krea 2 identity-edit LoRA on the card');
+  if (!job.prompt.trim()) throw new Error('Write an edit instruction (for example: recolor the coat to deep red)');
+  const g: G = {};
+  g['K:unet'] = isGguf(m.model) ? { class_type: 'TJ_NODE_Krea2UnetLoaderGGUF', inputs: { unet_name: m.model } } : unet(m.model);
+  g['K:clip'] = isGguf(m.textEncoder) ? { class_type: 'TJ_NODE_Krea2ClipLoaderGGUF', inputs: { clip_name: m.textEncoder } } : clip(m.textEncoder, 'krea2');
+  g['K:vae'] = { class_type: 'VAELoader', inputs: { vae_name: m.vae } };
+  g['ED:lora'] = { class_type: 'LoraLoaderModelOnly', inputs: { model: ['K:unet', 0], lora_name: c.lora, strength_model: c.strength } };
+  const model = loraChain(g, ['ED:lora', 0], job.loras, 'ED:');
+  g['ED:load'] = { class_type: 'LoadImage', inputs: { image: job.images[0] } };
+  g['ED:scale'] = { class_type: 'ImageScale', inputs: { image: ['ED:load', 0], upscale_method: 'lanczos', width: c.width, height: c.height, crop: 'center' } };
+  const second: G = {};
+  if (job.images[1]) { g['ED:loadB'] = { class_type: 'LoadImage', inputs: { image: job.images[1] } }; second.image_b = ['ED:loadB', 0]; }
+  const enc = (prompt: string) => ({ class_type: 'Krea2EditGroundedEncode', inputs: { clip: ['K:clip', 0], prompt, image: ['ED:scale', 0], grounding_px: c.groundingPx, ...second } });
+  g['ED:positive'] = enc(job.prompt);
+  g['ED:negative'] = enc('');
+  g['ED:edit'] = { class_type: 'Krea2EfficientEdit', inputs: {
+    model, positive: ['ED:positive', 0], negative: ['ED:negative', 0], vae: ['K:vae', 0], image: ['ED:scale', 0],
+    seed: job.seed, steps: job.steps, cfg: job.cfg, sampler_name: job.sampler, scheduler: job.scheduler,
+    ref_boost: c.refBoost, ref_boost_a: 1, mode: c.region, crop_after: c.cropAfter, max_crop: c.maxCrop, batch_size: 1, ...second,
+  } };
+  g['ED:save'] = saveNode(job, ['ED:edit', 0], 'K2');
+  return { graph: g, hint: 'Krea 2 region edit' };
+}
+
 function buildKrea2(job: ImageJob, m: { model: string; textEncoder: string; vae: string }, anima = false): Built {
   const label = anima ? 'Anima' : 'Krea 2';
+  if (job.mode === 'regionedit' && !anima) return buildKrea2Region(job, m);
   if (job.mode !== 't2i' && job.mode !== 'i2i' && job.mode !== 'edit' && !(job.mode === 'krea2control' && !anima) && !(job.mode === 'identity' && !anima) && !(job.mode === 'animactrl' && anima)) throw new Error(`${label} has no "${job.mode}" mode`);
   const g: G = {};
   g['K:unet'] = isGguf(m.model) && !anima ? { class_type: 'TJ_NODE_Krea2UnetLoaderGGUF', inputs: { unet_name: m.model } } : unet(m.model);

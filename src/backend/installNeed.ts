@@ -10,6 +10,7 @@ import { t } from '../i18n';
 
 const SEEDVR2 = ['SeedVR2LoadDiTModel', 'SeedVR2LoadVAEModel', 'SeedVR2VideoUpscaler'];
 const CARDS: Record<string, string[]> = {
+  'krea2-edit': ['Krea2EfficientEdit', 'Krea2EditGroundedEncode'],
   'krea2-identity': ['Krea2EditModelPatch', 'Krea2EditGroundedEncode'],
   'krea2-control': ['Krea2ControlLoRALoader', 'Krea2ControlImageEncode', 'Krea2ControlApply'],
   controlnet: ['AIO_Preprocessor'],
@@ -47,7 +48,7 @@ const GGUF = ['UnetLoaderGGUF'];
 // stays selectable when installed here, runs locally and gets a flat green "Local Backend" dot. An option that would have to be
 // part of a RunningHub generation is greyed out instead and left out of the run (saved values are kept).
 const LOCAL = ['TJ_H3Reference'];   // stands for "the local ComfyUI is there" (items with no node of their own)
-const CLOUD_CARDS: Record<string, string[]> = { 'pp-skin': ['TJ_SkinRetouch'], 'pp-grain': LOCAL };
+const CLOUD_CARDS: Record<string, string[]> = { 'pp-skin': ['TJ_SkinRetouch'], 'pp-grain': LOCAL, 'krea2-edit': LOCAL };
 const CLOUD_ENGINES: Record<string, string[]> = { recavsr: ENGINES.recavsr };
 const CLOUD_OPTIONS: Record<string, Record<string, string[]>> = {
   h3_upscaler: { tiled: UPSCALER.tiled }, mode: { Ratio: LOCAL }, grain_on: { true: LOCAL },
