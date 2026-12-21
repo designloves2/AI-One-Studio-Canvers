@@ -5,9 +5,10 @@ import { cardNeed, engineNeed, engineLocal, cardLocal, cardDown, engineDown, opt
 import { useRhSide } from '../backend/rhSide';
 import { cardOff, engineOff, NA_TEXT } from '../backend/cloudLimits';
 import { useCloud } from '../backend/cloud';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { parseWorkflow, candidates } from '../backend/workflow';
 import { libThumb } from '../backend/assetlib';
+import { krea2EditAround } from './Krea2Edit';
 import { Handle, Position, NodeResizer, type NodeProps } from '@xyflow/react';
 import { useGraph } from '../store/graph';
 import { byId, engineFor, paramsFor } from '../registry';
@@ -476,7 +477,10 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
       {def.id === 'comfy-workflow' && <WorkflowBody id={id} />}
       {shown.length > 0 && (
         <div className="params">
-          {shown.map((p) => <Field key={p.id} def={p} value={node.params[p.id] ?? p.default} onChange={(v) => setParam(id, p.id, v)} bil={{ id, params: node.params, set: (k, v) => setParam(id, k, v) }} />)}
+          {shown.map((p) => {
+            const around = def.id === 'krea2-edit' ? krea2EditAround(id, p.id) : {};
+            return <Fragment key={p.id}>{around.before}<Field def={p} value={node.params[p.id] ?? p.default} onChange={(v) => setParam(id, p.id, v)} bil={{ id, params: node.params, set: (k, v) => setParam(id, k, v) }} />{around.after}</Fragment>;
+          })}
         </div>
       )}
       {def.id === 'image-generate' && engine?.id === 'ideogram46' && <IdeogramLayout id={id} />}

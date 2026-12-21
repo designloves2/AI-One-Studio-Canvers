@@ -33,7 +33,7 @@ export interface ParamDef {
   /** a "?" dot after the label; the text is its tooltip (title) */
   help?: string;
   /** a read-only line under the field; `{n}` in the text becomes calc(value) (kept up to date as the value changes) */
-  info?: { text: string; calc: (v: Primitive) => number };
+  info?: { text: string; calc: (v: Primitive) => number | string };
   /** only show when predicate on the node's params is true */
   when?: (p: Record<string, Primitive>) => boolean;
   /** a switch that only works while Settings → Image models has a Turbo LoRA for this family (otherwise it is greyed out) */

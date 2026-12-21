@@ -334,7 +334,7 @@ function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
     const seedParam = seedIn ? num(seedIn.text, -1) : num(p.seed, -1);
     const seed = seedParam < 0 ? Math.floor(Math.random() * 2 ** 40) : seedParam;
 
-    const imgs = c.inputs('image');
+    const imgs = m === 'regionedit' ? [...c.inputs('image'), ...c.inputs('image_b')] : c.inputs('image');
     const refs = m === 'faceswap' ? [...imgs, ...c.inputs('face')] : imgs;
     const inputFiles: string[] = [];
     for (const a of refs.slice(0, 10)) inputFiles.push(await ensureInput(a));

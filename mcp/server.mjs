@@ -2783,19 +2783,31 @@ var init_registry = __esm({
         title: "Region Edit (Krea 2)",
         category: "Image",
         kind: "generate",
-        inputs: [P.textIn("prompt", "Edit instruction"), P.imgIn("image", "Image (+ optional 2nd)", false, true), P.loraIn(), P.seedIn()],
+        inputs: [P.textIn("prompt", "Edit instruction"), P.imgIn("image", "Source image"), P.imgIn("image_b", "Reference (optional)", true), P.loraIn(), P.seedIn()],
         outputs: [P.imgOut()],
         params: [],
         engines: [{ id: "krea2-region", label: "Krea 2 region edit (local)", family: "krea2", default: true, params: [
+          num("ed_width", "W (0 = source)", 0, {}, 0, 4096, 8),
+          num("ed_height", "H (0 = source)", 0, {}, 0, 4096, 8),
+          {
+            id: "ed_boost",
+            label: "Reference fidelity (ref_boost)",
+            control: { kind: "slider", min: 0.5, max: 8, step: 0.05 },
+            default: 4,
+            info: { text: "1.0 = off \xB7 >1 pulls harder toward the reference's appearance (identity), <1 loosens.", calc: () => 0 }
+          },
+          {
+            id: "ed_ground",
+            label: "Grounding resolution (grounding_px)",
+            control: { kind: "slider", min: 0, max: 1536, step: 64 },
+            default: 768,
+            info: { text: "{n} \xB7 Higher = stronger identity/likeness (try 1024+ for people) \xB7 lower = stronger edit adherence (512 for stubborn scene changes) \xB7 0 = native.", calc: (v) => Number(v) === 0 ? "native" : `${v}px` }
+          },
           dyn("id_lora", "Identity-edit LoRA", "loras:krea2", "none"),
           slider("id_strength", "LoRA strength", 0, 2, 0.05, 1),
-          sel("ed_region", "Edit region", ["crop", "whole frame"], "crop"),
-          slider("ed_boost", "Reference boost", 0.5, 8, 0.05, 4),
-          slider("ed_ground", "Grounding px", 0, 1536, 64, 768),
-          slider("ed_crop_after", "Read region after (share of steps)", 0.05, 0.9, 0.05, 0.25, { advanced: true, when: (p) => p.ed_region !== "whole frame" }),
-          slider("ed_max_crop", "Largest crop (share of frame)", 0.1, 1, 0.05, 0.7, { advanced: true, when: (p) => p.ed_region !== "whole frame" }),
-          num("ed_width", "Width (px, 0 = source)", 0, { advanced: true }, 0, 4096, 8),
-          num("ed_height", "Height (px, 0 = source)", 0, { advanced: true }, 0, 4096, 8),
+          { id: "ed_region", label: "Edit region", control: { kind: "select", options: ["crop", "whole frame"], labels: { crop: "crop (changed area only)" } }, default: "crop" },
+          slider("ed_crop_after", "Read region after (share of steps)", 0.05, 0.9, 0.05, 0.25),
+          slider("ed_max_crop", "Largest crop (share of frame)", 0.1, 1, 0.05, 0.7),
           autoEnhance,
           ...sampler(8, 1, "euler"),
           ...loras("krea2"),
@@ -5837,11 +5849,6 @@ var init_i18n_cards = __esm({
       "Canny high": "\uCE90\uB2C8 \uC0C1\uD55C",
       "Identity Edit (Krea 2)": "\uC544\uC774\uB374\uD2F0\uD2F0 \uD3B8\uC9D1 (Krea 2)",
       "Region Edit (Krea 2)": "\uBD80\uBD84 \uD3B8\uC9D1 (Krea 2)",
-      "Edit region": "\uD3B8\uC9D1 \uC601\uC5ED",
-      "Read region after (share of steps)": "\uC601\uC5ED \uD310\uB2E8 \uC2DC\uC810 (\uC2A4\uD15D \uBE44\uC728)",
-      "Largest crop (share of frame)": "\uCD5C\uB300 \uC798\uB77C\uB0B4\uAE30 (\uD654\uBA74 \uBE44\uC728)",
-      "Width (px, 0 = source)": "\uB108\uBE44 (px, 0 = \uC6D0\uBCF8)",
-      "Height (px, 0 = source)": "\uB192\uC774 (px, 0 = \uC6D0\uBCF8)",
       "Redraws only the part the instruction changes and keeps the rest of the picture. A second image can be the subject or face (Krea 2 Identity Edit LoRA).": "\uC9C0\uC2DC\uBB38\uC73C\uB85C \uBC14\uB00C\uB294 \uBD80\uBD84\uB9CC \uB2E4\uC2DC \uADF8\uB9AC\uACE0 \uB098\uBA38\uC9C0\uB294 \uC6D0\uBCF8 \uADF8\uB300\uB85C \uB461\uB2C8\uB2E4. \uB450 \uBC88\uC9F8 \uC774\uBBF8\uC9C0\uB294 \uC778\uBB3C\xB7\uC5BC\uAD74\uB85C \uC4F8 \uC218 \uC788\uC2B5\uB2C8\uB2E4 (Krea 2 Identity Edit LoRA).",
       "Control / Inpaint (Anima)": "\uCEE8\uD2B8\uB864 / \uC778\uD398\uC778\uD2B8 (Anima)",
       "Edit instruction": "\uD3B8\uC9D1 \uC9C0\uC2DC\uBB38",
@@ -12705,7 +12712,7 @@ function imageRunner(mode) {
     const seedIn = c.inputs("seed_in")[0];
     const seedParam = seedIn ? num2(seedIn.text, -1) : num2(p.seed, -1);
     const seed2 = seedParam < 0 ? Math.floor(Math.random() * 2 ** 40) : seedParam;
-    const imgs = c.inputs("image");
+    const imgs = m === "regionedit" ? [...c.inputs("image"), ...c.inputs("image_b")] : c.inputs("image");
     const refs = m === "faceswap" ? [...imgs, ...c.inputs("face")] : imgs;
     const inputFiles = [];
     for (const a of refs.slice(0, 10)) inputFiles.push(await ensureInput(a));
@@ -13598,7 +13605,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.63.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.63.1" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

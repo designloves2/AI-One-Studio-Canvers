@@ -901,3 +901,8 @@ button.save-state.dirty { cursor: pointer; } button.save-state.dirty:hover { bac
 .ig-read { position: absolute; inset: 0; overflow-y: auto; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; user-select: text; background: #14161c; border: 1px solid #7612DA; border-radius: 6px; padding: 7px 40px 7px 7px; font-size: 12px; z-index: 1; }
 .mention-wrap > .bil-btn { z-index: 2; }
 .dirx-skills { display: flex; gap: 6px; width: min(860px, calc(100% - 32px)); margin: 0 auto; }
+.k2e-box { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; background: var(--bg); border: 1px dashed var(--line2); border-radius: 8px; color: var(--muted); font-size: 12px; overflow: hidden; }
+.k2e-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.k2e-wide { grid-column: 1 / -1; }
+.k2e-note { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+.k2e-note, .field-info { grid-column: 1 / -1; }
