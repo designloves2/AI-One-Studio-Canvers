@@ -14,6 +14,8 @@ import { useGraph } from '../store/graph';
 import { byId, engineFor, paramsFor } from '../registry';
 import { PORT_COLORS, type Asset, type GraphNode, type PortDef } from '../types';
 import { Field, AutoText, ImeTextarea } from '../ui/Controls';
+import { CardSwitches, hasStrip, isStripParam } from '../ui/SwitchStrip';
+import { TaoMateInfo } from './TaoMateInfo';
 import { AssetView } from './AssetView';
 import { ToAssetButton } from '../ui/RegisterAsset';
 import { GalleryImageButton } from '../ui/ImageGalleryPick';
@@ -408,7 +410,8 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
 
   const color = KIND_COLOR[def.kind] ?? '#888';
   const params = paramsFor(def, node.engineId);
-  const shown = params.filter((p) => (adv || !p.advanced) && (!p.when || p.when(node.params)) && !(def.id === 'comfy-workflow' && /target$|^workflow$/.test(p.id)) && !(def.id === 'melody-editor') && !(def.id === 'asset-library') && !(def.id === 'face-refine' && (p.id === 'picks' || p.id === 'pick_mode')));
+  const strip = hasStrip(def.id, engineFor(def, node.engineId)?.id, params);   // Grain · Camera · Turbo · CodecOPSD icon row
+  const shown = params.filter((p) => !(strip && isStripParam(p)) && (adv || !p.advanced) && (!p.when || p.when(node.params)) && !(def.id === 'comfy-workflow' && /target$|^workflow$/.test(p.id)) && !(def.id === 'melody-editor') && !(def.id === 'asset-library') && !(def.id === 'face-refine' && (p.id === 'picks' || p.id === 'pick_mode')));
   const hasAdv = params.some((p) => p.advanced);
   const rows = Math.max(def.inputs.length, def.outputs.length);
   const running = rt?.status === 'running';
@@ -479,7 +482,7 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
         <div className="params">
           {shown.map((p) => {
             const around = def.id === 'krea2-edit' ? krea2EditAround(id, p.id) : {};
-            return <Fragment key={p.id}>{around.before}<Field def={p} value={node.params[p.id] ?? p.default} onChange={(v) => setParam(id, p.id, v)} bil={{ id, params: node.params, set: (k, v) => setParam(id, k, v) }} />{around.after}</Fragment>;
+            return <Fragment key={p.id}>{around.before}{strip && p.id === 'seed' && <CardSwitches id={id} defId={def.id} params={params} />}<Field def={p} value={node.params[p.id] ?? p.default} onChange={(v) => setParam(id, p.id, v)} bil={{ id, params: node.params, set: (k, v) => setParam(id, k, v) }} />{around.after}</Fragment>;
           })}
         </div>
       )}
@@ -487,6 +490,8 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
       {def.id === 'prompt' && <MentionBar id={id} />}
       {def.id === 'prompt' && <PromptTools id={id} />}
       {def.id === 'prompt' && <PairApply id={id} />}
+      {engine?.id === 'taomate' && <TaoMateInfo />}
+      {strip && !shown.some((p) => p.id === 'seed') && <CardSwitches id={id} defId={def.id} params={params} />}
       {hasAdv && <button className="adv-toggle nodrag" onClick={() => setAdv((v) => !v)}>{adv ? '▾' : '▸'} {T('Advanced')}</button>}
 
       {def.id === 'camera-control' && <CameraBody id={id} />}

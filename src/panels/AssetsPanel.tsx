@@ -24,14 +24,41 @@ export function AssetsPanel() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
 
-  const load = async (offset = 0) => {
+  const page = (offset: number, n = 40) => kind === 'upscale' ? getUpscaleGallery(offset, n) : kind === 'video' ? getVideoGallery(sub, offset, n) : kind === 'ideogram' ? getIdeogramGallery(offset, n) : getGalleryScoped('klein', sub, offset, n);
+  const turn = useRef(0);   // another tab / folder was opened: an answer that is still on its way is dropped
+  const body = useRef<HTMLDivElement>(null);
+  const [busyAll, setBusyAll] = useState(false);
+  /** pages from `offset` until `want` items are there (node v1.98.5 / v1.98.7) */
+  const pages = async (offset: number, want: number, keep: GalleryItem[], each?: (l: GalleryItem[]) => void) => {
+    const my = turn.current; let list = keep; let all = Infinity;
+    while (list.length < Math.min(want, all) || list === keep) {
+      const r = await page(offset + list.length - keep.length);
+      if (my !== turn.current) return null;
+      all = r.total; setTotal(r.total);
+      if (!r.images.length) { if (list === keep) list = [...keep]; break; }
+      list = [...list, ...r.images]; each?.(list);
+    }
+    return list;
+  };
+  const loadAll = async () => {
+    setBusy(true); setBusyAll(true); setErr('');
+    try { await pages(items.length, Infinity, items, setItems); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); setBusyAll(false); }
+  };
+  /** after a delete: as many pictures as were shown, at the same place */
+  const reload = async () => {
+    let sc: HTMLElement | null = body.current; while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    const top = sc?.scrollTop ?? 0;
     setBusy(true); setErr('');
+    try { const l = await pages(0, items.length, []); if (l) { setItems(l); requestAnimationFrame(() => { if (sc) sc.scrollTop = top; }); } } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  const load = async (offset = 0) => {
+    setBusy(true); setErr(''); const my = turn.current;
     try {
-      const r = kind === 'upscale' ? await getUpscaleGallery(offset, 40) : kind === 'video' ? await getVideoGallery(sub, offset, 40) : kind === 'ideogram' ? await getIdeogramGallery(offset, 40) : await getGalleryScoped('klein', sub, offset, 40);
+      const r = await page(offset); if (my !== turn.current) return;
       setItems((p) => (offset ? [...p, ...r.images] : r.images)); setTotal(r.total);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
-  useEffect(() => { setItems([]); setSelected(new Set()); void load(); }, [sub, kind]);
+  useEffect(() => { turn.current++; setItems([]); setSelected(new Set()); void load(); return () => { turn.current++; }; }, [sub, kind]);
   useEffect(() => { void useSensitive.getState().load(); }, []);
   const revealAll = useSensitive((st) => st.revealAll);
   const itemKey = (it: GalleryItem) => it.key ?? `${it.subfolder}/${it.filename}`;
@@ -46,7 +73,7 @@ export function AssetsPanel() {
     for (const it of chosen) { try { await (kind === 'upscale' ? deleteUpscale(it.filename, it.subfolder) : deleteOutput('klein', it.filename, it.subfolder)); } catch { failed++; } }
     setDeleting(false); setSelected(new Set());
     if (failed) setErr(`${failed} ${T('could not be deleted')}`);
-    void load();
+    void reload();
   };
 
   const toCanvas = (it: GalleryItem) => { addGalleryCard({ filename: it.filename, subfolder: it.subfolder }); };
@@ -63,7 +90,7 @@ export function AssetsPanel() {
   const zf = zoom ? { filename: zoom.filename, subfolder: zoom.subfolder, type: 'output' as const } : null;
 
   return (
-    <div className="panel-body">
+    <div className="panel-body" ref={body}>
       {zoom && zf && (
         <div className="lightbox" onClick={() => setZoom(null)}>
           {/\.(mp4|webm|mov|mkv)$/i.test(zoom.filename) ? <video src={viewUrl(zf)} controls autoPlay loop onClick={(e) => e.stopPropagation()} /> : <img src={viewUrl(zf)} alt={zoom.filename} onClick={(e) => e.stopPropagation()} onDoubleClick={() => { toCanvas(zoom); setZoom(null); }} />}
@@ -83,12 +110,12 @@ export function AssetsPanel() {
           const f = { filename: it.filename, subfolder: it.subfolder, type: 'output' as const };
           return (
             <Thumb key={it.key ?? it.filename} video={kind === 'video'} it={it} url={viewUrl(f)} selectMode={selectMode} picked={selected.has(itemKey(it))} onPick={() => toggleSel(it)} onClick={() => onClick(it)} onDouble={() => onDouble(it)}
-              onDelete={async () => { if (await askConfirm(`${T('Delete')}? ${it.filename}`)) { await deleteOutput('klein', it.filename, it.subfolder); void load(); } }} />
+              onDelete={async () => { if (await askConfirm(`${T('Delete')}? ${it.filename}`)) { await (kind === 'upscale' ? deleteUpscale(it.filename, it.subfolder) : deleteOutput('klein', it.filename, it.subfolder)); void reload(); } }} />
           );
         })}
       </div>
       {!items.length && !err && !busy && <p className="muted">{T('Nothing here yet.')}</p>}
-      {items.length < total && <button className="btn" onClick={() => void load(items.length)} disabled={busy}>+ more</button>}
+      {items.length < total && <div className="more-row"><button className="btn" onClick={() => void load(items.length)} disabled={busy}>+ more</button><button className="btn" disabled={busy} onClick={() => void loadAll()}>{T(busyAll ? 'Loading…' : 'Load All')}</button></div>}
     </div>
   );
 }

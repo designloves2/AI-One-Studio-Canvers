@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { adaptGraph, RunningHubError } from './runninghub.mjs';
 
 /** node classes only a local ComfyUI has (what a screen may offer in RunningHub mode only when it is installed here) */
-export const RH_LOCAL = /^(TJ_H3_|TJ_H3Reference$|TJLatentUpscaleTiledMP$|TJ_SkinRetouch$|TJ_FilmGrain$|Krea2EfficientEdit$|ReCaVSR|MiniMaxH3RefMod|TJ_NODE_Krea2UnetLoaderGGUF$|ApplyMiniMaxH3FirstBlockCache$|H3SparseAttention$)/;
+export const RH_LOCAL = /^(TJ_H3_|TJ_H3Reference$|TJLatentUpscaleTiledMP$|TJ_SkinRetouch$|TJ_FilmGrain$|Krea2EfficientEdit$|ReCaVSR|TaoMate|CodecOPSD|MiniMaxH3RefMod|TJ_NODE_Krea2UnetLoaderGGUF$|ApplyMiniMaxH3FirstBlockCache$|H3SparseAttention$)/;
 
 let target = () => ({ url: 'http://127.0.0.1:8188', headers: {} });
 /** serve.mjs / vite.config.ts say where their ComfyUI is */
@@ -65,7 +65,7 @@ export async function expandAssets(graph, inputDir) {
 }
 
 // inputs that name a file in ComfyUI's input folder
-const FILE_INPUTS = { LoadImage: 'image', LoadImageMask: 'image', LoadAudio: 'audio', LoadVideo: 'file', VHS_LoadVideo: 'video' };
+const FILE_INPUTS = { LoadImage: 'image', LoadImageMask: 'image', LoadAudio: 'audio', LoadVideo: 'file', VHS_LoadVideo: 'video', VHS_LoadVideoFFmpeg: 'video' };
 
 async function prepare(source, readInput) {
   const graph = structuredClone(source);

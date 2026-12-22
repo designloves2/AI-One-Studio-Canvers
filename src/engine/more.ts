@@ -8,10 +8,10 @@ import { withCamera } from '../backend/camera';
 import { migrateTiledParams } from '../backend/tiledMigrate';
 import type { Asset, Primitive } from '../types';
 import type { Ctx } from './run';
-import { assetFromFile, ensureInput, fetchBlob, runPrompt, uploadToInput } from '../backend/comfy';
+import { assetFromFile, ensureInput, fetchBlob, runPrompt, uploadToInput, viewUrl } from '../backend/comfy';
 import { getJson } from '../backend/http';
 import { DEFAULT_OPT, ONE_TAKE_OVERLAP_SEC, copyToInput, type H3Options } from '../backend/h3';
-import { buildPostGraph, type PostStep, type RecaVsrParams, type RelayVsrParams, type RtxSize } from '../backend/post';
+import { buildPostGraph, type PostStep, type RecaVsrParams, type RelayVsrParams, type RtxSize, type TaoMateParams } from '../backend/post';
 import { loadOptions } from '../backend/options';
 import { buildH3ImageGraph } from '../backend/h3Image';
 import { applyGrain } from '../backend/grain';
@@ -22,8 +22,9 @@ import { buildLtxGraph, ltxSize } from '../backend/ltx';
 import { loadBitmap } from '../editing/ops';
 import { beatDetect, bridgeClip, itdaFileUrl, itdaUpload, sceneDetect } from '../backend/itda';
 import { buildRefineGraph } from '../backend/ltxRefine';
-import { stitchClips, deleteOutput } from '../backend/h3';
+import { h3Availability, resolveH3Models, stitchClips, deleteOutput } from '../backend/h3';
 import { videoInfo } from '../backend/faceRefine';
+import { CODEC_NODES, codecBlocked, type CodecOpt } from '../backend/codecopsd';
 import { addVideoLoad, addVideoSave } from '../backend/post';
 import { buildFaceRefineGraph, frRange, parsePoint, spliceBack } from '../backend/faceRefine';
 import { CHARSHEET_PROMPT, CHARSHEET_DEFAULT_FRAMES, buildSheetGridGraph, buildSheetVideoGraph } from '../backend/charSheet';
@@ -98,6 +99,15 @@ export async function h3Opt(cards: H3Cards, ref = false): Promise<H3Options> {
   return pick[0] ? { ...o, ...last, turboLora: String(pick[0]), turboStrength: typeof pick[1] === 'number' ? pick[1] : o.turboStrength } : { ...o, ...last };
 }
 
+/** CodecOPSD of a reference clip, or undefined when it is off, has no LoRA, is not installed or would not help (node codecActive) */
+export async function codecFor(p: Record<string, Primitive>, turbo: Record<string, any> | undefined): Promise<CodecOpt | undefined> {
+  if (isCloud() || p.codec_on === false || codecBlocked(turbo)) return undefined;
+  const lora = str(p.codec_lora) || useSettings.getState().h3Turbo.codec;
+  if (!lora || lora === 'none') return undefined;
+  const avail = await h3Availability();
+  return CODEC_NODES.every((n) => avail[n]) ? { lora, strength: num(p.codec_strength, 1) || 1 } : undefined;
+}
+
 // ---- helpers
 /** the stitcher reads ComfyUI's output folder: bring a video there first when it lives elsewhere */
 async function asOutputClip(a: Asset, c: Ctx): Promise<{ filename: string; subfolder: string }> {
@@ -163,13 +173,18 @@ function post(stepOf: (c: Ctx, size: { w: number; h: number }) => PostStep): Run
     const file = await ensureInput(v);
     const size = await videoSize(v.url);
     const step = stepOf(c, size);
+    const tao = step.kind === 'upscale' && step.method === 'taomate' ? step.taomate : undefined;
     const info = isCloud() ? null : await videoInfo(file).catch(() => null);   // the file's own frame count, size and rate (the browser's guess of the rate can be wrong in a hidden page)
     const fps = num(c.p.fps, 0) > 0 ? num(c.p.fps, 24) : (Number(info?.fps) > 0 ? Number(info!.fps) : (await videoFps(v.url)) ?? 24);
     const folder = useSettings.getState().saveSubfolder;
     let cap = Math.max(0, Math.round(num(c.p.preview_frames, 0)));
     // a clip too big to hold in RAM runs in pieces (not on RunningHub, which has its own machine)
     let pieces: { skip: number; cap: number }[] | null = null;
-    if (!isCloud()) {
+    if (tao) {   // one piece always: the load check needs the clip's real size and length (at 24 fps)
+      const total = Number(info?.frames) || 0;
+      tao.srcW = Number(info?.width) || size.w; tao.srcH = Number(info?.height) || size.h;
+      tao.frames = Math.round((cap ? Math.min(cap, total || cap) : total) * 24 / fps); tao.hasAudio = info?.has_audio !== false;
+    } else if (!isCloud()) {
       const total = info?.ok ? Number(info.frames) || 0 : 0;
       const fw = Number(info?.width) || size.w, fh = Number(info?.height) || size.h;   // the file's own size (the browser's is stretched by a non-square pixel shape)
       if (total && fw && fh) {
@@ -189,7 +204,7 @@ function post(stepOf: (c: Ctx, size: { w: number; h: number }) => PostStep): Run
     }
     if (!pieces) {
       const g = await buildPostGraph({ fps, cap, file, step, folder, stem: 'canvers' });
-      const res = await runPrompt(g.graph, { onProgress: c.progress, signal: c.signal });
+      const res = await runPrompt(g.graph, { onProgress: tao ? (pct, l) => c.progress(pct, l ? `TaoMate-RefVSR ${l}` : l) : c.progress, signal: c.signal });
       return [assetFromFile(outFile(res.raw, g.save), 'video', 'video')];
     }
     const parts: { filename: string; subfolder: string }[] = [];
@@ -217,13 +232,25 @@ async function firstOf(source: string, now: Primitive | undefined, prefer?: RegE
   const all = (await loadOptions(source)).filter((x) => x && x !== 'none');
   return (prefer && all.find((x) => prefer.test(x))) || all[0] || '';
 }
+/** TaoMate-RefVSR: the three files saved in the settings (One Studio's own config), the H3 text encoder / VAEs and the clip's own reference pictures */
+async function taoParams(c: Ctx): Promise<TaoMateParams> {
+  const p = c.p; const cfg = await getJson<Record<string, any>>('/minimax_h3_one/config').catch(() => ({} as Record<string, any>));
+  const m = await resolveH3Models(useSettings.getState().video, 'reference');
+  const own = (c.inputs('video')[0]?.meta as { refImages?: string[] } | undefined)?.refImages;
+  let refs = p.tao_use_refs !== false && Array.isArray(own) ? own.filter(Boolean).slice(0, 3) : [];
+  const there = await Promise.all(refs.map((f) => fetch(viewUrl({ filename: f, subfolder: '', type: 'input' }), { method: 'HEAD' }).then((r) => r.ok).catch(() => false)));
+  refs = refs.filter((_, k) => there[k]);
+  return { unet: str(cfg.tao_unet), lora: str(cfg.tao_lora), upsampler: str(cfg.tao_upsampler), scale: num(p.tao_scale, 2), steps: num(p.tao_steps, 2), seed: Math.max(0, Math.round(num(p.tao_seed, 42))),
+    maxMp: Math.max(0.5, num(p.tao_max_mp, 2.7)), shortEdge: Math.min(2048, Math.max(512, num(p.tao_short_edge, 768))), refs, clipName: m.clip, vaeVideo: m.vaeVideo, vaeAudio: m.vaeAudio, srcW: 0, srcH: 0, frames: 0, hasAudio: true };
+}
 const ppUpscale: Runner = async (c) => {
-  const p = c.p; const method = (c.engineId ?? 'flashvsr') as 'flashvsr' | 'recavsr' | 'relayvsr' | 'rtx' | 'model';
+  const p = c.p; const method = (c.engineId ?? 'flashvsr') as 'flashvsr' | 'recavsr' | 'relayvsr' | 'taomate' | 'rtx' | 'model';
   let recavsr: RecaVsrParams | undefined, relayvsr: RelayVsrParams | undefined;
+  const taomate = method === 'taomate' ? await taoParams(c) : undefined;
   if (method === 'recavsr') recavsr = { transformer: await firstOf('recavsr', p.rc_transformer, /int8/i), vae: str(p.rc_vae, 'none') === 'none' ? (await loadOptions('vaes')).find((x) => /wan2?\.?2.*vae/i.test(x)) : str(p.rc_vae), scale: num(p.rc_scale, 2), colorFix: str(p.rc_color, 'wavelet'), seed: num(p.rc_seed, 42), decoder: str(p.rc_decoder, 'flashdecoder'), kernels: str(p.rc_kernels, 'fast'), kvOffload: !!p.rc_kv, encoder: str(p.rc_encoder, 'auto') };
   if (method === 'relayvsr') relayvsr = { unet: await firstOf('relayvsr_unets', p.rl_unet, /x2/i), vae: await firstOf('relayvsr_vaes', p.rl_vae, /x2/i), seed: Math.max(0, Math.round(num(p.rl_seed, 42))) };
   if (method === 'relayvsr' && /x4/i.test(relayvsr!.unet)) c.progress(1, 'RelayVSR x4 is very heavy — on a 16GB card use the x2 pair');
-  return post((_cc, s) => ({ kind: 'upscale', method, srcW: s.w, srcH: s.h, recavsr, relayvsr,
+  return post((_cc, s) => ({ kind: 'upscale', method, srcW: s.w, srcH: s.h, recavsr, relayvsr, taomate,
       flashvsr: { model: str(p.fv_model, 'FlashVSR-v1.1'), mode: str(p.fv_mode, 'tiny'), scale: num(p.fv_scale, 2), colorFix: p.fv_color !== false, tileSize: num(p.fv_tile, 384), tileOverlap: num(p.fv_overlap, 32), seed: num(p.fv_seed, 42) },
       rtx: rtxOf(p, 'rtx_'), modelName: str(p.model_name, 'none'), twoPass: !!p.two_pass, pass2: rtxOf(p, 'p2_') }))(c);
 };
@@ -432,9 +459,9 @@ export const EXTRA_RUNNERS: Record<string, Runner> = {
         select: str(p.select, 'largest_face'), confirmedPick: passes[i], point: p.pick_mode === 'xy' ? parsePoint(p.picks) : undefined, cutDetection: !!p.cuts, cutThreshold: num(p.cut_threshold, 3),
         identityTrack: p.identity !== false, identityThreshold: num(p.identity_threshold, 0.45), identityModel: str(p.identity_model, 'insightface'),
         cropFactor: num(p.crop_factor, 2.5), canvasMode: str(p.canvas_mode, 'auto_capped_768'), canvasW: num(p.canvas_w, 768), canvasH: num(p.canvas_h, 768), smooth: num(p.smooth, 21),
-        denoise: num(p.denoise, 0.4), mulSmall: num(p.mul_small, 1), mulLarge: num(p.mul_large, 0.35), pxSmall: num(p.px_small, 30), pxLarge: num(p.px_large, 120),
+        denoise: num(p.denoise, 0.3),
         steps: num(p.steps, 8), sampler: str(p.sampler, 'euler'), scheduler: str(p.scheduler, 'simple'),
-        paste: str(p.paste, 'face_only'), feather: num(p.feather, 6), colour: num(p.colour, 1), blend: num(p.blend, 1), undetected: str(p.undetected, 'fade_out'),
+        paste: str(p.paste, 'face_only'), blend: num(p.blend, 1), undetected: str(p.undetected, 'fade_out'),
         opt: await h3Opt(cards), loras: cardLoras(c), models: s.video, seed: seed + i, saveSubfolder: s.saveSubfolder, stem: 'MMH3',
       });
       const res = await runPrompt(g.graph, { onProgress: (pct, l) => c.progress(Math.round((i + pct / 100) / passes.length * 100), `face ${i + 1}/${passes.length} ${l ?? ''}`), signal: c.signal });

@@ -27,6 +27,9 @@ const memo = new Map<string, Promise<string[]>>();
 async function load(source: string): Promise<string[]> {
   if (source === 'loras:h3turbo') return isCloud() ? ['none', ...new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref])] : load('loras:h3');
   // AnyFlow2 reads the original .pt files only (the safetensors conversions are for another program)
+  if (source === 'loras:codecopsd') return ['none', ...(await load('loras:h3')).filter((x) => /codecopsd/i.test(x) && !/image/i.test(x.split(/[\\/]/).pop()!))];
+  if (source === 'loras:refvsr') return ['none', ...(await load('loras:h3')).filter((x) => /refvsr/i.test(x))];
+  if (source === 'taoupsamplers') { const l = await getJson<{ latent_upscale_models?: string[] }>('/minimax_h3_one/models'); return ['none', ...(l.latent_upscale_models ?? []).filter((x) => /taomate/i.test(x))]; }
   if (source === 'loras:anyflow2') return ['none', ...(await load('loras:h3')).filter((x) => /\.pt$/i.test(x))];
   if (source === 'samplers' || source === 'schedulers') {
     const info = await objectInfo('KSampler');

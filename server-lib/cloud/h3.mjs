@@ -16,6 +16,7 @@ const NODES = [
    'ModelPatchTorchSettings', 'PathchSageAttentionKJ', 'MiniMaxH3MemoryEfficientSageAttentionPatch',
   // Face Refine
   'H3FaceSelect', 'H3FaceTrackCrop', 'H3InjectVideoLatent', 'H3PerFrameDenoise', 'H3FaceStitch',
+  'H3FaceStitchPlus', 'H3FaceFlowLock', 'H3FaceToneMatch',   // swapped for H3FaceStitch on the way (runninghub.mjs)
   // post-processing; the TJ ones are swapped for RunningHub nodes (or refused with a reason) when the graph is sent
   'FlashVSRInitPipe', 'FlashVSRNodeAdv', 'RelayVSRConditioning', 'VSRDecode', 'RIFEInterpolation', 'ResizeImageMaskNode', 'RTXVideoSuperResolution',
   'TJ_RTXDeblur', 'TJ_NODE_RTXDenoise', 'TJ_NODE_RTXVSR', 'TJ_VideoResize', 'TJ_SkinRetouch', 'TJ_FilmGrain', 'GLSLShader',

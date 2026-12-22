@@ -1,6 +1,7 @@
 // Postprocess steps for a finished video (STUDIO_ONE "Postprocess" chain, one card per step):
 // Deblur · Denoise · Upscale (FlashVSR / RTX VSR / model, optional 2nd RTX pass) · Skin Retouch · Film Grain ·
 // Frame Interpolation · Resize.  Every card runs the same small graph: load video -> one step -> save video.
+import { t } from '../i18n';
 import { isCloud } from './cloud';
 import { objectInfo } from './comfy';
 import { getJson } from './http';
@@ -21,8 +22,8 @@ type L = [string, number];
 export type PostStep =
   | { kind: 'deblur'; strength: string }
   | { kind: 'denoise'; strength: string }
-  | { kind: 'upscale'; method: 'flashvsr' | 'recavsr' | 'relayvsr' | 'rtx' | 'model'; srcW: number; srcH: number;
-      recavsr?: RecaVsrParams; relayvsr?: RelayVsrParams;
+  | { kind: 'upscale'; method: 'flashvsr' | 'recavsr' | 'relayvsr' | 'taomate' | 'rtx' | 'model'; srcW: number; srcH: number;
+      recavsr?: RecaVsrParams; relayvsr?: RelayVsrParams; taomate?: TaoMateParams;
       flashvsr: { model: string; mode: string; scale: number; colorFix: boolean; tileSize: number; tileOverlap: number; seed: number };
       rtx: RtxSize; modelName: string; twoPass: boolean; pass2: RtxSize }
   | { kind: 'skin'; evenness: number; smoothing: number; redness: number; shine: number; blemish: string; preserveMarks: boolean; microtexture: number }
@@ -68,6 +69,50 @@ async function addRelayVSR(g: Record<string, any>, p: RelayVsrParams, images: L)
   g['P:rl_vae'] = { class_type: 'VAELoader', inputs: { vae_name: vae } };
   g['P:rl_dec'] = { class_type: 'VSRDecode', inputs: { vae: ['P:rl_vae', 0], samples: ['P:rl_samp', 0], images, detail: 1 } };
   return ['P:rl_dec', 0];
+}
+
+/** TaoMate-RefVSR (1Kynx/ComfyUI-TaoMate-RefVSR, STUDIO_ONE v1.99.0 buildTaoMate): the finished frames go back through MiniMax H3 Ref2VA with the
+ *  RefVSR LoRA. The whole clip runs at once, so the output size decides whether it fits the card; maxMp stops a run that does not. */
+export interface TaoMateParams { unet: string; lora: string; upsampler: string; scale: number; steps: number; seed: number; maxMp: number; shortEdge: number; refs: string[]; clipName: string; vaeVideo: string; vaeAudio: string; srcW: number; srcH: number; frames: number; hasAudio: boolean }
+export const TAOMATE_NODES = ['TaoMateUpsamplerLoader', 'TaoMateVSRPrepare', 'TaoMateVSRConditioning', 'TaoMateVSRSampling', 'TaoMateVSRFinish', 'MiniMaxH3LatentUpscaleWithModel'];
+const TAOMATE_PROMPT = 'Restore natural detail and clarity. Preserve the original content, style, framing, lighting, colors and motion. '
+  + 'Use any reference images only for details that match the scene. Keep textures stable across frames without introducing new elements.';
+/** What the run costs: the working area (sides padded to 128 px, as the node does) × scale², scaled to a 10 s (243 frame) clip. */
+export function taomateLoad(w: number, h: number, frames: number, scale: number): number {
+  const pad = (v: number) => Math.ceil(v / 128) * 128;
+  return pad(w) * pad(h) * scale * scale / 1e6 * (Math.max(1, frames || 243) / 243);
+}
+async function addTaoMate(g: Record<string, any>, p: TaoMateParams, images: L, fps: number): Promise<L> {
+  const miss: string[] = []; for (const n of TAOMATE_NODES) if (!(await hasNode(n))) miss.push(n);
+  if (miss.length) throw new Error(`TaoMate-RefVSR is not installed (${miss.join(', ')}) — install ComfyUI-TaoMate-RefVSR and restart ComfyUI.`);
+  for (const [v, name] of [[p.unet, 'H3 Ref2VA model'], [p.lora, 'RefVSR LoRA'], [p.upsampler, 'latent upsampler']]) if (!v || v === 'none') throw new Error(`TaoMate-RefVSR: no ${name} selected — pick it in Settings → Video models → MiniMax H3.`);
+  const scale = Math.min(4, Math.max(2, Math.round(p.scale)));
+  if (!(p.srcW > 0) || !(p.srcH > 0) || !(p.frames > 0)) throw new Error(t("Could not read the clip's size and length. Pick the source again."));
+  const load = taomateLoad(p.srcW, p.srcH, p.frames, scale);
+  if (load > p.maxMp) throw new Error(`TaoMate-RefVSR: ${p.srcW}×${p.srcH} ×${scale} (${p.frames || '?'} frames) needs a load of ${load.toFixed(1)}, above the limit of ${p.maxMp}. Generate smaller (about 0.5 MP) or shorter, or raise Max load if your GPU has more than 16 GB.`);
+  const id = (n: string) => `P:tao_${n}`;
+  const add = (n: string, class_type: string, inputs: Record<string, any>): L => { g[id(n)] = { class_type, inputs }; return [id(n), 0]; };
+  const clip = add('clip', 'CLIPLoader', { clip_name: p.clipName, type: 'minimax', device: 'default' });
+  const vae = add('vae', 'VAELoader', { vae_name: p.vaeVideo });
+  const audioVae = add('audio_vae', 'VAELoader', { vae_name: p.vaeAudio });
+  const video = add('video', 'CreateVideo', { images, fps, ...(p.hasAudio ? { audio: ['P:load', 2] } : {}) });
+  const prep = add('prepare', 'TaoMateVSRPrepare', { video, vae, audio_vae: audioVae, scale, output_width: 0, output_height: 0 });
+  const upModel = add('up_model', 'TaoMateUpsamplerLoader', { model_name: p.upsampler });
+  const up = add('upsample', 'MiniMaxH3LatentUpscaleWithModel', { model: upModel, samples: prep, width: [id('prepare'), 1], height: [id('prepare'), 2] });
+  const cond: Record<string, any> = { clip, vae, prompt: TAOMATE_PROMPT, short_edge: Math.round(p.shortEdge / 32) * 32 };
+  p.refs.slice(0, 9).forEach((image, i) => { cond[`reference_${i + 1}`] = add(`ref${i}`, 'LoadImage', { image }); });
+  const conditioning = add('cond', 'TaoMateVSRConditioning', cond);
+  let model = add('unet', 'UNETLoader', { unet_name: p.unet, weight_dtype: 'default' });
+  model = add('lora', 'LoraLoaderModelOnly', { model, lora_name: p.lora, strength_model: 1 });
+  if (await hasNode('ModelAttentionBackend')) model = add('attn', 'ModelAttentionBackend', { model, attention: 'comfy kitchen attention' });
+  if (await hasNode('BlockSparseAttention')) model = add('sparse', 'BlockSparseAttention', { model, selection: 'spark-attn', 'selection.keep_percent': 20, start_percent: 0, end_percent: 1, dense_blocks: '', min_tokens: 12288, extra_tokens: 256, sink_conditioning: 'exact_kv_and_rows', verbose: false });
+  add('inputs', 'TaoMateVSRSampling', { model, samples: up, steps: Math.min(4, Math.max(1, Math.round(p.steps))), sigma: 0.5, seed: p.seed });
+  add('guider', 'BasicGuider', { model: [id('inputs'), 0], conditioning });
+  add('sampler_sel', 'KSamplerSelect', { sampler_name: 'euler' });
+  const out = add('sampler', 'SamplerCustomAdvanced', { noise: [id('inputs'), 2], guider: [id('guider'), 0], sampler: [id('sampler_sel'), 0], sigmas: [id('inputs'), 3], latent_image: [id('inputs'), 1] });
+  const frames = add('decode', 'VAEDecode', { samples: out, vae });
+  const fin = add('finish', 'TaoMateVSRFinish', { images: frames, info: [id('prepare'), 3] });
+  return add('frames', 'GetVideoComponents', { video: fin });
 }
 
 export interface RtxSize { mode: string; scale: number; short: number; long: number; w: number; h: number; anchor: string; quality: string }
@@ -180,6 +225,9 @@ export async function buildPostGraph(job: PostJob): Promise<PostGraph> {
     } else if (s.method === 'relayvsr') {
       if (!s.relayvsr) throw new Error('RelayVSR: no settings');
       images = await addRelayVSR(g, s.relayvsr, images);
+    } else if (s.method === 'taomate') {
+      if (!s.taomate) throw new Error('TaoMate-RefVSR: no settings');
+      images = await addTaoMate(g, s.taomate, images, fps); fps = FPS;   // the node resamples the source to 24 fps
     } else if (s.method === 'rtx') {
       await need('TJ_NODE_RTXVSR', 'RTX VSR', 'ComfyUI-TJ_NODE (NVIDIA RTX GPU)');
       const t = rtxTarget(s.rtx, s.srcW, s.srcH);

@@ -98,6 +98,7 @@
 
 - 2.53.1: 서버 첫 시작에 ComfyUI 없으면 클라우드 기본(`cloud/index.mjs` GET mode), 설정 버튼은 ComfyUI 없으면 로컬 선택 차단, `rh.ts chooseBackend` 는 설정 읽기 실패를 "키 없음"으로 보지 않음.
 
+- 2.64.0(원노드 v1.99.0·v1.100.0, `docs/specs/SPEC_RELAY_V1_100_0.md`): 아이콘 줄 = `ui/SwitchStrip.tsx`(CodecOPSD 는 `video-generate` 만, 설정은 줄 위), CodecOPSD = `backend/codecopsd.ts`+`more.ts codecFor`(h3-ref 로컬만, Face Refine 에는 항상 끔), TaoMate = `post.ts addTaoMate`·`more.ts taoParams`(모델은 `/minimax_h3_one/config tao_*`), Face Refine = `faceRefine.ts`(StitchPlus→FlowLock→ToneMatch, 끝 프레임 16장 덧댐, 카드 `_fr_defaults:2`), 카메라 앵글 = `run.ts anglePrompt`(엔진 qwen-angle / qwen21-angle). server-lib/cloud 차이 추가: `local.mjs RH_LOCAL` 에 TaoMate·CodecOPSD, `FILE_INPUTS` 에 VHS_LoadVideoFFmpeg, `runninghub.mjs`·`h3.mjs` 의 Plus 노드 → `H3FaceStitch` 교체(웹에서 다시 가져올 때 확인). **실제 생성 시험은 사용자 지시로 하지 않음**(CodecOPSD·TaoMate·Split Sigma 재사용·Face Refine·앵글 전부 미확인).
 - 2.63.1(원노드 v1.98.4): 부분 편집 카드 배치·영어 문구 = `canvas/Krea2Edit.tsx`(원노드 `ui_identity_krea2.js` isEdit 순서), 입력 `image`+`image_b`.
 - 2.63.0(원노드 v1.98.2): Krea2 EDIT = `krea2-edit` 카드(`imageGen.ts buildKrea2Region`, mode `regionedit`, 크기는 원본 ≤2MP 8배수), 로컬 전용(`cloudLimits`·`installNeed`·`server-lib/cloud/local.mjs RH_LOCAL` 에 Krea2EfficientEdit — 웹에서 다시 가져올 때 확인). 두 패스 진행 합산 `run.ts twoPass`(노드는 progress 이벤트 없음, 프리뷰 step 으로). 두 번째 이미지·whole frame 실생성 미확인.
 - 2.62.2(원노드 v1.97.3): 번역 LLM 이 로컬 GGUF 면 설정에 Thinking(기본 Off) — `llama_thinking`(settings·`translate.ts`, 공용 translate_config), 꺼짐이면 enhance 에 `no_think:true`. 실제 번역 미확인.

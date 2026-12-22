@@ -4,6 +4,7 @@
 // (latent continuation), plus clip chaining and stitching.
 import { isCloud } from './cloud';
 import { getJson, postJson } from './http';
+import { codecLoraNode, expandForCodec, swapCodecEncode, type CodecOpt } from './codecopsd';
 import { FPS } from './ltx';
 import { addPreview, type PreviewCfg } from './preview';
 
@@ -31,6 +32,8 @@ export interface H3Options {
   shiftVideo: number; shiftAudio: number;
   /** RefMod (ComfyUI-MiniMaxH3Mod): saved reference mods on top of the Reference conditioning (multi-reference clips only) */
   refMod?: { retention: number; slots: { name: string; strength: number; copies: number }[] };
+  /** CodecOPSD (reference clips, local only): its LoRA after the turbo LoRA in both stages, its encoder instead of the core reference node */
+  codec?: CodecOpt;
   audioLock?: { file: string; startSec: number; mode: string; strength: number; fit: string };
 }
 
@@ -81,7 +84,7 @@ const alignFrameCount = (n: number) => { let f = Math.max(5, Math.round(n)); whi
 export const ONE_TAKE_OVERLAP_SEC = alignFrameCount(ONE_TAKE_OVERLAP_FRAMES) / 24;
 export const TAIL_CANDIDATES = 8;
 
-interface Lists { diffusion_models: string[]; text_encoders: string[]; text_encoders_all?: string[]; vaes: string[]; loras: string[]; upscale_models?: string[]; recavsr_models?: string[] }
+interface Lists { diffusion_models: string[]; text_encoders: string[]; text_encoders_all?: string[]; vaes: string[]; loras: string[]; latent_upscale_models?: string[]; upscale_models?: string[]; recavsr_models?: string[] }
 let cache: Promise<Lists> | null = null;
 export const h3ModelLists = () => (cache ??= getJson<Lists>('/minimax_h3_one/models').catch((e) => { cache = null; throw e; }));
 let availCache: Promise<Record<string, boolean>> | null = null;
@@ -182,6 +185,7 @@ export function h3ModelChain(g: Record<string, any>, start: L, o: H3Options, tur
   });
   // ── turbo (weights) ──
   if (isDistilled(turbo)) { g.turbo = distilledLoraNode(o, turbo, model); model = ['turbo', 0]; }
+  if (o.codec) { g.codecLora = codecLoraNode(o.codec, model); model = ['codecLora', 0]; }
   // ── caches / optimisers (not under a turbo schedule) ──
   if (o.blockCache === 'fbcache' && turbo === 'none' && has('ApplyMiniMaxH3FirstBlockCache')) {
     g.fbc = { class_type: 'ApplyMiniMaxH3FirstBlockCache', inputs: { model, mode: 'H3 Fast — 0.10 / max 2', threshold: 0.10, start_percent: 0.10, end_percent: 0.95, max_consecutive_hits: 2, temporal_guard: false } }; model = ['fbc', 0];
@@ -280,7 +284,8 @@ export async function buildH3Graph(job: H3Job): Promise<H3Graph> {
   }
   if (has('TJ_FreeTextEncoderVRAM')) {
     g.free = { class_type: 'TJ_FreeTextEncoderVRAM', inputs: { clip: ['clip', 0], trigger: hrCond ? hrCondLink : condLink } };
-    if (hrCond) hrCondLink = ['free', 0]; else condLink = hrCondLink = ['free', 0];
+    // Split Sigma: the text encoder is freed before the HIGH steps only, so the LOW steps stay in ComfyUI's cache and are reused when only the later part changes
+    if (hires) hrCondLink = ['free', 0]; else condLink = hrCondLink = ['free', 0];
   }
   g.guider = { class_type: 'BasicGuider', inputs: { model, conditioning: condLink } };
 
@@ -323,6 +328,7 @@ export async function buildH3Graph(job: H3Job): Promise<H3Graph> {
     let hm: L = [o.hiresLastFixed ? 'hr_unet' : 'unet', 0];
     job.loras.forEach((l, i) => { if (!l.name || l.name === 'none' || !(l.strength > 0)) return; g[`hrLora${i}`] = { class_type: 'LoraLoaderModelOnly', inputs: { model: hm, lora_name: l.name, strength_model: l.strength } }; hm = [`hrLora${i}`, 0]; });
     if (isDistilled(turbo)) { g.hrPdd = distilledLoraNode(o, turbo, hm); hm = ['hrPdd', 0]; }
+    if (o.codec) { g.hrCodec = codecLoraNode(o.codec, hm); hm = ['hrCodec', 0]; }
     g.hrShift = { class_type: 'MiniMaxH3SigmaShift', inputs: { model: hm, shift_video: isDistilled(turbo) ? 12 : o.shiftVideo, shift_audio: isDistilled(turbo) ? 3 : o.shiftAudio } };
     let stage: L = ['hrShift', 0];
     // no Separate / Upscale / Concat / Audio Lock / BlockSparseAttention: the Tiled node upscales and samples the whole stage-1 AV latent itself
@@ -348,6 +354,7 @@ export async function buildH3Graph(job: H3Job): Promise<H3Graph> {
     job.loras.forEach((l, i) => { if (!l.name || l.name === 'none' || !(l.strength > 0)) return; g[`hrLora${i}`] = { class_type: 'LoraLoaderModelOnly', inputs: { model: hm, lora_name: l.name, strength_model: l.strength } }; hm = [`hrLora${i}`, 0]; });
     // Turbo None: the checkpoint is already the 8-step model, so no turbo LoRA and the user's own shift
     if (isDistilled(turbo)) { g.hrPdd = distilledLoraNode(o, turbo, hm); hm = ['hrPdd', 0]; }
+    if (o.codec) { g.hrCodec = codecLoraNode(o.codec, hm); hm = ['hrCodec', 0]; }
     g.hrShift = { class_type: 'MiniMaxH3SigmaShift', inputs: { model: hm, shift_video: isDistilled(turbo) ? 12 : o.shiftVideo, shift_audio: isDistilled(turbo) ? 3 : o.shiftAudio } };
     let stage: L = ['hrShift', 0];
     if (!o.hiresNoOpt) {
@@ -384,6 +391,7 @@ export async function buildH3Graph(job: H3Job): Promise<H3Graph> {
     g.tailPrev = { class_type: 'PreviewImage', inputs: { images: ['tailF', 0] } };
     out.lastFrameNode = 'saveLF'; out.tailNode = 'tailPrev';
   }
+  if (o.codec && swapCodecEncode(g)) out.graph = await expandForCodec(g);
   return out;
 }
 

@@ -385,7 +385,14 @@ function CastPicker({ refId, onClose }: { refId: string; onClose: () => void }) 
   useEffect(() => {
     listAssets({ kind: 'image' }).then(setLib, (e) => { setLib([]); setErr(`${T('The Asset Library is not available')}: ${(e as Error).message}`); });
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setGal(null); getGalleryScoped('klein', sub, 0, 100, gscope).then((r) => setGal(r.images), () => setGal([])); }, [gscope, sub]);
+  const [galTotal, setGalTotal] = useState(0); const [busyGal, setBusyGal] = useState(false); const turn = useRef(0);
+  /** one more page, or all of them; stops when the tab changes or the window closes */
+  const moreGal = async (all: boolean, from: GalleryItem[]) => {
+    const my = turn.current; let list = from; setBusyGal(true);
+    try { do { const r = await getGalleryScoped('klein', sub, list.length, 100, gscope); if (my !== turn.current) return; setGalTotal(r.total); if (!r.images.length) { setGal(list); break; } list = [...list, ...r.images]; setGal(list); if (list.length >= r.total) break; } while (all); }
+    catch { if (my === turn.current) setGal(list); } finally { if (my === turn.current) setBusyGal(false); }
+  };
+  useEffect(() => { turn.current++; setGal(null); void moreGal(false, []); return () => { turn.current++; }; }, [gscope, sub]);   // eslint-disable-line react-hooks/exhaustive-deps
   const setPick = (x: DirectorProject, make: (r: DirectorReference) => ResultRef) => {
     const r = x.references.find((q) => q.ref_id === refId)!;
     r.results.forEach((z) => { z.picked = false; });
@@ -413,6 +420,7 @@ function CastPicker({ refId, onClose }: { refId: string; onClose: () => void }) 
           {tab === 'library' && lib && !lib.length && !err && <p className="dirx-muted">{T('The Asset Library is empty.')}</p>}
           {tab === 'gallery' && gal && !gal.length && <p className="dirx-muted">{T('The Gallery is empty.')}</p>}
         </div>
+        {tab === 'gallery' && gal && gal.length < galTotal && <div className="more-row"><button className="btn" disabled={busyGal} onClick={() => void moreGal(false, gal)}>+ more</button><button className="btn" disabled={busyGal} onClick={() => void moreGal(true, gal)}>{T(busyGal ? 'Loading…' : 'Load All')}</button></div>}
       </div>
     </div>
   );

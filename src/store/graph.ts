@@ -4,7 +4,7 @@ import type { Asset, DirectorPair, GraphEdge, GraphNode, NodeRuntime, Primitive,
 import { byId, compatible, defaultParams, engineFor } from '../registry';
 import { uid } from '../backend/comfy';
 import { useSettings } from './settings';
-import { saveAnyflowPick, saveTurboPick } from '../backend/turboMemory';
+import { saveAnyflowPick, saveCodecPick, saveTurboPick } from '../backend/turboMemory';
 import { syncTurboSteps } from './turboSteps';
 
 export type AppMode = 'director' | 'canvas' | 'simple';
@@ -218,7 +218,11 @@ export const useGraph = create<State>((set, get) => ({
   setParam: (id, key, v) => {
     const defId = get().nodes.find((n) => n.id === id)?.defId;
     if (defId && REMEMBER_ADVANCED.has(defId) && byId.get(defId)?.params.find((p) => p.id === key)?.advanced) useSettings.getState().rememberParam(defId, key, v);
-    set({ nodes: get().nodes.map((n) => (n.id === id ? { ...n, params: { ...n.params, [key]: v } } : n)) });
+    // the Turbo icon of a video card turns the method picked last on again
+    const was = defId === 'h3-turbo' && key === 'turbo' && v === 'none' ? get().nodes.find((n) => n.id === id)?.params.turbo : undefined;
+    const last: Record<string, Primitive> = was === 'pdd' || was === 'anyflow2' ? { _turbo_last: was } : {};
+    set({ nodes: get().nodes.map((n) => (n.id === id ? { ...n, params: { ...n.params, ...last, [key]: v } } : n)) });
+    if (defId === 'video-generate' && key === 'codec_lora') saveCodecPick(v === 'none' ? '' : String(v));
     // a 7+1 Turbo LoRA picked once stays the choice until it is changed again
     if (get().nodes.find((n) => n.id === id)?.defId === 'h3-turbo' && (key === 'anyflow_strength' || key === 'anyflow_steps')) saveAnyflowPick(key, v);
     if (get().nodes.find((n) => n.id === id)?.defId === 'h3-turbo' && typeof v === 'string' && v !== 'none' && v !== '') {
@@ -349,6 +353,8 @@ function fillTurbo(nodes: GraphNode[]): GraphNode[] {
     // saved canvases from before the Kimchy upscaler became the Tiled (TJ) one: old value / keys are converted on load
     const mp = migrateTiledParams(n0.params); let n = n0;
     if (mp !== n0.params) { n = { ...n0, params: mp }; changed = true; }
+    // Face Refine: a saved 0.40 (the old default) moves to the new default 0.30, once (node frDefaults: 2)
+    if (n.defId === 'face-refine' && n.params._fr_defaults !== 2) { changed = true; return { ...n, params: { ...n.params, ...(n.params.denoise === 0.4 ? { denoise: 0.3 } : {}), _fr_defaults: 2 } }; }
     if (n.defId !== 'h3-turbo') return n;
     // larryvrh / SLA Turbo were removed from the Turbo menu: an old saved card opens as None
     if (n.params.turbo === 'larryvrh' || n.params.turbo === 'lightx2v') { n = { ...n, params: { ...n.params, turbo: 'none' } }; changed = true; }

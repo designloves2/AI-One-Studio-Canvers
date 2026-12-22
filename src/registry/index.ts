@@ -67,6 +67,7 @@ const qwen = (id: string, label: string, extra: ParamDef[] = [], size = false): 
   id, label, family: 'qwen',
   params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(20, 4, 'euler'), negative, ...loras('qwen'), num('batch', 'Batch', 1, { advanced: true }, 1, 4, 1), seed],
 });
+const angleParams = (fam: string): ParamDef[] => [slider('angle_h', 'Horizontal angle (°)', 0, 359, 1, 0), slider('angle_v', 'Vertical angle (°)', -45, 75, 1, 0), slider('angle_zoom', 'Distance (close 1 … wide 10)', 1, 10, 0.5, 5), dyn('angle_lora', 'Angle LoRA', `loras:${fam}`, 'none'), slider('angle_strength', 'Angle LoRA strength', 0, 2, 0.05, 1)];
 const qwen21 = (id: string, label: string, extra: ParamDef[] = [], size = false): EngineDef => ({
   id, label, family: 'qwen21',
   params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(20, 1, 'euler'), negative, ...loras('qwen21'), num('batch', 'Batch', 1, { advanced: true }, 1, 4, 1), seed],
@@ -125,6 +126,8 @@ const h3Params = (ref: boolean): ParamDef[] => [
   slider('steps', 'Steps (no turbo)', 1, 60, 1, 20, { advanced: true }), dyn('sampler', 'Sampler', 'samplers', 'er_sde', { advanced: true }), dyn('scheduler', 'Scheduler', 'schedulers', 'simple', { advanced: true }),
   dyn('upscale_model', 'Upscale model (after render)', 'upscalers', 'none', { advanced: true }),
   toggle('auto_prompt', 'Auto Prompt', false, { note: 'Write the prompt with the LLM before generating.' }),
+  // CodecOPSD (STUDIO_ONE v1.99.0): drawn by the icon row (ui/SwitchStrip.tsx); on by default, but left out until its LoRA is picked ('' = the remembered one)
+  ...(ref ? [toggle('codec_on', 'CodecOPSD', true), dyn('codec_lora', 'CodecOPSD LoRA', 'loras:codecopsd', ''), num('codec_strength', 'Strength', 1, {}, 0, 2, 0.05)] : []),
   seed,
 ];
 
@@ -250,9 +253,10 @@ export const REGISTRY: NodeDef[] = [
     inputs: [P.textIn(), P.imgIn('image', 'Portrait'), P.loraIn(), P.seedIn()], outputs: [P.imgOut()], params: [],
     engines: [{ ...zimage('zimage-fr', 'Z-Image Turbo — face redraw (local)', [dyn('fr_detector', 'Face detector', 'bboxdetectors', 'none'), dyn('cn_patch', 'ControlNet model', 'modelpatches', 'none'), dyn('cn_pre', 'Preprocessor', 'preprocessors', 'DepthAnythingPreprocessor'), slider('cn_strength', 'Control strength', 0, 2, 0.05, 1), slider('denoise', 'Redraw strength', 0.05, 1, 0.05, 0.55), slider('fr_threshold', 'Detect threshold', 0.1, 1, 0.05, 0.5, { advanced: true }), num('fr_dilation', 'Mask dilation', 4, { advanced: true }, 0, 64, 1), slider('fr_context', 'Context around the face', 1, 4, 0.1, 1.8, { advanced: true }), num('fr_size', 'Working size px', 1024, { advanced: true }, 512, 2048, 64), num('cn_res', 'Preprocess resolution', 1024, { advanced: true }, 256, 2048, 64)]), default: true }],
     description: 'Detect the face in an image and redraw only that area (with your face LoRA) using ControlNet depth, then paste it back.' },
+  // node Qwen 2511 / Qwen Image 2.1 ANGLE: the same panel, each engine has its own sentence and LoRA
   { id: 'camera-angle', title: 'Camera Angle (Qwen)', category: 'Image', kind: 'generate',
     inputs: [P.imgIn('image', 'Image'), P.textIn('prompt', 'Extra prompt (optional)', true), P.loraIn(), P.seedIn()], outputs: [P.imgOut()], params: [],
-    engines: [{ ...qwen('qwen-angle', 'Qwen Image Edit 2511 — multi-angle (local)', [slider('angle_h', 'Horizontal angle (°)', 0, 359, 1, 0), slider('angle_v', 'Vertical angle (°)', -30, 60, 1, 0), slider('angle_zoom', 'Distance (close 0 … wide 10)', 0, 10, 0.5, 4), dyn('angle_lora', 'Angle LoRA', 'loras:qwen', 'none'), slider('angle_strength', 'Angle LoRA strength', 0, 2, 0.05, 1)]), default: true }],
+    engines: [{ ...qwen('qwen-angle', 'Qwen Image Edit 2511 — multi-angle (local)', angleParams('qwen')), default: true }, qwen21('qwen21-angle', 'Qwen Image 2.1 — multi-angle (local)', angleParams('qwen21'))],
     description: 'View the same subject from another camera angle (needs a multi-angle LoRA).' },
   { id: 'inpaint', title: 'Inpaint', category: 'Image', kind: 'generate',
     inputs: [P.textIn(), P.imgIn(), P.maskIn(), P.loraIn(), P.seedIn()], outputs: [P.imgOut()], params: [],
@@ -416,7 +420,7 @@ export const REGISTRY: NodeDef[] = [
     return [
       pp('pp-deblur', 'Deblur (RTX)', [sel('strength', 'Strength', ['LOW', 'MEDIUM', 'HIGH', 'ULTRA'], 'MEDIUM')], 'NVIDIA RTX Deblur on every frame.'),
       pp('pp-denoise', 'Denoise (RTX)', [sel('strength', 'Strength', ['LOW', 'MEDIUM', 'HIGH', 'ULTRA'], 'MEDIUM')], 'NVIDIA RTX Denoise on every frame.'),
-      withPrompt(pp('pp-upscale', 'Video Upscale', [], 'Enlarge a video: Latent Upscale (Use H3), FlashVSR, ReCaVSR, RelayVSR, LTX 2.5 Upscale, RTX VSR or an upscale model; optional second RTX pass. The two latent methods take the prompt from the Prompt input, else from the clip itself (a clip made by Video Generate keeps its prompt).', [
+      withPrompt(pp('pp-upscale', 'Video Upscale', [], 'Enlarge a video: Latent Upscale (Use H3), FlashVSR, ReCaVSR, RelayVSR, TaoMate-RefVSR, LTX 2.5 Upscale, RTX VSR or an upscale model; optional second RTX pass. The two latent methods take the prompt from the Prompt input, else from the clip itself (a clip made by Video Generate keeps its prompt).', [
         { id: 'h3lat', label: 'Latent Upscale (Use H3)', family: 'post', params: [
           { id: 'h3_turbo', label: 'Turbo', control: { kind: 'select', options: ['pdd', 'none'], labels: { pdd: 'Turbo LoRA (Basic)', none: 'None (8-step checkpoint)' } }, default: 'pdd' },
           dyn('h3_pdd_file', 'Turbo LoRA (Basic)', 'loras:h3', 'none', { when: (p) => p.h3_turbo !== 'none' && p.h3_kind !== 'ref' }), dyn('h3_pdd_file_ref', 'Turbo LoRA (Reference)', 'loras:h3', 'none', { when: (p) => p.h3_turbo !== 'none' && p.h3_kind === 'ref' }),
@@ -442,6 +446,13 @@ export const REGISTRY: NodeDef[] = [
         { id: 'relayvsr', label: 'RelayVSR', family: 'post', params: [
           dyn('rl_unet', 'RelayVSR UNET (none = the x2 model)', 'relayvsr_unets', 'none'), dyn('rl_vae', 'RelayVSR VAE (the same x as the UNET; none = the x2 VAE)', 'relayvsr_vaes', 'none'), num('rl_seed', 'Seed', 42, { advanced: true }),
           toggle('two_pass', '2nd pass with RTX VSR', false), ...rtxP('p2_', (p) => !!p.two_pass)] },
+        { id: 'taomate', label: 'TaoMate-RefVSR', family: 'post', params: [
+          num('tao_scale', 'Scale (×)', 2, { help: 'Output size = input size × scale (2–4). 2× of a 0.5 MP clip is what a 16GB card can do for 10 seconds.' }, 2, 4, 1),
+          num('tao_steps', 'Steps', 2, { help: '1 or 2 are the official settings (2 is the default); 3 and 4 are experimental.' }, 1, 4, 1), num('tao_seed', 'Seed', 42, {}, 0),
+          num('tao_max_mp', 'Max load', 2.7, { help: 'Safety stop. Load = the output size in MP (sides padded to 128 px) × length ÷ 10 s. Above this the run is refused before it starts, because a 16GB card then falls back to the CPU and does not finish. Raise it on a bigger card.' }, 0.5, undefined, 0.1),
+          toggle('tao_use_refs', "Use the clip's reference images", true, { help: 'Reference mode clips: the first 3 reference images guide the details. Asset Library references are not used here.' }),
+          num('tao_short_edge', 'Reference short edge', 768, { help: '512–2048 px. Bigger keeps more reference detail and uses more VRAM.', when: (p) => p.tao_use_refs !== false }, 512, 2048, 32),
+          toggle('two_pass', '2nd pass with RTX VSR', false), ...rtxP('p2_', (p) => !!p.two_pass)] },
         { id: 'ltx', label: 'LTX 2.5 Upscale', family: 'post', params: [
           slider('ltx_steps', 'Steps', 1, 20, 1, 4), slider('ltx_denoise', 'Denoise', 0.05, 1, 0.05, 0.15), dyn('ltx_sampler', 'Sampler', 'samplers', 'euler_ancestral'), dyn('ltx_scheduler', 'Scheduler', 'schedulers', 'simple'),
           { id: 'split_mode', label: 'Split mode', control: { kind: 'select', options: ['off', 'seconds', 'count'], labels: { off: 'Off (one pass)', seconds: 'By seconds', count: 'By count' } }, default: 'off' },
@@ -459,16 +470,15 @@ export const REGISTRY: NodeDef[] = [
           dyn('detector', 'Face detector', 'facedetectors', 'none'), dyn('fallback', 'Fallback detector', 'facedetectors', 'none', { advanced: true }),
           sel('select', 'Which face', ['largest_face', 'smallest_face', 'left_most', 'right_most', 'top_most', 'bottom_most', 'centre_most', 'detector_score', 'manual'], 'largest_face'), text('picks', 'Picked faces (manual)', '', false, { when: (p) => p.select === 'manual' }), text('pick_mode', 'Pick mode', 'shots', false, { advanced: true, when: () => false }),
           num('fr_start', 'Start (sec)', 0, {}, 0, 3600, 0.5), num('fr_length', 'Length (sec, 0 = all)', 0, {}, 0, 3600, 0.5),
-          slider('denoise', 'Redraw strength', 0.05, 1, 0.05, 0.4), slider('confidence', 'Detect confidence', 0.05, 1, 0.05, 0.35, { advanced: true }),
+          slider('denoise', 'Denoise strength', 0.01, 1, 0.01, 0.3), slider('confidence', 'Detect confidence', 0.05, 1, 0.05, 0.35, { advanced: true }),
           slider('crop_factor', 'Crop factor', 1, 6, 0.1, 2.5, { advanced: true }), sel('canvas_mode', 'Canvas', ['auto_capped_768', 'auto_no_downscale', 'manual'], 'auto_capped_768', { advanced: true }),
           num('canvas_w', 'Canvas W', 768, { advanced: true, when: (p) => p.canvas_mode === 'manual' }, 64, 2048, 32), num('canvas_h', 'Canvas H', 768, { advanced: true, when: (p) => p.canvas_mode === 'manual' }, 64, 2048, 32),
           num('smooth', 'Smooth window', 21, { advanced: true }, 1, 99, 2), toggle('cuts', 'Detect scene cuts', false, { advanced: true }), slider('cut_threshold', 'Cut threshold', 1, 10, 0.5, 3, { advanced: true, when: (p) => !!p.cuts }),
           toggle('identity', 'Follow the same person', true, { advanced: true }), slider('identity_threshold', 'Identity threshold', 0.1, 0.9, 0.01, 0.45, { advanced: true }), sel('identity_model', 'Identity model', ['insightface', 'clip_vision', 'ccip'], 'insightface', { advanced: true }),
-          slider('mul_small', 'Small face ×', 0, 2, 0.05, 1, { advanced: true }), slider('mul_large', 'Large face ×', 0, 2, 0.05, 0.35, { advanced: true }), slider('px_small', 'Small face px', 8, 200, 1, 30, { advanced: true }), slider('px_large', 'Large face px', 20, 600, 1, 120, { advanced: true }),
           slider('steps', 'Steps (no turbo)', 1, 30, 1, 8, { advanced: true }), dyn('sampler', 'Sampler', 'samplers', 'euler', { advanced: true }), dyn('scheduler', 'Scheduler', 'schedulers', 'simple', { advanced: true }),
-          sel('paste', 'Paste back', ['face_only', 'face_ellipse', 'full_crop'], 'face_only', { advanced: true }), slider('feather', 'Feather', 0, 64, 1, 6, { advanced: true }), slider('colour', 'Colour match', 0, 1, 0.05, 1, { advanced: true }), slider('blend', 'Blend', 0, 1, 0.05, 1, { advanced: true }),
+          sel('paste', 'Paste back', ['face_only', 'face_ellipse', 'full_crop'], 'face_only', { advanced: true }), slider('blend', 'Blend', 0, 1, 0.05, 1, { advanced: true }),
           sel('undetected', 'Frames without a face', ['fade_out', 'skip', 'composite_anyway'], 'fade_out', { advanced: true }), seed,
-        ], description: 'Redraw small faces in a finished H3 clip: track → crop → H3 redraw → stitch back. Needs ComfyUI-H3-FaceRefine.' },
+        ], description: 'Redraw small faces in a finished H3 clip: track → crop → H3 redraw → stitch back. Needs ComfyUI-H3-FaceRefine and ComfyUI-H3-FaceRefine-Plus.' },
       { id: 'h3-image', title: 'Image Generate (H3)', category: 'Image', kind: 'generate',
     inputs: [P.textIn(), P.imgIn('image', 'Reference images (optional)', true, true), { id: 'assets', label: 'Asset Library', type: 'pipe', optional: true }, P.loraIn(), P.seedIn()], outputs: [P.imgOut(), { id: 'preview', label: 'Live preview', type: 'pipe' }],
     params: [

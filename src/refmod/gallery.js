@@ -3,6 +3,7 @@
 import { C, el, btn, fieldStyle } from "./dom.js";
 import { url as U } from "../backend/http";
 import { useSensitive, mediaKey } from "../backend/sensitive";
+import { setVideoStill } from "./video_still.js";
 
 const fetch = (p, o) => window.fetch(typeof p === "string" ? U(p) : p, o);
 const PAGE = 60;
@@ -77,7 +78,7 @@ export function openGalleryPick(pick) {
 
   const ov = el("div", { style: { position: "fixed", inset: "0", background: "rgba(0,0,0,0.75)", zIndex: "100001", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Segoe UI',sans-serif" } });
   const box = el("div", { style: { background: C.bg1, border: `1px solid ${C.border}`, borderRadius: "10px", padding: "12px", width: "min(1056px, 96vw)", height: "min(840px, 92vh)", display: "flex", flexDirection: "column", gap: "10px", color: C.text } });
-  const close = () => { document.removeEventListener("keydown", onKey, true); ov.remove(); };
+  const close = () => { closed = true; document.removeEventListener("keydown", onKey, true); ov.remove(); };
   const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
   const top = el("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexShrink: "0" } },
     el("div", { text: "🖼 Pick from a gallery", style: { fontSize: "14px", fontWeight: "700", flex: "1" } }),
@@ -87,7 +88,14 @@ export function openGalleryPick(pick) {
   folderSel.addEventListener("change", () => { folder = folderSel.value; reset(); });
   const grid = el("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gridAutoRows: "min-content", gap: "8px", overflowY: "auto", flex: "1", minHeight: "0", alignContent: "start" } });
   const status = el("div", { style: { color: C.muted, fontSize: "11px", flexShrink: "0" } });
-  const moreBtn = btn("Load more", () => loadMore(), { display: "none", flexShrink: "0" });
+  let gen = 0, closed = false;   // Load All stops when the tab / folder changes or the window closes
+  const moreBtn = btn("Load more", () => loadMore(), { flex: "1" });
+  const allBtn = btn("Load All", async () => {
+    const my = gen; allBtn.disabled = moreBtn.disabled = true; allBtn.textContent = "Loading…";
+    while (!closed && my === gen && offset < total) { const at = offset; await loadMore(); if (offset === at) break; }
+    if (my === gen) { allBtn.disabled = moreBtn.disabled = false; allBtn.textContent = "Load All"; }
+  }, { flex: "1" });
+  const moreRow = el("div", { style: { display: "none", gap: "8px", flexShrink: "0" } }, moreBtn, allBtn);
   const countLabel = el("span", { style: { color: C.muted, fontSize: "12px" } });
   const goBtn = btn("Use selected", () => { const rows = [...picked.values()].map(r => ({ ...r, url: viewUrl(r) })); close(); pick(rows); }, { background: C.lime, color: "#fff", border: "none", fontWeight: "700" });
   const bar = el("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexShrink: "0", paddingTop: "8px", borderTop: `1px solid ${C.border}` } },
@@ -123,10 +131,16 @@ export function openGalleryPick(pick) {
       cell.append(im);
     }
     else if (row.kind === "video") {
-      const v = el("video", { src: U(viewUrl(row)), muted: true, playsInline: true, preload: "metadata", style });
-      cell.addEventListener("mouseenter", () => { v.play().catch(() => {}); });
-      cell.addEventListener("mouseleave", () => v.pause());
-      cell.append(v);
+      // a still of the whole frame; the clip itself is loaded only while the mouse is on the card
+      const im = el("img", { style }); setVideoStill(im, row, U(viewUrl(row)));
+      let v = null;
+      cell.addEventListener("mouseenter", () => {
+        if (v || hidden(row)) return;
+        v = el("video", { src: U(viewUrl(row)), muted: true, loop: true, playsInline: true, style: { ...style, position: "absolute", left: "0", top: "0" } });
+        im.after(v); v.play().catch(() => {});
+      });
+      cell.addEventListener("mouseleave", () => { if (v) { v.pause(); v.removeAttribute("src"); v.load(); v.remove(); v = null; } });
+      cell.append(im);
     } else {
       const audio = el("audio", { preload: "none", controls: true, src: U(viewUrl(row)), style: { width: "100%" } });
       audio.addEventListener("click", e => e.stopPropagation());
@@ -144,22 +158,22 @@ export function openGalleryPick(pick) {
     return cell;
   }
 
-  function reset() { offset = 0; total = 0; loading = false; grid.replaceChildren(); drawTabs(); drawFolders(); status.textContent = "Loading…"; loadMore(); }
+  function reset() { gen++; allBtn.disabled = moreBtn.disabled = false; allBtn.textContent = "Load All"; moreRow.style.display = "none"; offset = 0; total = 0; loading = false; grid.replaceChildren(); drawTabs(); drawFolders(); status.textContent = "Loading…"; loadMore(); }
   async function loadMore() {
     if (loading) return;
     loading = true;
-    const t = tab, f = folder, at = offset;
+    const t = tab, f = folder, at = offset, my = gen;
     const d = await fetchPage(t, at, f);
-    if (t.id !== tab.id || f !== folder || at !== offset) return;
+    if (my !== gen || closed) return;
     total = d.total;
     d.rows.forEach(r => grid.append(cardFor({ ...r, kind: t.kind })));
     offset += d.rows.length;
     status.textContent = d.rows.length || total ? `${offset} / ${total}` : "Nothing in this tab yet.";
-    moreBtn.style.display = offset < total ? "block" : "none";
+    moreRow.style.display = offset < total ? "flex" : "none";
     loading = false;
   }
 
-  box.append(top, tabBar, folderSel, grid, status, moreBtn, bar);
+  box.append(top, tabBar, folderSel, grid, status, moreRow, bar);
   ov.append(box);
   for (const t of ["pointerdown", "mousedown", "wheel"]) ov.addEventListener(t, e => e.stopPropagation());
   ov.addEventListener("click", e => { if (e.target === ov) close(); });

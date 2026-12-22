@@ -16,6 +16,7 @@ import { systemStats } from '../backend/comfy';
 import { FAMILIES, clearStudioCache, getModels, pickModels, type Family, type ModelLists } from '../backend/studio';
 import { loadOptions, resetOptions } from '../backend/options';
 import { RhPick, type PickKind } from '../ui/RhSearch';
+import { TAO_CHANGED } from '../canvas/TaoMateInfo';
 import { useT } from '../i18n';
 import { getUseKo, setUseKo, saveTranslateConfig, seedTranslate, toTranslateConfig, translateLlm } from '../backend/translate';
 import { translateText } from '../backend/bilingual';
@@ -466,6 +467,27 @@ function PreviewSettings({ api, pre, tinies, title }: { api: 'minimax_h3_one' | 
   );
 }
 
+/** TaoMate-RefVSR files: kept in One Studio's own saved H3 settings, so the node and the canvas share them */
+function TaoMateSettings() {
+  const T = useT();
+  const [cfg, setCfg] = useState<Record<string, any> | null>(null);
+  const [opts, setOpts] = useState<Record<string, string[]>>({});
+  useEffect(() => {
+    void getJson<Record<string, any>>('/minimax_h3_one/config').then(setCfg).catch(() => undefined);
+    for (const [k, s] of [['tao_unet', 'h3unets'], ['tao_lora', 'loras:refvsr'], ['tao_upsampler', 'taoupsamplers']]) void loadOptions(s).then((l) => setOpts((o) => ({ ...o, [k]: l.filter((x) => x !== 'none') })));
+  }, []);
+  if (!cfg) return null;
+  const save = (key: string, v: string) => { setCfg((c) => ({ ...c, [key]: v })); void postJson('/minimax_h3_one/config', { [key]: v }).then(() => window.dispatchEvent(new Event(TAO_CHANGED))).catch((e) => notify(String(e.message ?? e))); };
+  return (
+    <>
+      <h4>{T('Video upscalers — TaoMate-RefVSR')}</h4>
+      {([['tao_unet', 'H3 Ref2VA model'], ['tao_lora', 'RefVSR LoRA'], ['tao_upsampler', 'Latent upsampler']] as const).map(([k, l]) => <Row key={k} label={T(l)}><Select value={cfg[k] ?? ''} onChange={(v) => save(k, v)} options={opts[k] ?? []} blank="(none)" /></Row>)}
+      <p className="muted">{T('Used when the Video Upscale card is set to TaoMate-RefVSR. The text encoder and VAEs are the H3 ones. The PCA r16 LoRA is made for minimax_h3_ref2va_pruned_int8_convrot, so pick that model with it.')}</p>
+      <p className="muted">{T('Download')} — <a href="https://huggingface.co/Denoche/ComfyUI-TaoMate-RefVSR" target="_blank" rel="noreferrer">Denoche/ComfyUI-TaoMate-RefVSR</a>: TaoMate-RefVSR-1550-raw-PCA-r16.safetensors → models/loras/ · TaoMate-RefVSR-upsampler.safetensors → models/latent_upscale_models/. {T('Needs the pack')} <a href="https://github.com/1Kynx/ComfyUI-TaoMate-RefVSR" target="_blank" rel="noreferrer">ComfyUI-TaoMate-RefVSR</a>.</p>
+    </>
+  );
+}
+
 function VideoModels() {
   const T = useT();
   const video = useSettings((s) => s.video);
@@ -491,7 +513,7 @@ function VideoModels() {
       <h3>{T('Video models')}</h3>
       <SubAcc items={([['ltx', 'LTX 2.5', 'ltx_'], ['h3', 'MiniMax H3', 'h3_']] as [string, string, string][]).filter(([id]) => !isCloud() || id === 'h3').map(([id, label, pre]): [string, string, React.ReactNode] => [id, label, <>
         {rows.filter(([k]) => k.startsWith(pre) && (!isCloud() || ['h3_unet_ref', 'h3_clip', 'h3_vae_video', 'h3_vae_audio'].includes(k) || k.startsWith('h3_img_'))).map(([k, l, opts]) => <Row key={k} label={l}><Select value={video[k] ?? ''} onChange={(v) => setVideo(k, v)} kind={/unet/.test(k) ? 'UNET' : /clip/.test(k) ? 'text_encoders' : 'vaes'} options={opts ?? []} blank={isCloud() ? T(k === 'h3_img_clip' ? '(same as the H3 video choice)' : '(choose a model)') : `(auto${auto[k] ? ': ' + auto[k] : ''})`} /></Row>)}
-        {!isCloud() && (id === 'h3' ? <><PreviewSettings api="minimax_h3_one" pre="" tinies={tinies} title="Live preview (ModelPreviewOverrideKJ)" /><PreviewSettings api="minimax_h3_one" pre="ltx_" tinies={tinies} title="LTX 2.5 Upscale — Live preview" /></>
+        {!isCloud() && (id === 'h3' ? <><TaoMateSettings /><PreviewSettings api="minimax_h3_one" pre="" tinies={tinies} title="Live preview (ModelPreviewOverrideKJ)" /><PreviewSettings api="minimax_h3_one" pre="ltx_" tinies={tinies} title="LTX 2.5 Upscale — Live preview" /></>
           : <PreviewSettings api="ltx25_one" pre="" tinies={tinies} title="Live preview (ModelPreviewOverrideKJ)" />)}
       </>])} />
     </section>

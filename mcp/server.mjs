@@ -2343,7 +2343,7 @@ var init_settings = __esm({
         hostPanels: saved.hostPanels ?? false,
         music: saved.music ?? {},
         video: saved.video ?? {},
-        h3Turbo: { fl: saved.h3Turbo?.fl ?? "", ref: saved.h3Turbo?.ref ?? "" },
+        h3Turbo: { fl: saved.h3Turbo?.fl ?? "", ref: saved.h3Turbo?.ref ?? "", codec: saved.h3Turbo?.codec ?? "" },
         lastParams: saved.lastParams ?? {},
         rememberParam: (defId, key, v) => {
           set2({ lastParams: { ...get().lastParams, [defId]: { ...get().lastParams[defId], [key]: v } } });
@@ -2464,7 +2464,7 @@ function compatible(a, b) {
   const imageLike = (t2) => t2 === "image" || t2 === "mask";
   return imageLike(a) && imageLike(b);
 }
-var sel, dyn, slider, num, text, toggle, ASPECTS, aspect, seed, megapixels, sampler, grainParams, loras, autoEnhance, negative, sizeParams, krea2, anima, qwen, qwen21, IG_RES, igLora, igCommon, ideogramT2I, ideogramEdit, moss, tune, sdxl, h3Params, klein, zimage, P, edit, REGISTRY, byId;
+var sel, dyn, slider, num, text, toggle, ASPECTS, aspect, seed, megapixels, sampler, grainParams, loras, autoEnhance, negative, sizeParams, krea2, anima, qwen, angleParams, qwen21, IG_RES, igLora, igCommon, ideogramT2I, ideogramEdit, moss, tune, sdxl, h3Params, klein, zimage, P, edit, REGISTRY, byId;
 var init_registry = __esm({
   "src/registry/index.ts"() {
     "use strict";
@@ -2527,6 +2527,7 @@ var init_registry = __esm({
       family: "qwen",
       params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(20, 4, "euler"), negative, ...loras("qwen"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
     });
+    angleParams = (fam) => [slider("angle_h", "Horizontal angle (\xB0)", 0, 359, 1, 0), slider("angle_v", "Vertical angle (\xB0)", -45, 75, 1, 0), slider("angle_zoom", "Distance (close 1 \u2026 wide 10)", 1, 10, 0.5, 5), dyn("angle_lora", "Angle LoRA", `loras:${fam}`, "none"), slider("angle_strength", "Angle LoRA strength", 0, 2, 0.05, 1)];
     qwen21 = (id, label, extra = [], size = false) => ({
       id,
       label,
@@ -2597,6 +2598,8 @@ var init_registry = __esm({
       dyn("scheduler", "Scheduler", "schedulers", "simple", { advanced: true }),
       dyn("upscale_model", "Upscale model (after render)", "upscalers", "none", { advanced: true }),
       toggle("auto_prompt", "Auto Prompt", false, { note: "Write the prompt with the LLM before generating." }),
+      // CodecOPSD (STUDIO_ONE v1.99.0): drawn by the icon row (ui/SwitchStrip.tsx); on by default, but left out until its LoRA is picked ('' = the remembered one)
+      ...ref ? [toggle("codec_on", "CodecOPSD", true), dyn("codec_lora", "CodecOPSD LoRA", "loras:codecopsd", ""), num("codec_strength", "Strength", 1, {}, 0, 2, 0.05)] : [],
       seed
     ];
     klein = (id, label, extra = [], size = false) => ({
@@ -2848,6 +2851,7 @@ var init_registry = __esm({
         engines: [{ ...zimage("zimage-fr", "Z-Image Turbo \u2014 face redraw (local)", [dyn("fr_detector", "Face detector", "bboxdetectors", "none"), dyn("cn_patch", "ControlNet model", "modelpatches", "none"), dyn("cn_pre", "Preprocessor", "preprocessors", "DepthAnythingPreprocessor"), slider("cn_strength", "Control strength", 0, 2, 0.05, 1), slider("denoise", "Redraw strength", 0.05, 1, 0.05, 0.55), slider("fr_threshold", "Detect threshold", 0.1, 1, 0.05, 0.5, { advanced: true }), num("fr_dilation", "Mask dilation", 4, { advanced: true }, 0, 64, 1), slider("fr_context", "Context around the face", 1, 4, 0.1, 1.8, { advanced: true }), num("fr_size", "Working size px", 1024, { advanced: true }, 512, 2048, 64), num("cn_res", "Preprocess resolution", 1024, { advanced: true }, 256, 2048, 64)]), default: true }],
         description: "Detect the face in an image and redraw only that area (with your face LoRA) using ControlNet depth, then paste it back."
       },
+      // node Qwen 2511 / Qwen Image 2.1 ANGLE: the same panel, each engine has its own sentence and LoRA
       {
         id: "camera-angle",
         title: "Camera Angle (Qwen)",
@@ -2856,7 +2860,7 @@ var init_registry = __esm({
         inputs: [P.imgIn("image", "Image"), P.textIn("prompt", "Extra prompt (optional)", true), P.loraIn(), P.seedIn()],
         outputs: [P.imgOut()],
         params: [],
-        engines: [{ ...qwen("qwen-angle", "Qwen Image Edit 2511 \u2014 multi-angle (local)", [slider("angle_h", "Horizontal angle (\xB0)", 0, 359, 1, 0), slider("angle_v", "Vertical angle (\xB0)", -30, 60, 1, 0), slider("angle_zoom", "Distance (close 0 \u2026 wide 10)", 0, 10, 0.5, 4), dyn("angle_lora", "Angle LoRA", "loras:qwen", "none"), slider("angle_strength", "Angle LoRA strength", 0, 2, 0.05, 1)]), default: true }],
+        engines: [{ ...qwen("qwen-angle", "Qwen Image Edit 2511 \u2014 multi-angle (local)", angleParams("qwen")), default: true }, qwen21("qwen21-angle", "Qwen Image 2.1 \u2014 multi-angle (local)", angleParams("qwen21"))],
         description: "View the same subject from another camera angle (needs a multi-angle LoRA)."
       },
       {
@@ -3188,7 +3192,7 @@ var init_registry = __esm({
         return [
           pp("pp-deblur", "Deblur (RTX)", [sel("strength", "Strength", ["LOW", "MEDIUM", "HIGH", "ULTRA"], "MEDIUM")], "NVIDIA RTX Deblur on every frame."),
           pp("pp-denoise", "Denoise (RTX)", [sel("strength", "Strength", ["LOW", "MEDIUM", "HIGH", "ULTRA"], "MEDIUM")], "NVIDIA RTX Denoise on every frame."),
-          withPrompt(pp("pp-upscale", "Video Upscale", [], "Enlarge a video: Latent Upscale (Use H3), FlashVSR, ReCaVSR, RelayVSR, LTX 2.5 Upscale, RTX VSR or an upscale model; optional second RTX pass. The two latent methods take the prompt from the Prompt input, else from the clip itself (a clip made by Video Generate keeps its prompt).", [
+          withPrompt(pp("pp-upscale", "Video Upscale", [], "Enlarge a video: Latent Upscale (Use H3), FlashVSR, ReCaVSR, RelayVSR, TaoMate-RefVSR, LTX 2.5 Upscale, RTX VSR or an upscale model; optional second RTX pass. The two latent methods take the prompt from the Prompt input, else from the clip itself (a clip made by Video Generate keeps its prompt).", [
             { id: "h3lat", label: "Latent Upscale (Use H3)", family: "post", params: [
               { id: "h3_turbo", label: "Turbo", control: { kind: "select", options: ["pdd", "none"], labels: { pdd: "Turbo LoRA (Basic)", none: "None (8-step checkpoint)" } }, default: "pdd" },
               dyn("h3_pdd_file", "Turbo LoRA (Basic)", "loras:h3", "none", { when: (p) => p.h3_turbo !== "none" && p.h3_kind !== "ref" }),
@@ -3243,6 +3247,16 @@ var init_registry = __esm({
               toggle("two_pass", "2nd pass with RTX VSR", false),
               ...rtxP("p2_", (p) => !!p.two_pass)
             ] },
+            { id: "taomate", label: "TaoMate-RefVSR", family: "post", params: [
+              num("tao_scale", "Scale (\xD7)", 2, { help: "Output size = input size \xD7 scale (2\u20134). 2\xD7 of a 0.5 MP clip is what a 16GB card can do for 10 seconds." }, 2, 4, 1),
+              num("tao_steps", "Steps", 2, { help: "1 or 2 are the official settings (2 is the default); 3 and 4 are experimental." }, 1, 4, 1),
+              num("tao_seed", "Seed", 42, {}, 0),
+              num("tao_max_mp", "Max load", 2.7, { help: "Safety stop. Load = the output size in MP (sides padded to 128 px) \xD7 length \xF7 10 s. Above this the run is refused before it starts, because a 16GB card then falls back to the CPU and does not finish. Raise it on a bigger card." }, 0.5, void 0, 0.1),
+              toggle("tao_use_refs", "Use the clip's reference images", true, { help: "Reference mode clips: the first 3 reference images guide the details. Asset Library references are not used here." }),
+              num("tao_short_edge", "Reference short edge", 768, { help: "512\u20132048 px. Bigger keeps more reference detail and uses more VRAM.", when: (p) => p.tao_use_refs !== false }, 512, 2048, 32),
+              toggle("two_pass", "2nd pass with RTX VSR", false),
+              ...rtxP("p2_", (p) => !!p.two_pass)
+            ] },
             { id: "ltx", label: "LTX 2.5 Upscale", family: "post", params: [
               slider("ltx_steps", "Steps", 1, 20, 1, 4),
               slider("ltx_denoise", "Denoise", 0.05, 1, 0.05, 0.15),
@@ -3276,7 +3290,7 @@ var init_registry = __esm({
               text("pick_mode", "Pick mode", "shots", false, { advanced: true, when: () => false }),
               num("fr_start", "Start (sec)", 0, {}, 0, 3600, 0.5),
               num("fr_length", "Length (sec, 0 = all)", 0, {}, 0, 3600, 0.5),
-              slider("denoise", "Redraw strength", 0.05, 1, 0.05, 0.4),
+              slider("denoise", "Denoise strength", 0.01, 1, 0.01, 0.3),
               slider("confidence", "Detect confidence", 0.05, 1, 0.05, 0.35, { advanced: true }),
               slider("crop_factor", "Crop factor", 1, 6, 0.1, 2.5, { advanced: true }),
               sel("canvas_mode", "Canvas", ["auto_capped_768", "auto_no_downscale", "manual"], "auto_capped_768", { advanced: true }),
@@ -3288,21 +3302,15 @@ var init_registry = __esm({
               toggle("identity", "Follow the same person", true, { advanced: true }),
               slider("identity_threshold", "Identity threshold", 0.1, 0.9, 0.01, 0.45, { advanced: true }),
               sel("identity_model", "Identity model", ["insightface", "clip_vision", "ccip"], "insightface", { advanced: true }),
-              slider("mul_small", "Small face \xD7", 0, 2, 0.05, 1, { advanced: true }),
-              slider("mul_large", "Large face \xD7", 0, 2, 0.05, 0.35, { advanced: true }),
-              slider("px_small", "Small face px", 8, 200, 1, 30, { advanced: true }),
-              slider("px_large", "Large face px", 20, 600, 1, 120, { advanced: true }),
               slider("steps", "Steps (no turbo)", 1, 30, 1, 8, { advanced: true }),
               dyn("sampler", "Sampler", "samplers", "euler", { advanced: true }),
               dyn("scheduler", "Scheduler", "schedulers", "simple", { advanced: true }),
               sel("paste", "Paste back", ["face_only", "face_ellipse", "full_crop"], "face_only", { advanced: true }),
-              slider("feather", "Feather", 0, 64, 1, 6, { advanced: true }),
-              slider("colour", "Colour match", 0, 1, 0.05, 1, { advanced: true }),
               slider("blend", "Blend", 0, 1, 0.05, 1, { advanced: true }),
               sel("undetected", "Frames without a face", ["fade_out", "skip", "composite_anyway"], "fade_out", { advanced: true }),
               seed
             ],
-            description: "Redraw small faces in a finished H3 clip: track \u2192 crop \u2192 H3 redraw \u2192 stitch back. Needs ComfyUI-H3-FaceRefine."
+            description: "Redraw small faces in a finished H3 clip: track \u2192 crop \u2192 H3 redraw \u2192 stitch back. Needs ComfyUI-H3-FaceRefine and ComfyUI-H3-FaceRefine-Plus."
           },
           {
             id: "h3-image",
@@ -3599,6 +3607,10 @@ function saveAnyflowPick(key, value) {
   if (value === "" || value === "none") return;
   void postJson("/minimax_h3_one/config", { [key]: value }).catch(() => void 0);
 }
+function saveCodecPick(lora) {
+  useSettings.getState().setH3Turbo({ codec: lora });
+  void postJson("/minimax_h3_one/config", { codec_lora: lora }).catch(() => void 0);
+}
 var KEY2;
 var init_turboMemory = __esm({
   "src/backend/turboMemory.ts"() {
@@ -3681,6 +3693,10 @@ function fillTurbo(nodes) {
     if (mp !== n0.params) {
       n3 = { ...n0, params: mp };
       changed = true;
+    }
+    if (n3.defId === "face-refine" && n3.params._fr_defaults !== 2) {
+      changed = true;
+      return { ...n3, params: { ...n3.params, ...n3.params.denoise === 0.4 ? { denoise: 0.3 } : {}, _fr_defaults: 2 } };
     }
     if (n3.defId !== "h3-turbo") return n3;
     if (n3.params.turbo === "larryvrh" || n3.params.turbo === "lightx2v") {
@@ -3928,7 +3944,10 @@ var init_graph = __esm({
       setParam: (id, key, v) => {
         const defId = get().nodes.find((n3) => n3.id === id)?.defId;
         if (defId && REMEMBER_ADVANCED.has(defId) && byId.get(defId)?.params.find((p) => p.id === key)?.advanced) useSettings.getState().rememberParam(defId, key, v);
-        set2({ nodes: get().nodes.map((n3) => n3.id === id ? { ...n3, params: { ...n3.params, [key]: v } } : n3) });
+        const was = defId === "h3-turbo" && key === "turbo" && v === "none" ? get().nodes.find((n3) => n3.id === id)?.params.turbo : void 0;
+        const last = was === "pdd" || was === "anyflow2" ? { _turbo_last: was } : {};
+        set2({ nodes: get().nodes.map((n3) => n3.id === id ? { ...n3, params: { ...n3.params, ...last, [key]: v } } : n3) });
+        if (defId === "video-generate" && key === "codec_lora") saveCodecPick(v === "none" ? "" : String(v));
         if (get().nodes.find((n3) => n3.id === id)?.defId === "h3-turbo" && (key === "anyflow_strength" || key === "anyflow_steps")) saveAnyflowPick(key, v);
         if (get().nodes.find((n3) => n3.id === id)?.defId === "h3-turbo" && typeof v === "string" && v !== "none" && v !== "") {
           if (key === "anyflow_file" || key === "anyflow_file_reference") saveAnyflowPick(key, v);
@@ -4357,6 +4376,12 @@ async function rhSeedvr2() {
 }
 async function load2(source) {
   if (source === "loras:h3turbo") return isCloud() ? ["none", .../* @__PURE__ */ new Set([...CLOUD_TURBO_LORAS.fl, ...CLOUD_TURBO_LORAS.ref])] : load2("loras:h3");
+  if (source === "loras:codecopsd") return ["none", ...(await load2("loras:h3")).filter((x) => /codecopsd/i.test(x) && !/image/i.test(x.split(/[\\/]/).pop()))];
+  if (source === "loras:refvsr") return ["none", ...(await load2("loras:h3")).filter((x) => /refvsr/i.test(x))];
+  if (source === "taoupsamplers") {
+    const l = await getJson("/minimax_h3_one/models");
+    return ["none", ...(l.latent_upscale_models ?? []).filter((x) => /taomate/i.test(x))];
+  }
   if (source === "loras:anyflow2") return ["none", ...(await load2("loras:h3")).filter((x) => /\.pt$/i.test(x))];
   if (source === "samplers" || source === "schedulers") {
     const info = await objectInfo("KSampler");
@@ -5836,7 +5861,8 @@ var init_i18n_cards = __esm({
       "Extra prompt (optional)": "\uCD94\uAC00 \uD504\uB86C\uD504\uD2B8 (\uC120\uD0DD)",
       "Horizontal angle (\xB0)": "\uAC00\uB85C \uAC01\uB3C4 (\xB0)",
       "Vertical angle (\xB0)": "\uC138\uB85C \uAC01\uB3C4 (\xB0)",
-      "Distance (close 0 \u2026 wide 10)": "\uAC70\uB9AC (\uAC00\uAE4C\uC6C0 0 \u2026 \uBA40\uB9AC 10)",
+      "Distance (close 1 \u2026 wide 10)": "\uAC70\uB9AC (\uAC00\uAE4C\uC6C0 1 \u2026 \uBA40\uB9AC 10)",
+      "Select the Camera Angle LoRA on the card (Angle LoRA).": "\uCE74\uB4DC\uC758 \uC575\uAE00 LoRA \uCE78\uC5D0\uC11C \uCE74\uBA54\uB77C \uC575\uAE00 LoRA\uB97C \uACE8\uB77C \uC8FC\uC138\uC694.",
       "Angle LoRA": "\uC575\uAE00 LoRA",
       "Angle LoRA strength": "\uC575\uAE00 LoRA \uAC15\uB3C4",
       "Music Writer (LLM)": "\uC74C\uC545 \uC791\uC0AC\xB7\uC2A4\uD0C0\uC77C (LLM)",
@@ -5984,6 +6010,9 @@ var init_i18n_cards = __esm({
       "Fallback detector": "\uBCF4\uC870 \uAC80\uCD9C\uAE30",
       "Which face": "\uB300\uC0C1 \uC5BC\uAD74",
       "Redraw strength": "\uB2E4\uC2DC \uADF8\uB9AC\uAE30 \uAC15\uB3C4",
+      "Denoise strength": "\uB2E4\uC2DC \uADF8\uB9AC\uAE30 \uAC15\uB3C4 (\uB514\uB178\uC774\uC988)",
+      "Face Refine needs ComfyUI-H3-FaceRefine-Plus. Run install_requirements, then restart ComfyUI.": "\uC5BC\uAD74 \uB9AC\uD30C\uC778\uC5D0\uB294 ComfyUI-H3-FaceRefine-Plus\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4. install_requirements\uB97C \uC2E4\uD589\uD55C \uB4A4 ComfyUI\uB97C \uB2E4\uC2DC \uC2DC\uC791\uD558\uC138\uC694.",
+      "Could not read the clip's size and length. Pick the source again.": "\uC601\uC0C1\uC758 \uD06C\uAE30\uC640 \uAE38\uC774\uB97C \uC77D\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4. \uC6D0\uBCF8\uC744 \uB2E4\uC2DC \uACE8\uB77C \uC8FC\uC138\uC694.",
       "Detect confidence": "\uAC80\uCD9C \uC2E0\uB8B0\uB3C4",
       "Crop factor": "\uD06C\uB86D \uBC30\uC728",
       Canvas: "\uCE94\uBC84\uC2A4",
@@ -6073,7 +6102,7 @@ var init_i18n_cards = __esm({
       "KV offload": "KV \uC624\uD504\uB85C\uB4DC",
       "RelayVSR UNET (none = the x2 model)": "RelayVSR UNET (none = x2 \uBAA8\uB378)",
       "RelayVSR VAE (the same x as the UNET; none = the x2 VAE)": "RelayVSR VAE (UNET\uACFC \uAC19\uC740 \uBC30\uC728, none = x2 VAE)",
-      "Enlarge a video: Latent Upscale (Use H3), FlashVSR, ReCaVSR, RelayVSR, LTX 2.5 Upscale, RTX VSR or an upscale model; optional second RTX pass. The two latent methods take the prompt from the Prompt input, else from the clip itself (a clip made by Video Generate keeps its prompt).": "\uC601\uC0C1\uC744 \uD0A4\uC6C1\uB2C8\uB2E4: \uB798\uD134\uD2B8 \uC5C5\uC2A4\uCF00\uC77C(H3 \uC0AC\uC6A9), FlashVSR, ReCaVSR, RelayVSR, LTX 2.5 \uC5C5\uC2A4\uCF00\uC77C, RTX VSR, \uC5C5\uC2A4\uCF00\uC77C \uBAA8\uB378 \uC911 \uC120\uD0DD\uD558\uACE0 \uB450 \uBC88\uC9F8 RTX \uD328\uC2A4\uB97C \uB354\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uB450 \uB798\uD134\uD2B8 \uBC29\uC2DD\uC740 \uD504\uB86C\uD504\uD2B8 \uC785\uB825\uC758 \uAE00\uC744 \uC4F0\uACE0, \uC5C6\uC73C\uBA74 \uD074\uB9BD\uC5D0 \uB4E4\uC5B4 \uC788\uB294 \uD504\uB86C\uD504\uD2B8\uB97C \uC501\uB2C8\uB2E4.",
+      "Enlarge a video: Latent Upscale (Use H3), FlashVSR, ReCaVSR, RelayVSR, TaoMate-RefVSR, LTX 2.5 Upscale, RTX VSR or an upscale model; optional second RTX pass. The two latent methods take the prompt from the Prompt input, else from the clip itself (a clip made by Video Generate keeps its prompt).": "\uC601\uC0C1\uC744 \uD0A4\uC6C1\uB2C8\uB2E4: \uB798\uD134\uD2B8 \uC5C5\uC2A4\uCF00\uC77C(H3 \uC0AC\uC6A9), FlashVSR, ReCaVSR, RelayVSR, TaoMate-RefVSR, LTX 2.5 \uC5C5\uC2A4\uCF00\uC77C, RTX VSR, \uC5C5\uC2A4\uCF00\uC77C \uBAA8\uB378 \uC911 \uC120\uD0DD\uD558\uACE0 \uB450 \uBC88\uC9F8 RTX \uD328\uC2A4\uB97C \uB354\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uB450 \uB798\uD134\uD2B8 \uBC29\uC2DD\uC740 \uD504\uB86C\uD504\uD2B8 \uC785\uB825\uC758 \uAE00\uC744 \uC4F0\uACE0, \uC5C6\uC73C\uBA74 \uD074\uB9BD\uC5D0 \uB4E4\uC5B4 \uC788\uB294 \uD504\uB86C\uD504\uD2B8\uB97C \uC501\uB2C8\uB2E4.",
       "CFG": "CFG",
       "Use Shift": "\uC2DC\uD504\uD2B8 \uC0AC\uC6A9",
       "Shift": "\uC2DC\uD504\uD2B8",
@@ -6113,7 +6142,43 @@ var init_i18n_cards = __esm({
       "2D model: minimax_h3_latent_upscaler_2d_conv_v1_bf16.safetensors in models/latent_upscale_models.": "2D \uBAA8\uB378: models/latent_upscale_models \uC758 minimax_h3_latent_upscaler_2d_conv_v1_bf16.safetensors",
       "2D latent upscaler": "2D \uB798\uD134\uD2B8 \uC5C5\uC2A4\uCF00\uC77C\uB7EC",
       "AnyFlow2 is local only. Change Turbo or switch the backend to Local.": "AnyFlow2\uB294 \uB85C\uCEEC \uC804\uC6A9\uC785\uB2C8\uB2E4. Turbo\uB97C \uBC14\uAFB8\uAC70\uB098 \uBC31\uC5D4\uB4DC\uB97C Local\uB85C \uBC14\uAFD4 \uC8FC\uC138\uC694.",
-      "Local only": "\uB85C\uCEEC \uC804\uC6A9"
+      "Local only": "\uB85C\uCEEC \uC804\uC6A9",
+      "Adds film grain to the finished picture (and to the upscaled one). Local only \u2014 not available on RunningHub.": "\uC644\uC131\uB41C \uADF8\uB9BC(\uC5C5\uC2A4\uCF00\uC77C\uD55C \uADF8\uB9BC \uD3EC\uD568)\uC5D0 \uD544\uB984 \uADF8\uB808\uC778\uC744 \uB123\uC2B5\uB2C8\uB2E4. \uB85C\uCEEC \uC804\uC6A9\uC774\uBA70 RunningHub\uC5D0\uC11C\uB294 \uC4F8 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.",
+      "Film Grain needs ComfyUI-TJ_NODE v2.40.0+": "Film Grain\uC740 ComfyUI-TJ_NODE v2.40.0 \uC774\uC0C1\uC774 \uD544\uC694\uD569\uB2C8\uB2E4",
+      "for images only (videos: Postprocess \u2192 Add Grain)": "\uC774\uBBF8\uC9C0 \uC804\uC6A9\uC785\uB2C8\uB2E4 (\uC601\uC0C1\uC740 \uD6C4\uCC98\uB9AC\uC758 Film Grain \uCE74\uB4DC)",
+      "for image generation only": "\uC774\uBBF8\uC9C0 \uC0DD\uC131 \uC804\uC6A9\uC785\uB2C8\uB2E4",
+      "not used on this screen": "\uC774 \uCE74\uB4DC\uC5D0\uC11C\uB294 \uC4F0\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4",
+      "MiniMax H3 Reference to Video only": "MiniMax H3 \uB808\uD37C\uB7F0\uC2A4 \uC601\uC0C1 \uC804\uC6A9\uC785\uB2C8\uB2E4",
+      "Turbo Mode: pick a Turbo LoRA in Settings \u2192 Image models to enable this switch.": "\uD130\uBCF4 \uBAA8\uB4DC: \uC124\uC815 \u2192 \uC774\uBBF8\uC9C0 \uBAA8\uB378\uC5D0\uC11C Turbo LoRA\uB97C \uACE0\uB974\uBA74 \uCF24 \uC218 \uC788\uC2B5\uB2C8\uB2E4.",
+      "CodecOPSD is not installed": "CodecOPSD\uAC00 \uC124\uCE58\uB418\uC5B4 \uC788\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4",
+      "with AnyFlow2 it saves time only with Split Sigma + H3 Latent Upscale Tiled (TJ)": "AnyFlow2\uC5D0\uC11C\uB294 Split Sigma + H3 Latent Upscale Tiled (TJ)\uC77C \uB54C\uB9CC \uC2DC\uAC04\uC774 \uC904\uC5B4\uB4ED\uB2C8\uB2E4",
+      "Skips repeated reference data: 10\u201315% faster with 3 reference images. Best with the pika 5+1 setup; hand motion and small details can change. Non-commercial license.": "\uACB9\uCE58\uB294 \uB808\uD37C\uB7F0\uC2A4 \uB370\uC774\uD130\uB97C \uAC74\uB108\uB701\uB2C8\uB2E4: \uB808\uD37C\uB7F0\uC2A4 \uC774\uBBF8\uC9C0 3\uC7A5\uC77C \uB54C 10~15% \uBE68\uB77C\uC9D1\uB2C8\uB2E4. pika 5+1 \uC124\uC815\uC5D0\uC11C \uAC00\uC7A5 \uC88B\uACE0, \uC190\uB3D9\uC791\uACFC \uC791\uC740 \uB514\uD14C\uC77C\uC774 \uB2EC\uB77C\uC9C8 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uBE44\uC0C1\uC5C5 \uB77C\uC774\uC120\uC2A4\uC785\uB2C8\uB2E4.",
+      "\u26A0 Not used yet: pick the CodecOPSD LoRA (codecopsd_minimax_h3_ref2va).": "\u26A0 \uC544\uC9C1 \uC801\uC6A9\uB418\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4: CodecOPSD LoRA(codecopsd_minimax_h3_ref2va)\uB97C \uACE8\uB77C \uC8FC\uC138\uC694.",
+      "Settings are on the H3 Turbo card.": "\uC124\uC815\uC740 H3 Turbo \uCE74\uB4DC\uC5D0 \uC788\uC2B5\uB2C8\uB2E4.",
+      "Turbo: connect an H3 Turbo card and pick one there first.": "\uD130\uBCF4: H3 Turbo \uCE74\uB4DC\uB97C \uC5F0\uACB0\uD558\uACE0 \uAC70\uAE30\uC11C \uBA3C\uC800 \uACE8\uB77C \uC8FC\uC138\uC694.",
+      "Turbo: pick a Turbo LoRA below first.": "\uD130\uBCF4: \uC544\uB798\uC5D0\uC11C Turbo LoRA\uB97C \uBA3C\uC800 \uACE8\uB77C \uC8FC\uC138\uC694.",
+      "already written into the prompt": "\uD504\uB86C\uD504\uD2B8\uC5D0 \uC774\uBBF8 \uB4E4\uC5B4\uAC00 \uC788\uC2B5\uB2C8\uB2E4",
+      "Camera Prompt: connect a Camera Prompt card to the Prompt card first.": "\uCE74\uBA54\uB77C \uD504\uB86C\uD504\uD2B8: \uD504\uB86C\uD504\uD2B8 \uCE74\uB4DC\uC5D0 Camera Prompt \uCE74\uB4DC\uB97C \uBA3C\uC800 \uC5F0\uACB0\uD574 \uC8FC\uC138\uC694.",
+      "Camera Prompt: use the Camera Prompt card in Canvas mode.": "\uCE74\uBA54\uB77C \uD504\uB86C\uD504\uD2B8: \uCE94\uBC84\uC2A4 \uBAA8\uB4DC\uC758 Camera Prompt \uCE74\uB4DC\uB97C \uC368 \uC8FC\uC138\uC694.",
+      "Output size = input size \xD7 scale (2\u20134). 2\xD7 of a 0.5 MP clip is what a 16GB card can do for 10 seconds.": "\uCD9C\uB825 \uD06C\uAE30 = \uC785\uB825 \uD06C\uAE30 \xD7 \uBC30\uC728(2~4). 16GB \uCE74\uB4DC\uC5D0\uC11C\uB294 0.5MP 10\uCD08 \uC601\uC0C1\uC758 2\uBC30\uAC00 \uD55C\uACC4\uC785\uB2C8\uB2E4.",
+      "1 or 2 are the official settings (2 is the default); 3 and 4 are experimental.": "1 \uB610\uB294 2\uAC00 \uACF5\uC2DD \uC124\uC815\uC785\uB2C8\uB2E4(\uAE30\uBCF8 2). 3\uACFC 4\uB294 \uC2E4\uD5D8\uC6A9\uC785\uB2C8\uB2E4.",
+      "Max load": "\uCD5C\uB300 \uBD80\uD558",
+      "Safety stop. Load = the output size in MP (sides padded to 128 px) \xD7 length \xF7 10 s. Above this the run is refused before it starts, because a 16GB card then falls back to the CPU and does not finish. Raise it on a bigger card.": "\uC548\uC804\uC7A5\uCE58\uC785\uB2C8\uB2E4. \uBD80\uD558 = \uCD9C\uB825 \uD06C\uAE30(MP, \uBCC0\uC740 128px \uB2E8\uC704\uB85C \uC62C\uB9BC) \xD7 \uAE38\uC774 \xF7 10\uCD08. \uC774 \uAC12\uC744 \uB118\uC73C\uBA74 \uC2DC\uC791\uD558\uAE30 \uC804\uC5D0 \uBA48\uCDA5\uB2C8\uB2E4. 16GB \uCE74\uB4DC\uC5D0\uC11C\uB294 CPU\uB85C \uB118\uC5B4\uAC00 \uB05D\uB098\uC9C0 \uC54A\uAE30 \uB54C\uBB38\uC785\uB2C8\uB2E4. \uB354 \uD070 \uCE74\uB4DC\uB77C\uBA74 \uC62C\uB9AC\uC138\uC694.",
+      "Use the clip's reference images": "\uD074\uB9BD\uC758 \uB808\uD37C\uB7F0\uC2A4 \uC774\uBBF8\uC9C0 \uC0AC\uC6A9",
+      "Reference mode clips: the first 3 reference images guide the details. Asset Library references are not used here.": "\uB808\uD37C\uB7F0\uC2A4 \uBAA8\uB4DC\uB85C \uB9CC\uB4E0 \uD074\uB9BD\uC740 \uCC98\uC74C 3\uC7A5\uC758 \uB808\uD37C\uB7F0\uC2A4 \uC774\uBBF8\uC9C0\uB85C \uB514\uD14C\uC77C\uC744 \uC7A1\uC2B5\uB2C8\uB2E4. \uC5D0\uC14B \uB77C\uC774\uBE0C\uB7EC\uB9AC \uCC38\uC870\uB294 \uC4F0\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.",
+      "Reference short edge": "\uB808\uD37C\uB7F0\uC2A4 \uC9E7\uC740 \uBCC0",
+      "512\u20132048 px. Bigger keeps more reference detail and uses more VRAM.": "512~2048px. \uD074\uC218\uB85D \uB808\uD37C\uB7F0\uC2A4 \uB514\uD14C\uC77C\uC774 \uC0B4\uC544\uB098\uACE0 VRAM\uC744 \uB354 \uC501\uB2C8\uB2E4.",
+      "not picked \u2014 Settings \u2192 Video models \u2192 MiniMax H3": "\uACE0\uB974\uC9C0 \uC54A\uC74C \u2014 \uC124\uC815 \u2192 \uC601\uC0C1 \uBAA8\uB378 \u2192 MiniMax H3",
+      "Slow: 7\u201314 minutes for a 10 s clip to 2.0 MP on a 16GB card. Colors and contrast get deeper, a white background can turn yellowish, and small logos or makeup can change.": "\uB290\uB9BD\uB2C8\uB2E4: 16GB \uCE74\uB4DC\uC5D0\uC11C 10\uCD08 \uC601\uC0C1\uC744 2.0MP\uB85C \uB9CC\uB4DC\uB294 \uB370 7~14\uBD84. \uC0C9\uACFC \uB300\uBE44\uAC00 \uC9C4\uD574\uC9C0\uACE0, \uD770 \uBC30\uACBD\uC774 \uB178\uB797\uAC8C \uB420 \uC218 \uC788\uC73C\uBA70, \uC791\uC740 \uB85C\uACE0\uB098 \uBA54\uC774\uD06C\uC5C5\uC774 \uB2EC\uB77C\uC9C8 \uC218 \uC788\uC2B5\uB2C8\uB2E4.",
+      "\u26A0 ComfyUI-TaoMate-RefVSR is not installed \u2014 install it and restart ComfyUI.": "\u26A0 ComfyUI-TaoMate-RefVSR\uAC00 \uC124\uCE58\uB418\uC5B4 \uC788\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4 \u2014 \uC124\uCE58\uD558\uACE0 ComfyUI\uB97C \uB2E4\uC2DC \uC2DC\uC791\uD558\uC138\uC694.",
+      "Video upscalers \u2014 TaoMate-RefVSR": "\uC601\uC0C1 \uC5C5\uC2A4\uCF00\uC77C\uB7EC \u2014 TaoMate-RefVSR",
+      "H3 Ref2VA model": "H3 Ref2VA \uBAA8\uB378",
+      "Latent upsampler": "\uB798\uD134\uD2B8 \uC5C5\uC0D8\uD50C\uB7EC",
+      "Used when the Video Upscale card is set to TaoMate-RefVSR. The text encoder and VAEs are the H3 ones. The PCA r16 LoRA is made for minimax_h3_ref2va_pruned_int8_convrot, so pick that model with it.": "\uC601\uC0C1 \uC5C5\uC2A4\uCF00\uC77C \uCE74\uB4DC\uC5D0\uC11C TaoMate-RefVSR\uB97C \uACE0\uB974\uBA74 \uC4F0\uC785\uB2C8\uB2E4. \uD14D\uC2A4\uD2B8 \uC778\uCF54\uB354\uC640 VAE\uB294 H3 \uAC83\uC744 \uC501\uB2C8\uB2E4. PCA r16 LoRA\uB294 minimax_h3_ref2va_pruned_int8_convrot\uC6A9\uC774\uB2C8 \uADF8 \uBAA8\uB378\uACFC \uD568\uAED8 \uACE0\uB974\uC138\uC694.",
+      "Needs the pack": "\uD544\uC694\uD55C \uB178\uB4DC \uD329:",
+      "Load All": "\uBAA8\uB450 \uBD88\uB7EC\uC624\uAE30",
+      "Loading\u2026": "\uBD88\uB7EC\uC624\uB294 \uC911\u2026",
+      "CodecOPSD LoRA": "CodecOPSD LoRA"
     };
   }
 });
@@ -7899,6 +7964,7 @@ var ENGINES = {
   flashvsr: ["FlashVSRInitPipe", "FlashVSRNodeAdv"],
   recavsr: ["ReCaVSRLoader", "ReCaVSRUpscale"],
   relayvsr: ["RelayVSRConditioning", "VSRDecode"],
+  taomate: ["TaoMateUpsamplerLoader", "TaoMateVSRPrepare", "TaoMateVSRSampling"],
   rtx: ["TJ_NODE_RTXVSR"],
   "outpaint/klein": ["ImagePadKJ"]
 };
@@ -7913,12 +7979,13 @@ var OPTIONS = {
   continuity: { onetake: ["TJ_H3_LatentContinuation"] },
   attn_backend: { solattn_kijai: ["SolAttnPatch"] },
   deblur: { LOW: DEBLUR, MEDIUM: DEBLUR, HIGH: DEBLUR, ULTRA: DEBLUR },
-  grain_on: { true: ["TJ_FilmGrain"] }
+  grain_on: { true: ["TJ_FilmGrain"] },
+  codec_on: { true: ["CodecOPSDRef2VAEncode", "CodecOPSDLoRA"] }
 };
 var GGUF = ["UnetLoaderGGUF"];
 var LOCAL = ["TJ_H3Reference"];
 var CLOUD_CARDS = { "pp-skin": ["TJ_SkinRetouch"], "pp-grain": LOCAL, "krea2-edit": LOCAL };
-var CLOUD_ENGINES = { recavsr: ENGINES.recavsr };
+var CLOUD_ENGINES = { recavsr: ENGINES.recavsr, taomate: ENGINES.taomate };
 var CLOUD_OPTIONS = {
   h3_upscaler: { tiled: UPSCALER.tiled },
   mode: { Ratio: LOCAL },
@@ -7967,6 +8034,29 @@ init_http();
 init_cloud();
 init_http();
 
+// src/backend/codecopsd.ts
+init_http();
+var CODEC_NODES = ["CodecOPSDRef2VAEncode", "CodecOPSDLoRA"];
+var codecBlocked = (t2) => t2?.turbo === "anyflow2" && !(t2.hires && t2.hires_upscaler === "tiled") ? "with AnyFlow2 it saves time only with Split Sigma + H3 Latent Upscale Tiled (TJ)" : "";
+var codecLoraNode = (c, model) => ({ class_type: "CodecOPSDLoRA", inputs: { model, lora_name: c.lora, strength: Number(c.strength) || 1 } });
+function swapCodecEncode(g) {
+  let left = false;
+  for (const node of Object.values(g)) {
+    if (node.class_type === "TJ_H3Reference") left = true;
+    if (node.class_type !== "MiniMaxH3ReferenceToVideo") continue;
+    const { ref_image_size: _drop, ...inputs } = node.inputs;
+    node.class_type = "CodecOPSDRef2VAEncode";
+    node.inputs = { ...inputs, codec_pruning: "default", drop_rate: 66, vlm_drop: true, picture_size: "Adjusted (CodecOPSD)", video_size: "Adjusted (CodecOPSD)", vlm_precision: "bf16" };
+  }
+  return left;
+}
+async function expandForCodec(graph) {
+  const d = await postJson("/tj_studio_one/runninghub/expand", { graph });
+  if (!d.ok) throw new Error(`CodecOPSD: could not read the Asset Library references \u2014 ${d.error || ""}`);
+  if (swapCodecEncode(d.graph)) throw new Error("CodecOPSD: the Asset Library references could not be converted.");
+  return d.graph;
+}
+
 // src/backend/ltx.ts
 init_http();
 
@@ -7975,6 +8065,7 @@ init_http();
 init_options();
 
 // src/backend/post.ts
+init_i18n();
 init_cloud();
 init_comfy();
 init_http();
@@ -8027,6 +8118,50 @@ async function addRelayVSR(g, p, images) {
   g["P:rl_vae"] = { class_type: "VAELoader", inputs: { vae_name: vae } };
   g["P:rl_dec"] = { class_type: "VSRDecode", inputs: { vae: ["P:rl_vae", 0], samples: ["P:rl_samp", 0], images, detail: 1 } };
   return ["P:rl_dec", 0];
+}
+var TAOMATE_NODES = ["TaoMateUpsamplerLoader", "TaoMateVSRPrepare", "TaoMateVSRConditioning", "TaoMateVSRSampling", "TaoMateVSRFinish", "MiniMaxH3LatentUpscaleWithModel"];
+var TAOMATE_PROMPT = "Restore natural detail and clarity. Preserve the original content, style, framing, lighting, colors and motion. Use any reference images only for details that match the scene. Keep textures stable across frames without introducing new elements.";
+function taomateLoad(w, h, frames, scale) {
+  const pad = (v) => Math.ceil(v / 128) * 128;
+  return pad(w) * pad(h) * scale * scale / 1e6 * (Math.max(1, frames || 243) / 243);
+}
+async function addTaoMate(g, p, images, fps) {
+  const miss = [];
+  for (const n3 of TAOMATE_NODES) if (!await hasNode(n3)) miss.push(n3);
+  if (miss.length) throw new Error(`TaoMate-RefVSR is not installed (${miss.join(", ")}) \u2014 install ComfyUI-TaoMate-RefVSR and restart ComfyUI.`);
+  for (const [v, name] of [[p.unet, "H3 Ref2VA model"], [p.lora, "RefVSR LoRA"], [p.upsampler, "latent upsampler"]]) if (!v || v === "none") throw new Error(`TaoMate-RefVSR: no ${name} selected \u2014 pick it in Settings \u2192 Video models \u2192 MiniMax H3.`);
+  const scale = Math.min(4, Math.max(2, Math.round(p.scale)));
+  if (!(p.srcW > 0) || !(p.srcH > 0) || !(p.frames > 0)) throw new Error(t("Could not read the clip's size and length. Pick the source again."));
+  const load4 = taomateLoad(p.srcW, p.srcH, p.frames, scale);
+  if (load4 > p.maxMp) throw new Error(`TaoMate-RefVSR: ${p.srcW}\xD7${p.srcH} \xD7${scale} (${p.frames || "?"} frames) needs a load of ${load4.toFixed(1)}, above the limit of ${p.maxMp}. Generate smaller (about 0.5 MP) or shorter, or raise Max load if your GPU has more than 16 GB.`);
+  const id = (n3) => `P:tao_${n3}`;
+  const add = (n3, class_type, inputs) => {
+    g[id(n3)] = { class_type, inputs };
+    return [id(n3), 0];
+  };
+  const clip2 = add("clip", "CLIPLoader", { clip_name: p.clipName, type: "minimax", device: "default" });
+  const vae = add("vae", "VAELoader", { vae_name: p.vaeVideo });
+  const audioVae = add("audio_vae", "VAELoader", { vae_name: p.vaeAudio });
+  const video = add("video", "CreateVideo", { images, fps, ...p.hasAudio ? { audio: ["P:load", 2] } : {} });
+  const prep = add("prepare", "TaoMateVSRPrepare", { video, vae, audio_vae: audioVae, scale, output_width: 0, output_height: 0 });
+  const upModel = add("up_model", "TaoMateUpsamplerLoader", { model_name: p.upsampler });
+  const up = add("upsample", "MiniMaxH3LatentUpscaleWithModel", { model: upModel, samples: prep, width: [id("prepare"), 1], height: [id("prepare"), 2] });
+  const cond = { clip: clip2, vae, prompt: TAOMATE_PROMPT, short_edge: Math.round(p.shortEdge / 32) * 32 };
+  p.refs.slice(0, 9).forEach((image, i) => {
+    cond[`reference_${i + 1}`] = add(`ref${i}`, "LoadImage", { image });
+  });
+  const conditioning = add("cond", "TaoMateVSRConditioning", cond);
+  let model = add("unet", "UNETLoader", { unet_name: p.unet, weight_dtype: "default" });
+  model = add("lora", "LoraLoaderModelOnly", { model, lora_name: p.lora, strength_model: 1 });
+  if (await hasNode("ModelAttentionBackend")) model = add("attn", "ModelAttentionBackend", { model, attention: "comfy kitchen attention" });
+  if (await hasNode("BlockSparseAttention")) model = add("sparse", "BlockSparseAttention", { model, selection: "spark-attn", "selection.keep_percent": 20, start_percent: 0, end_percent: 1, dense_blocks: "", min_tokens: 12288, extra_tokens: 256, sink_conditioning: "exact_kv_and_rows", verbose: false });
+  add("inputs", "TaoMateVSRSampling", { model, samples: up, steps: Math.min(4, Math.max(1, Math.round(p.steps))), sigma: 0.5, seed: p.seed });
+  add("guider", "BasicGuider", { model: [id("inputs"), 0], conditioning });
+  add("sampler_sel", "KSamplerSelect", { sampler_name: "euler" });
+  const out = add("sampler", "SamplerCustomAdvanced", { noise: [id("inputs"), 2], guider: [id("guider"), 0], sampler: [id("sampler_sel"), 0], sigmas: [id("inputs"), 3], latent_image: [id("inputs"), 1] });
+  const frames = add("decode", "VAEDecode", { samples: out, vae });
+  const fin = add("finish", "TaoMateVSRFinish", { images: frames, info: [id("prepare"), 3] });
+  return add("frames", "GetVideoComponents", { video: fin });
 }
 function rtxTarget(r, srcW, srcH) {
   const round8 = (v) => Math.max(8, Math.round(v / 8) * 8);
@@ -8126,6 +8261,10 @@ async function buildPostGraph(job) {
     } else if (s.method === "relayvsr") {
       if (!s.relayvsr) throw new Error("RelayVSR: no settings");
       images = await addRelayVSR(g, s.relayvsr, images);
+    } else if (s.method === "taomate") {
+      if (!s.taomate) throw new Error("TaoMate-RefVSR: no settings");
+      images = await addTaoMate(g, s.taomate, images, fps);
+      fps = FPS;
     } else if (s.method === "rtx") {
       await need("TJ_NODE_RTXVSR", "RTX VSR", "ComfyUI-TJ_NODE (NVIDIA RTX GPU)");
       const t2 = rtxTarget(s.rtx, s.srcW, s.srcH);
@@ -8588,6 +8727,10 @@ function h3ModelChain(g, start, o, turbo, loras2, has) {
     g.turbo = distilledLoraNode(o, turbo, model);
     model = ["turbo", 0];
   }
+  if (o.codec) {
+    g.codecLora = codecLoraNode(o.codec, model);
+    model = ["codecLora", 0];
+  }
   if (o.blockCache === "fbcache" && turbo === "none" && has("ApplyMiniMaxH3FirstBlockCache")) {
     g.fbc = { class_type: "ApplyMiniMaxH3FirstBlockCache", inputs: { model, mode: "H3 Fast \u2014 0.10 / max 2", threshold: 0.1, start_percent: 0.1, end_percent: 0.95, max_consecutive_hits: 2, temporal_guard: false } };
     model = ["fbc", 0];
@@ -8709,7 +8852,7 @@ async function buildH3Graph(job) {
   }
   if (has("TJ_FreeTextEncoderVRAM")) {
     g.free = { class_type: "TJ_FreeTextEncoderVRAM", inputs: { clip: ["clip", 0], trigger: hrCond ? hrCondLink : condLink } };
-    if (hrCond) hrCondLink = ["free", 0];
+    if (hires) hrCondLink = ["free", 0];
     else condLink = hrCondLink = ["free", 0];
   }
   g.guider = { class_type: "BasicGuider", inputs: { model, conditioning: condLink } };
@@ -8762,6 +8905,10 @@ async function buildH3Graph(job) {
       g.hrPdd = distilledLoraNode(o, turbo, hm);
       hm = ["hrPdd", 0];
     }
+    if (o.codec) {
+      g.hrCodec = codecLoraNode(o.codec, hm);
+      hm = ["hrCodec", 0];
+    }
     g.hrShift = { class_type: "MiniMaxH3SigmaShift", inputs: { model: hm, shift_video: isDistilled(turbo) ? 12 : o.shiftVideo, shift_audio: isDistilled(turbo) ? 3 : o.shiftAudio } };
     let stage = ["hrShift", 0];
     if (!o.hiresNoOpt) {
@@ -8794,6 +8941,10 @@ async function buildH3Graph(job) {
     if (isDistilled(turbo)) {
       g.hrPdd = distilledLoraNode(o, turbo, hm);
       hm = ["hrPdd", 0];
+    }
+    if (o.codec) {
+      g.hrCodec = codecLoraNode(o.codec, hm);
+      hm = ["hrCodec", 0];
     }
     g.hrShift = { class_type: "MiniMaxH3SigmaShift", inputs: { model: hm, shift_video: isDistilled(turbo) ? 12 : o.shiftVideo, shift_audio: isDistilled(turbo) ? 3 : o.shiftAudio } };
     let stage = ["hrShift", 0];
@@ -8832,6 +8983,7 @@ async function buildH3Graph(job) {
     out.lastFrameNode = "saveLF";
     out.tailNode = "tailPrev";
   }
+  if (o.codec && swapCodecEncode(g)) out.graph = await expandForCodec(g);
   return out;
 }
 var pickChainFrame = (images) => postJson("/minimax_h3_one/pick_chain_frame", { images });
@@ -11114,8 +11266,9 @@ init_cloud();
 init_i18n();
 async function buildFaceRefineGraph(job) {
   const g = {};
-  for (const [n3, why2] of [["H3FaceTrackCrop", "Face tracking"], ["H3InjectVideoLatent", "Face re-generation"], ["H3PerFrameDenoise", "Per-frame denoise"], ["H3FaceStitch", "Face stitch"]])
+  for (const [n3, why2] of [["H3FaceTrackCrop", "Face tracking"], ["H3InjectVideoLatent", "Face re-generation"], ["H3PerFrameDenoise", "Per-frame denoise"]])
     if (!await hasNode(n3)) throw new Error(`${why2} needs the ${n3} node \u2014 install ComfyUI-H3-FaceRefine.`);
+  for (const n3 of ["H3FaceStitchPlus", "H3FaceFlowLock", "H3FaceToneMatch"]) if (!await hasNode(n3)) throw new Error(t("Face Refine needs ComfyUI-H3-FaceRefine-Plus. Run install_requirements, then restart ComfyUI."));
   if (!job.detector || job.detector === "none") throw new Error("Pick a face detector on the Face Refine card (models/ultralytics/bbox/*.pt)");
   const manual = job.select === "manual" && !job.point;
   if (manual && !job.confirmedPick.trim()) throw new Error('Select = manual: press "Pick faces" on the card first');
@@ -11163,7 +11316,7 @@ async function buildFaceRefineGraph(job) {
   g.track = { class_type: "H3FaceTrackCrop", inputs: track };
   const turbo = job.opt.turbo === "anyflow2" ? "none" : effectiveTurbo(job.opt, has);
   g.unet = m.unet.toLowerCase().endsWith(".gguf") ? { class_type: "UnetLoaderGGUF", inputs: { unet_name: m.unet } } : { class_type: "UNETLoader", inputs: { unet_name: m.unet, weight_dtype: "default" } };
-  const model = h3ModelChain(g, ["unet", 0], { ...job.opt, hires: false }, turbo, job.loras, has);
+  const model = h3ModelChain(g, ["unet", 0], { ...job.opt, hires: false, codec: void 0 }, turbo, job.loras, has);
   g.clip = { class_type: "CLIPLoader", inputs: { clip_name: m.clip, type: "minimax", device: "default" } };
   g.vaeV = { class_type: "VAELoader", inputs: { vae_name: m.vaeVideo } };
   g.vaeA = { class_type: "VAELoader", inputs: { vae_name: m.vaeAudio } };
@@ -11173,10 +11326,13 @@ async function buildFaceRefineGraph(job) {
     cond[`ref_images.ref_image_${i}`] = [`ref${i}`, 0];
   });
   g.cond = { class_type: "MiniMaxH3ReferenceToVideo", inputs: cond };
-  g.inject = { class_type: "H3InjectVideoLatent", inputs: { av_latent: ["cond", 1], images: ["track", 0], vae: ["vaeV", 0] } };
+  g.tail_frame = { class_type: "ImageFromBatch", inputs: { image: ["track", 0], batch_index: -1, length: 1 } };
+  g.tail = { class_type: "RepeatImageBatch", inputs: { image: ["tail_frame", 0], amount: 16 } };
+  g.padded = { class_type: "ImageBatch", inputs: { image1: ["track", 0], image2: ["tail", 0] } };
+  g.inject = { class_type: "H3InjectVideoLatent", inputs: { av_latent: ["cond", 1], images: ["padded", 0], vae: ["vaeV", 0] } };
   if (!isCloud() && !has("TJ_H3_AudioLock")) throw new Error("Face Refine keeps the original sound with the TJ_H3_AudioLock node (ComfyUI-TJ_NODE) \u2014 it is not installed.");
   g.lock = { class_type: "TJ_H3_AudioLock", inputs: { av_latent: ["inject", 0], audio, audio_vae: ["vaeA", 0], mode: "lock", strength: 0.5, fit: "pad_silence", get_name_av_latent: "(none)", get_name_audio: "(none)", get_name_audio_vae: "(none)", auto_set: false } };
-  g.den = { class_type: "H3PerFrameDenoise", inputs: { model, av_latent: ["lock", 0], transform: ["track", 1], denoise_multiplier_small_face: job.mulSmall, denoise_multiplier_large_face: job.mulLarge, scale_mode: "absolute_px", face_px_small: job.pxSmall, face_px_large: job.pxLarge, gamma: 1, smooth_frames: 9 } };
+  g.den = { class_type: "H3PerFrameDenoise", inputs: { model, av_latent: ["lock", 0], transform: ["track", 1], denoise_multiplier_small_face: 1, denoise_multiplier_large_face: 1, scale_mode: "absolute_px", face_px_small: 30, face_px_large: 120, gamma: 1, smooth_frames: 9 } };
   const dm = ["den", 2];
   const steps = turbo === "none" ? Math.max(1, Math.round(job.steps)) : Math.max(1, Math.round(job.opt.turboSteps));
   g.noise = { class_type: "RandomNoise", inputs: { noise_seed: job.seed } };
@@ -11190,8 +11346,11 @@ async function buildFaceRefineGraph(job) {
   g.guider = { class_type: "BasicGuider", inputs: { model: dm, conditioning: condLink } };
   g.samp = { class_type: "SamplerCustomAdvanced", inputs: { noise: ["noise", 0], guider: ["guider", 0], sampler: ["samp0", 0], sigmas: ["sched", 0], latent_image: ["den", 0] } };
   g.dec = { class_type: "VAEDecode", inputs: { samples: ["samp", 0], vae: ["vaeV", 0] } };
-  g.stitch = { class_type: "H3FaceStitch", inputs: { base_images: images, refined_crops: ["dec", 0], transform: ["track", 1], paste_region: job.paste, mask_dilation: 16, feather: job.feather, colour_match: job.colour, blend: job.blend, undetected_frames: job.undetected } };
-  const save2 = await addVideoSave(g, ["stitch", 0], ["lock", 1], FPS, `${job.saveSubfolder}/${job.stem}_FACEREFINE`, "F");
+  g.stitch = { class_type: "H3FaceStitchPlus", inputs: { base_images: images, refined_crops: ["dec", 0], transform: ["track", 1], paste_region: job.paste, mask_dilation: 24, feather: 24, tone_mode: "freq_sep", lowpass_face_frac: 0.15, detail_gain: 1.4, blend: job.blend, undetected_frames: job.undetected } };
+  g.flow = { class_type: "H3FaceFlowLock", inputs: { refined_images: ["stitch", 0], base_images: images, sigma_frac: 1 / 150, threshold: 4, base_offset: 0 } };
+  g.toneSrc = { class_type: "VHS_LoadVideoFFmpeg", inputs: { video: job.file, force_rate: job.skip || job.cap ? FPS : 0, custom_width: 0, custom_height: 0, frame_load_cap: job.cap ?? 0, start_time: (job.skip ?? 0) / FPS, format: "AnimateDiff" } };
+  g.tone = { class_type: "H3FaceToneMatch", inputs: { processed_images: ["flow", 0], source_images: ["toneSrc", 0], sigma_luma_frac: 0.01, sigma_chroma_frac: 1 / 300, source_offset: 0, lip_fix: true, face_detector: job.detector.split(/[\\/]/).pop() } };
+  const save2 = await addVideoSave(g, ["tone", 0], ["lock", 1], FPS, `${job.saveSubfolder}/${job.stem}_FACEREFINE`, "F");
   return { graph: g, save: save2 };
 }
 var frRange = (p) => ({ skip: Math.max(0, Math.round(Number(p.fr_start || 0) * FPS)), cap: Math.max(0, Math.round(Number(p.fr_length || 0) * FPS)) });
@@ -11775,6 +11934,13 @@ async function h3Opt(cards, ref = false) {
   const pick = o.turbo === "pdd" ? [ref ? cfg2.pdd_file_reference || cfg2.pdd_file : cfg2.pdd_file, cfg2.pdd_lora_strength] : [cfg2.turbo_lora, cfg2.turbo_lora_strength];
   return pick[0] ? { ...o, ...last, turboLora: String(pick[0]), turboStrength: typeof pick[1] === "number" ? pick[1] : o.turboStrength } : { ...o, ...last };
 }
+async function codecFor(p, turbo) {
+  if (isCloud() || p.codec_on === false || codecBlocked(turbo)) return void 0;
+  const lora = str(p.codec_lora) || useSettings.getState().h3Turbo.codec;
+  if (!lora || lora === "none") return void 0;
+  const avail = await h3Availability();
+  return CODEC_NODES.every((n3) => avail[n3]) ? { lora, strength: num2(p.codec_strength, 1) || 1 } : void 0;
+}
 async function asOutputClip(a, c) {
   if (a.file?.type === "output") return { filename: a.file.filename, subfolder: a.file.subfolder };
   const g = {};
@@ -11859,12 +12025,19 @@ function post(stepOf) {
     const file = await ensureInput(v);
     const size = await videoSize(v.url);
     const step = stepOf(c, size);
+    const tao = step.kind === "upscale" && step.method === "taomate" ? step.taomate : void 0;
     const info = isCloud() ? null : await videoInfo(file).catch(() => null);
     const fps = num2(c.p.fps, 0) > 0 ? num2(c.p.fps, 24) : Number(info?.fps) > 0 ? Number(info.fps) : await videoFps(v.url) ?? 24;
     const folder = useSettings.getState().saveSubfolder;
     let cap = Math.max(0, Math.round(num2(c.p.preview_frames, 0)));
     let pieces = null;
-    if (!isCloud()) {
+    if (tao) {
+      const total = Number(info?.frames) || 0;
+      tao.srcW = Number(info?.width) || size.w;
+      tao.srcH = Number(info?.height) || size.h;
+      tao.frames = Math.round((cap ? Math.min(cap, total || cap) : total) * 24 / fps);
+      tao.hasAudio = info?.has_audio !== false;
+    } else if (!isCloud()) {
       const total = info?.ok ? Number(info.frames) || 0 : 0;
       const fw = Number(info?.width) || size.w, fh = Number(info?.height) || size.h;
       if (total && fw && fh) {
@@ -11885,7 +12058,7 @@ function post(stepOf) {
     }
     if (!pieces) {
       const g = await buildPostGraph({ fps, cap, file, step, folder, stem: "canvers" });
-      const res = await runPrompt(g.graph, { onProgress: c.progress, signal: c.signal });
+      const res = await runPrompt(g.graph, { onProgress: tao ? (pct, l) => c.progress(pct, l ? `TaoMate-RefVSR ${l}` : l) : c.progress, signal: c.signal });
       return [assetFromFile(outFile(res.raw, g.save), "video", "video")];
     }
     const parts = [];
@@ -11920,10 +12093,38 @@ async function firstOf(source, now, prefer) {
   const all = (await loadOptions(source)).filter((x) => x && x !== "none");
   return prefer && all.find((x) => prefer.test(x)) || all[0] || "";
 }
+async function taoParams(c) {
+  const p = c.p;
+  const cfg2 = await getJson("/minimax_h3_one/config").catch(() => ({}));
+  const m = await resolveH3Models(useSettings.getState().video, "reference");
+  const own = c.inputs("video")[0]?.meta?.refImages;
+  let refs = p.tao_use_refs !== false && Array.isArray(own) ? own.filter(Boolean).slice(0, 3) : [];
+  const there = await Promise.all(refs.map((f) => fetch(viewUrl({ filename: f, subfolder: "", type: "input" }), { method: "HEAD" }).then((r) => r.ok).catch(() => false)));
+  refs = refs.filter((_, k) => there[k]);
+  return {
+    unet: str(cfg2.tao_unet),
+    lora: str(cfg2.tao_lora),
+    upsampler: str(cfg2.tao_upsampler),
+    scale: num2(p.tao_scale, 2),
+    steps: num2(p.tao_steps, 2),
+    seed: Math.max(0, Math.round(num2(p.tao_seed, 42))),
+    maxMp: Math.max(0.5, num2(p.tao_max_mp, 2.7)),
+    shortEdge: Math.min(2048, Math.max(512, num2(p.tao_short_edge, 768))),
+    refs,
+    clipName: m.clip,
+    vaeVideo: m.vaeVideo,
+    vaeAudio: m.vaeAudio,
+    srcW: 0,
+    srcH: 0,
+    frames: 0,
+    hasAudio: true
+  };
+}
 var ppUpscale = async (c) => {
   const p = c.p;
   const method = c.engineId ?? "flashvsr";
   let recavsr, relayvsr;
+  const taomate = method === "taomate" ? await taoParams(c) : void 0;
   if (method === "recavsr") recavsr = { transformer: await firstOf("recavsr", p.rc_transformer, /int8/i), vae: str(p.rc_vae, "none") === "none" ? (await loadOptions("vaes")).find((x) => /wan2?\.?2.*vae/i.test(x)) : str(p.rc_vae), scale: num2(p.rc_scale, 2), colorFix: str(p.rc_color, "wavelet"), seed: num2(p.rc_seed, 42), decoder: str(p.rc_decoder, "flashdecoder"), kernels: str(p.rc_kernels, "fast"), kvOffload: !!p.rc_kv, encoder: str(p.rc_encoder, "auto") };
   if (method === "relayvsr") relayvsr = { unet: await firstOf("relayvsr_unets", p.rl_unet, /x2/i), vae: await firstOf("relayvsr_vaes", p.rl_vae, /x2/i), seed: Math.max(0, Math.round(num2(p.rl_seed, 42))) };
   if (method === "relayvsr" && /x4/i.test(relayvsr.unet)) c.progress(1, "RelayVSR x4 is very heavy \u2014 on a 16GB card use the x2 pair");
@@ -11934,6 +12135,7 @@ var ppUpscale = async (c) => {
     srcH: s.h,
     recavsr,
     relayvsr,
+    taomate,
     flashvsr: { model: str(p.fv_model, "FlashVSR-v1.1"), mode: str(p.fv_mode, "tiny"), scale: num2(p.fv_scale, 2), colorFix: p.fv_color !== false, tileSize: num2(p.fv_tile, 384), tileOverlap: num2(p.fv_overlap, 32), seed: num2(p.fv_seed, 42) },
     rtx: rtxOf(p, "rtx_"),
     modelName: str(p.model_name, "none"),
@@ -12213,17 +12415,11 @@ beats at (s): ${secs.join(", ")}`)];
         canvasW: num2(p.canvas_w, 768),
         canvasH: num2(p.canvas_h, 768),
         smooth: num2(p.smooth, 21),
-        denoise: num2(p.denoise, 0.4),
-        mulSmall: num2(p.mul_small, 1),
-        mulLarge: num2(p.mul_large, 0.35),
-        pxSmall: num2(p.px_small, 30),
-        pxLarge: num2(p.px_large, 120),
+        denoise: num2(p.denoise, 0.3),
         steps: num2(p.steps, 8),
         sampler: str(p.sampler, "euler"),
         scheduler: str(p.scheduler, "simple"),
         paste: str(p.paste, "face_only"),
-        feather: num2(p.feather, 6),
-        colour: num2(p.colour, 1),
         blend: num2(p.blend, 1),
         undetected: str(p.undetected, "fade_out"),
         opt: await h3Opt(cards),
@@ -12701,12 +12897,21 @@ async function ideogramRun(c, mode) {
   }
   return out;
 }
+function anglePrompt(p, family) {
+  const h = num2(p.angle_h), v = num2(p.angle_v), z = num2(p.angle_zoom, 5);
+  const az = ["front view", "front-right quarter view", "right side view", "back-right quarter view", "back view", "back-left quarter view", "left side view", "front-left quarter view"][Math.round((h % 360 + 360) % 360 / 45) % 8];
+  const elev = v < -15 ? "low-angle shot" : v < 15 ? "eye-level shot" : v < 45 ? "elevated shot" : "high-angle shot";
+  return `${family === "qwen21" ? "" : "<sks> "}${az} ${elev} ${z < 4 ? "close-up" : z < 7 ? "medium shot" : "wide shot"}`;
+}
 function imageRunner(mode) {
   return async (c) => {
     const eng = engineFor(c.def, c.engineId);
     const family = eng.family;
     const m = mode(c);
     const p = c.p;
+    const isAngle = c.def.id === "camera-angle";
+    if (isAngle && !c.inputs("image").length) throw new Error("No source image uploaded for ANGLE.");
+    if (isAngle && family === "qwen21" && str(p.angle_lora, "none") === "none") throw new Error(t("Select the Camera Angle LoRA on the card (Angle LoRA)."));
     if (family === "ideogram46") return ideogramRun(c, c.def.id === "image-edit" ? "edit" : "t2i");
     const settings = useSettings.getState();
     const seedIn = c.inputs("seed_in")[0];
@@ -12772,7 +12977,7 @@ function imageRunner(mode) {
       images: inputFiles,
       mask: maskFile,
       pad: { left: num2(p.left), top: num2(p.top), right: num2(p.right), bottom: num2(p.bottom) },
-      loras: [...turbo, lora("lora1", "lora1_strength"), lora("lora2", "lora2_strength"), ...cardLoras(c)],
+      loras: [...isAngle ? [lora("angle_lora", "angle_strength")] : [], ...turbo, lora("lora1", "lora1_strength"), lora("lora2", "lora2_strength"), ...cardLoras(c)],
       models: settings.models[family],
       saveSubfolder: settings.saveSubfolder,
       bgModel: str(p.bg_model),
@@ -12810,7 +13015,7 @@ function imageRunner(mode) {
         mp: num2(p.me_mp, 1)
       };
     }
-    if ((m === "t2i" || m === "edit" || m === "mossdepth" || m === "mossedit" || m === "i2i" || m === "inpaint" || m === "outpaint") && !job.prompt && m !== "outpaint") throw new Error("Prompt is empty");
+    if ((m === "t2i" || m === "edit" || m === "mossdepth" || m === "mossedit" || m === "i2i" || m === "inpaint" || m === "outpaint") && !job.prompt && !isAngle && m !== "outpaint") throw new Error("Prompt is empty");
     if (job.prompt && m !== "outpaint" && m !== "removebg") void recordPrompt(historyKeyOf(c.def.id, c.engineId), c.text("prompt"), m);
     if (p.auto_enhance && job.prompt && m !== "outpaint" && m !== "removebg") {
       c.progress(1, "enhancing prompt\u2026");
@@ -12818,7 +13023,8 @@ function imageRunner(mode) {
       job.prompt = await runLlm({ system: "", prompt: job.prompt, style, where: "bottom" }) || job.prompt;
     }
     let camera;
-    if (m !== "removebg" && m !== "faceswap") {
+    if (isAngle) job.prompt = [anglePrompt(p, family), job.prompt].filter(Boolean).join(", ");
+    else if (m !== "removebg" && m !== "faceswap") {
       const cam = await withCamera(c.inputs("prompt"), c.text("prompt"), job.prompt, inputFiles.length > 0);
       job.prompt = cam.prompt;
       camera = cam.record;
@@ -13054,6 +13260,7 @@ async function runH3Core(c, temp) {
   const seconds = num2(p.seconds, 8);
   const runId = resume ? String(resume.runId) : uid("ot").slice(0, 10);
   const opt = await h3Opt(cards, ref);
+  if (c.engineId === "h3-ref" && !onRh) opt.codec = await codecFor(p, cards.turbo);
   if (onRh) {
     if (opt.hires && opt.hiresUpscaler === "tiled") {
       opt.hiresUpscaler = "h3";
@@ -13153,6 +13360,7 @@ If this happened on the last step of Split Sigma, H3 Memory Optimization does no
   const assets = clips.map((f) => assetFromFile({ filename: f.filename, subfolder: f.subfolder, type: "output" }, "video", "video"));
   const tag = (a) => {
     if (a[0]) a[0].meta = { ...a[0].meta, ...prevCheckpoint ? { checkpoint: prevCheckpoint } : {}, ...prompts.length === 1 && !ref ? { prompt: prompts[0] } : {} };
+    if (ref) for (const x of a) x.meta = { ...x.meta, ...refFiles.length && !assetRef ? { refImages: refFiles } : {}, codecOpsd: opt.codec ?? null };
     return a;
   };
   if (clips.length > 1 && p.stitch !== false) {
@@ -13326,14 +13534,7 @@ var RUNNERS = {
   },
   // ---- image generation
   "image-generate": imageRunner((c) => c.engineId === "moss-r2i" ? "r2i" : "t2i"),
-  "camera-angle": (c) => {
-    const h = num2(c.p.angle_h), v = num2(c.p.angle_v), z = num2(c.p.angle_zoom, 4);
-    const ha = (h % 360 + 360) % 360;
-    const hDir = ha < 22.5 || ha >= 337.5 ? "front view" : ha < 67.5 ? "front-right quarter view" : ha < 112.5 ? "right side view" : ha < 157.5 ? "back-right quarter view" : ha < 202.5 ? "back view" : ha < 247.5 ? "back-left quarter view" : ha < 292.5 ? "left side view" : "front-left quarter view";
-    const angle = `<sks> ${hDir} ${v < -15 ? "high-angle shot" : v < 15 ? "eye-level shot" : v < 45 ? "elevated shot" : "low-angle shot"} ${z < 4 ? "close-up" : z < 7 ? "medium shot" : "wide shot"}`;
-    const extra = c.text("prompt");
-    return imageRunner(() => "edit")({ ...c, p: { ...c.p, lora2: c.p.angle_lora, lora2_strength: c.p.angle_strength }, text: (hd) => hd === "prompt" ? [angle, extra].filter(Boolean).join(", ") : c.text(hd) });
-  },
+  "camera-angle": imageRunner(() => "edit"),
   controlnet: imageRunner(() => "controlnet"),
   "krea2-control": imageRunner(() => "krea2control"),
   "krea2-edit": imageRunner(() => "regionedit"),
@@ -13605,7 +13806,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.63.1" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.64.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

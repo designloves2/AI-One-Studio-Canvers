@@ -20,11 +20,17 @@ export function saveAnyflowPick(key: 'anyflow_file' | 'anyflow_file_reference' |
   void postJson('/minimax_h3_one/config', { [key]: value }).catch(() => undefined);
 }
 
+/** the CodecOPSD LoRA (one for every reference card); '' = none */
+export function saveCodecPick(lora: string): void {
+  useSettings.getState().setH3Turbo({ codec: lora });
+  void postJson('/minimax_h3_one/config', { codec_lora: lora }).catch(() => undefined);
+}
+
 /** at start-up: take the last picks from the server so every new / empty Turbo card gets them */
 export async function loadTurboFromStudio(): Promise<void> {
   try {
     const cfg = await getJson<Record<string, unknown>>('/minimax_h3_one/config');
     const fl = String(cfg[KEY.fl] ?? ''), ref = String(cfg[KEY.ref] ?? '');
-    useSettings.getState().setH3Turbo({ ...(fl && fl !== 'none' ? { fl } : {}), ...(ref && ref !== 'none' ? { ref } : {}) });
+    useSettings.getState().setH3Turbo({ ...(fl && fl !== 'none' ? { fl } : {}), ...(ref && ref !== 'none' ? { ref } : {}), codec: String(cfg.codec_lora ?? '') });
   } catch { /* the local memory still works */ }
 }

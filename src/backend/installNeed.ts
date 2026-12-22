@@ -29,6 +29,7 @@ const ENGINES: Record<string, string[]> = {   // "card/engine" or engine
   flashvsr: ['FlashVSRInitPipe', 'FlashVSRNodeAdv'],
   recavsr: ['ReCaVSRLoader', 'ReCaVSRUpscale'],
   relayvsr: ['RelayVSRConditioning', 'VSRDecode'],
+  taomate: ['TaoMateUpsamplerLoader', 'TaoMateVSRPrepare', 'TaoMateVSRSampling'],
   rtx: ['TJ_NODE_RTXVSR'],
   'outpaint/klein': ['ImagePadKJ'],
 };
@@ -40,7 +41,7 @@ const OPTIONS: Record<string, Record<string, string[]>> = {   // param id -> val
   continuity: { onetake: ['TJ_H3_LatentContinuation'] },
   attn_backend: { solattn_kijai: ['SolAttnPatch'] },
   deblur: { LOW: DEBLUR, MEDIUM: DEBLUR, HIGH: DEBLUR, ULTRA: DEBLUR },
-  grain_on: { true: ['TJ_FilmGrain'] },
+  grain_on: { true: ['TJ_FilmGrain'] }, codec_on: { true: ['CodecOPSDRef2VAEncode', 'CodecOPSDLoRA'] },
 };
 const GGUF = ['UnetLoaderGGUF'];
 
@@ -49,7 +50,7 @@ const GGUF = ['UnetLoaderGGUF'];
 // part of a RunningHub generation is greyed out instead and left out of the run (saved values are kept).
 const LOCAL = ['TJ_H3Reference'];   // stands for "the local ComfyUI is there" (items with no node of their own)
 const CLOUD_CARDS: Record<string, string[]> = { 'pp-skin': ['TJ_SkinRetouch'], 'pp-grain': LOCAL, 'krea2-edit': LOCAL };
-const CLOUD_ENGINES: Record<string, string[]> = { recavsr: ENGINES.recavsr };
+const CLOUD_ENGINES: Record<string, string[]> = { recavsr: ENGINES.recavsr, taomate: ENGINES.taomate };
 const CLOUD_OPTIONS: Record<string, Record<string, string[]>> = {
   h3_upscaler: { tiled: UPSCALER.tiled }, mode: { Ratio: LOCAL }, grain_on: { true: LOCAL },
 };

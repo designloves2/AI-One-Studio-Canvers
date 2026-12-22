@@ -9,6 +9,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGraph } from '../store/graph';
 import { byId, engineFor, defaultParams, paramsFor } from '../registry';
 import { Field } from '../ui/Controls';
+import { SwitchStrip, hasStrip, isStripParam } from '../ui/SwitchStrip';
+import { saveCodecPick } from '../backend/turboMemory';
 import { AssetView } from '../canvas/AssetView';
 import { runComposer, download, addImports } from '../engine/actions';
 import { importFile } from '../engine/run';
@@ -45,6 +47,8 @@ export function SimpleView() {
 
   const pickNode = (id: string) => { const d = byId.get(id)!; const e = engineOff(engineFor(d)!.id) ? d.engines!.find((x) => !engineOff(x.id))! : engineFor(d)!; setDefId(id); setEngineId(e.id); setParams(defaultParams(d, e.id)); };
   const pickEngine = (id: string) => { setEngineId(id); setParams({ ...defaultParams(def, id) }); };
+  const allParams = useMemo(() => paramsFor(def, engineId), [def, engineId]);
+  const strip = hasStrip(defId, engineId, allParams);
   const shown = useMemo(() => paramsFor(def, engineId).filter((p) => (!p.when || p.when(params))), [def, engineId, params]);
   const needsImage = def.inputs.some((i) => i.type === 'image' && !i.optional);
 
@@ -129,13 +133,15 @@ export function SimpleView() {
         </div>
         {open && isH3 && (
           <div className="composer-opts turbo-opts">
-            <label className="field"><span className="field-label">{T('Turbo (faster)')}</span><input type="checkbox" checked={turbo.on} onChange={(e) => setTurbo({ ...turbo, on: e.target.checked })} /></label>
-            {turbo.on && <label className="field"><span className="field-label">{T('Turbo LoRA')}</span><select className="nodrag" value={turbo.lora} onChange={(e) => setTurbo({ ...turbo, lora: e.target.value })}>{(cloud ? ['none', ...CLOUD_TURBO_LORAS[engineId === 'h3-ref' ? 'ref' : 'fl']] : loras).map((o) => <option key={o}>{o}</option>)}</select></label>}
+            {<label className="field"><span className="field-label">{T('Turbo LoRA')}</span><select className="nodrag" value={turbo.lora} onChange={(e) => setTurbo({ ...turbo, lora: e.target.value })}>{(cloud ? ['none', ...CLOUD_TURBO_LORAS[engineId === 'h3-ref' ? 'ref' : 'fl']] : loras).map((o) => <option key={o}>{o}</option>)}</select></label>}
             {turbo.on && cloud && <label className="field"><span className="field-label">{T('Turbo steps')}</span><input type="number" min={1} max={16} value={steps} onChange={(e) => setSteps(Number(e.target.value) || 1)} /></label>}
             {turbo.on && <label className="field"><span className="field-label">{T('Split Sigma')}</span><input type="checkbox" checked={turbo.hires} onChange={(e) => setTurbo({ ...turbo, hires: e.target.checked })} /></label>}
           </div>
         )}
-        {open && <div className="composer-opts">{shown.map((p) => <Field key={p.id} def={p} value={params[p.id] ?? p.default} onChange={(v) => setParams({ ...params, [p.id]: v })} />)}</div>}
+        {open && strip && <SwitchStrip defId={defId} params={allParams} values={params} set={(k, v) => { setParams({ ...params, [k]: v }); if (k === 'codec_lora') saveCodecPick(v === 'none' ? '' : String(v)); }}
+          turbo={isH3 ? { on: turbo.on && turbo.lora !== 'none', usable: turbo.lora !== 'none', toggle: () => setTurbo({ ...turbo, on: !turbo.on }), title: turbo.lora !== 'none' ? `Turbo: ${turbo.on ? 'ON' : 'OFF'} (${T('Turbo LoRA (Basic)')})` : T('Turbo: pick a Turbo LoRA below first.') } : undefined}
+          camera={!isH3 && defId !== 'upscale' ? { on: false, usable: false, toggle: () => undefined, title: T('Camera Prompt: use the Camera Prompt card in Canvas mode.') } : undefined} />}
+        {open && <div className="composer-opts">{shown.filter((p) => !(strip && isStripParam(p))).map((p) => <Field key={p.id} def={p} value={params[p.id] ?? p.default} onChange={(v) => setParams({ ...params, [p.id]: v })} />)}</div>}
       </div>
     </div>
   );

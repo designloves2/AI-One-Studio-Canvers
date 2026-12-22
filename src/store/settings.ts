@@ -63,11 +63,11 @@ export interface Settings {
   /** LTX 2.5 model files (ltx_unet, ltx_clip, ltx_vae_video, ltx_vae_audio, ltx_upscaler) */
   video: Record<string, string>;
   /** the 7+1 Turbo LoRAs picked last: `fl` for first/last-frame videos, `ref` for multi-reference videos (kept until changed) */
-  h3Turbo: { fl: string; ref: string };
+  h3Turbo: { fl: string; ref: string; /** the CodecOPSD LoRA picked last */ codec: string };
   /** advanced settings of some cards, as the user last changed them: new cards start with these (defId → param → value) */
   lastParams: Record<string, Record<string, string | number | boolean>>;
   rememberParam: (defId: string, key: string, v: string | number | boolean) => void;
-  setH3Turbo: (patch: Partial<{ fl: string; ref: string }>) => void;
+  setH3Turbo: (patch: Partial<{ fl: string; ref: string; codec: string }>) => void;
   setVideo: (k: string, v: string) => void;
   saveSubfolder: string;
   /** load the original STUDIO_ONE panels as extra (legacy) nodes; off = card nodes only */
@@ -112,7 +112,7 @@ export const useSettings = create<Settings>((set, get) => {
     hostPanels: saved.hostPanels ?? false,
     music: saved.music ?? {},
     video: saved.video ?? {},
-    h3Turbo: { fl: saved.h3Turbo?.fl ?? '', ref: saved.h3Turbo?.ref ?? '' },
+    h3Turbo: { fl: saved.h3Turbo?.fl ?? '', ref: saved.h3Turbo?.ref ?? '', codec: saved.h3Turbo?.codec ?? '' },
     lastParams: saved.lastParams ?? {},
     rememberParam: (defId, key, v) => { set({ lastParams: { ...get().lastParams, [defId]: { ...get().lastParams[defId], [key]: v } } }); persist(); },
     setH3Turbo: (patch) => { set({ h3Turbo: { ...get().h3Turbo, ...patch } }); persist(); },

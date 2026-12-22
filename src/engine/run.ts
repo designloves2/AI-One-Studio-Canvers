@@ -32,7 +32,7 @@ import { buildH3Graph, h3Size, h3Frames, pickChainFrame, copyToInput, clipLastFr
 import { parseWorkflow, setField, VIDEO_EXT } from '../backend/workflow';
 import { useSettings } from '../store/settings';
 import { textAsset, num, str, need } from './util';
-import { EXTRA_RUNNERS, cardLoras, h3Cards, h3Opt } from './more';
+import { EXTRA_RUNNERS, cardLoras, codecFor, h3Cards, h3Opt } from './more';
 import { downstreamImages, enhanceWithImages } from '../backend/refEnhance';
 import { styleOf, formatFor, NO_AESTHETIC } from '../backend/promptStyle';
 import { cameraOnOf, cameraStateOf, withCamera } from '../backend/camera';
@@ -322,12 +322,23 @@ async function ideogramRun(c: Ctx, mode: 't2i' | 'edit'): Promise<Asset[]> {
   return out;
 }
 
+/** the camera sentence of the Camera Angle card (node buildAnglePrompt); Qwen Image 2.1's LoRA has no trigger word */
+function anglePrompt(p: Record<string, Primitive>, family: Family): string {
+  const h = num(p.angle_h), v = num(p.angle_v), z = num(p.angle_zoom, 5);
+  const az = ['front view', 'front-right quarter view', 'right side view', 'back-right quarter view', 'back view', 'back-left quarter view', 'left side view', 'front-left quarter view'][Math.round((((h % 360) + 360) % 360) / 45) % 8];
+  const elev = v < -15 ? 'low-angle shot' : v < 15 ? 'eye-level shot' : v < 45 ? 'elevated shot' : 'high-angle shot';
+  return `${family === 'qwen21' ? '' : '<sks> '}${az} ${elev} ${z < 4 ? 'close-up' : z < 7 ? 'medium shot' : 'wide shot'}`;
+}
+
 function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
   return async (c) => {
     const eng = engineFor(c.def, c.engineId)!;
     const family = eng.family as Family;
     const m = mode(c);
     const p = c.p;
+    const isAngle = c.def.id === 'camera-angle';
+    if (isAngle && !c.inputs('image').length) throw new Error('No source image uploaded for ANGLE.');
+    if (isAngle && family === 'qwen21' && str(p.angle_lora, 'none') === 'none') throw new Error(t('Select the Camera Angle LoRA on the card (Angle LoRA).'));
     if (family === 'ideogram46') return ideogramRun(c, c.def.id === 'image-edit' ? 'edit' : 't2i');
     const settings = useSettings.getState();
     const seedIn = c.inputs('seed_in')[0];
@@ -376,7 +387,7 @@ function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
       seed, denoise: num(p.denoise, 1), batch: Math.max(1, num(p.batch, 1)),
       images: inputFiles, mask: maskFile,
       pad: { left: num(p.left), top: num(p.top), right: num(p.right), bottom: num(p.bottom) },
-      loras: [...turbo, lora('lora1', 'lora1_strength'), lora('lora2', 'lora2_strength'), ...cardLoras(c)],
+      loras: [...(isAngle ? [lora('angle_lora', 'angle_strength')] : []), ...turbo, lora('lora1', 'lora1_strength'), lora('lora2', 'lora2_strength'), ...cardLoras(c)],
       models: settings.models[family], saveSubfolder: settings.saveSubfolder,
       bgModel: str(p.bg_model),
       control: { preprocessor: str(p.cn_pre, 'DepthAnythingPreprocessor'), resolution: num(p.cn_res, 1024), strength: num(p.cn_strength, 1), patch: str(p.cn_patch, 'none') },
@@ -398,7 +409,7 @@ function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
         editFormat: str(p.me_format, 'Moss-Image-Edit'), imageStrength: num(p.me_img_strength, 1), mp: num(p.me_mp, 1),
       };
     }
-    if ((m === 't2i' || m === 'edit' || m === 'mossdepth' || m === 'mossedit' || m === 'i2i' || m === 'inpaint' || m === 'outpaint') && !job.prompt && m !== 'outpaint') throw new Error('Prompt is empty');
+    if ((m === 't2i' || m === 'edit' || m === 'mossdepth' || m === 'mossedit' || m === 'i2i' || m === 'inpaint' || m === 'outpaint') && !job.prompt && !isAngle && m !== 'outpaint') throw new Error('Prompt is empty');
     if (job.prompt && m !== 'outpaint' && m !== 'removebg') void recordPrompt(historyKeyOf(c.def.id, c.engineId), c.text('prompt'), m);   // what the user typed, before the model changes it
     if (p.auto_enhance && job.prompt && m !== 'outpaint' && m !== 'removebg') {
       c.progress(1, 'enhancing prompt…');
@@ -407,7 +418,8 @@ function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
       job.prompt = (await runLlm({ system: '', prompt: job.prompt, style, where: 'bottom' })) || job.prompt;
     }
     let camera: Record<string, unknown> | undefined;
-    if (m !== 'removebg' && m !== 'faceswap') {
+    if (isAngle) job.prompt = [anglePrompt(p, family), job.prompt].filter(Boolean).join(', ');   // the user's own text goes after the camera sentence; no Camera Prompt here
+    else if (m !== 'removebg' && m !== 'faceswap') {
       const cam = await withCamera(c.inputs('prompt'), c.text('prompt'), job.prompt, inputFiles.length > 0);
       job.prompt = cam.prompt; camera = cam.record;
     }
@@ -590,6 +602,7 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
   const seconds = num(p.seconds, 8);
   const runId = resume ? String(resume.runId) : uid('ot').slice(0, 10);
   const opt = await h3Opt(cards, ref);
+  if (c.engineId === 'h3-ref' && !onRh) opt.codec = await codecFor(p, cards.turbo);   // CodecOPSD: local only, left out on RunningHub without a notice
   if (onRh) {
     if (opt.hires && opt.hiresUpscaler === 'tiled') { opt.hiresUpscaler = 'h3'; left.push('H3 Latent Upscale Tiled (TJ)'); }
     if (opt.blockCache === 'fbcache') { opt.blockCache = 'none'; left.push('H3 FirstBlockCache'); }
@@ -654,7 +667,10 @@ If this happened on the last step of Split Sigma, H3 Memory Optimization does no
   plan(prompts.length);   // every clip is done: a reload from here only has the stitch left
   const assets = clips.map((f) => assetFromFile({ filename: f.filename, subfolder: f.subfolder, type: 'output' }, 'video', 'video'));
   // the clip keeps its prompt (a later Latent Upscale (Use H3) reads it) and, for One-Take, its latent name
-  const tag = (a: Asset[]) => { if (a[0]) a[0].meta = { ...a[0].meta, ...(prevCheckpoint ? { checkpoint: prevCheckpoint } : {}), ...(prompts.length === 1 && !ref ? { prompt: prompts[0] } : {}) }; return a; };   // lets a Continuity card pick up the latent
+  const tag = (a: Asset[]) => { if (a[0]) a[0].meta = { ...a[0].meta, ...(prevCheckpoint ? { checkpoint: prevCheckpoint } : {}), ...(prompts.length === 1 && !ref ? { prompt: prompts[0] } : {}) };
+    // reference clips keep their pictures (TaoMate-RefVSR uses the first 3) and the CodecOPSD settings
+    if (ref) for (const x of a) x.meta = { ...x.meta, ...(refFiles.length && !assetRef ? { refImages: refFiles } : {}), codecOpsd: opt.codec ?? null };
+    return a; };   // lets a Continuity card pick up the latent
   if (clips.length > 1 && p.stitch !== false) {
     c.progress(98, 'stitching…');
     const st = await stitchClips(clips, `${settings.saveSubfolder}/MMH3_full`, continuity === 'onetake' ? ONE_TAKE_OVERLAP_SEC : undefined);
@@ -803,13 +819,7 @@ const RUNNERS: Record<string, Runner> = {
 
   // ---- image generation
   'image-generate': imageRunner((c) => (c.engineId === 'moss-r2i' ? 'r2i' : 't2i')),
-  'camera-angle': (c) => {
-    const h = num(c.p.angle_h), v = num(c.p.angle_v), z = num(c.p.angle_zoom, 4); const ha = ((h % 360) + 360) % 360;
-    const hDir = ha < 22.5 || ha >= 337.5 ? 'front view' : ha < 67.5 ? 'front-right quarter view' : ha < 112.5 ? 'right side view' : ha < 157.5 ? 'back-right quarter view' : ha < 202.5 ? 'back view' : ha < 247.5 ? 'back-left quarter view' : ha < 292.5 ? 'left side view' : 'front-left quarter view';
-    const angle = `<sks> ${hDir} ${v < -15 ? 'high-angle shot' : v < 15 ? 'eye-level shot' : v < 45 ? 'elevated shot' : 'low-angle shot'} ${z < 4 ? 'close-up' : z < 7 ? 'medium shot' : 'wide shot'}`;
-    const extra = c.text('prompt');
-    return imageRunner(() => 'edit')({ ...c, p: { ...c.p, lora2: c.p.angle_lora, lora2_strength: c.p.angle_strength }, text: (hd: string) => (hd === 'prompt' ? [angle, extra].filter(Boolean).join(', ') : c.text(hd)) });
-  },
+  'camera-angle': imageRunner(() => 'edit'),
   controlnet: imageRunner(() => 'controlnet'),
   'krea2-control': imageRunner(() => 'krea2control'),
   'krea2-edit': imageRunner(() => 'regionedit'),

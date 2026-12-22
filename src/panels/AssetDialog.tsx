@@ -26,7 +26,13 @@ function GalleryPick({ onPick, onClose }: { onPick(f: File): void; onClose(): vo
     try { const r = await getGalleryScoped('klein', sub, offset, 40, scope); setItems((p) => (offset ? [...p, ...r.images] : r.images)); setTotal(r.total); setErr(''); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
-  useEffect(() => { setItems([]); void load(); }, [sub, scope]);
+  const turn = useRef(0); const [busyAll, setBusyAll] = useState(false);   // node v1.98.7: Load All, stopped when the tab changes or the window closes
+  const loadAll = async () => {
+    const my = turn.current; setBusy(true); setBusyAll(true); let list = items;
+    try { for (;;) { const r = await getGalleryScoped('klein', sub, list.length, 40, scope); if (my !== turn.current) return; setTotal(r.total); if (!r.images.length) break; list = [...list, ...r.images]; setItems(list); if (list.length >= r.total) break; } }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); setBusyAll(false); }
+  };
+  useEffect(() => { turn.current++; setItems([]); void load(); return () => { turn.current++; }; }, [sub, scope]);
   const pick = async (it: GalleryItem) => {
     try { const blob = await fetchBlob(viewUrl({ filename: it.filename, subfolder: it.subfolder, type: 'output' })); onPick(new File([blob], it.filename, { type: blob.type || 'image/png' })); }
     catch (e) { setErr((e as Error).message); }
@@ -40,7 +46,7 @@ function GalleryPick({ onPick, onClose }: { onPick(f: File): void; onClose(): vo
         <div className="gp-grid">{items.map((it) => <GpTile key={it.key ?? it.filename} it={it} onPick={() => void pick(it)} />)}</div>
         {!items.length && !err && !busy && <p className="muted">{T('Nothing here yet.')}</p>}
         <div className="dlg-btns">
-          {items.length < total && <button className="btn" disabled={busy} onClick={() => void load(items.length)}>+ more</button>}
+          {items.length < total && <><button className="btn" disabled={busy} onClick={() => void load(items.length)}>+ more</button><button className="btn" disabled={busy} onClick={() => void loadAll()}>{T(busyAll ? 'Loading…' : 'Load All')}</button></>}
           <button className="btn" onClick={onClose}>{T('Close')}</button>
         </div>
       </div>

@@ -1,6 +1,6 @@
 // The one "Gallery" button of an image input: generated pictures, with the Asset Library at the top of the left menu (node v1.78.0).
 // A library picture is copied into ComfyUI's input folder as asset_{id}.{ext} and used like any loaded file.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import type { Asset } from '../types';
 import { libFile, libThumb, listAssets, type LibAsset } from '../backend/assetlib';
@@ -49,6 +49,14 @@ function Picker({ done }: { done: (a: Asset) => void }) {
     setLoading(true);
     try { const r = await getGalleryScoped('klein', sub, offset, 40); setItems((p) => (offset ? [...p, ...r.images] : r.images)); setTotal(r.total); }
     catch (e) { setErr((e as Error).message); } finally { setLoading(false); }
+  };
+  // node v1.98.7: Load All, stopped when the window closes
+  const open = useRef(true); useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
+  const [all, setAll] = useState(false);
+  const loadAll = async () => {
+    setLoading(true); setAll(true); let list = items;
+    try { for (;;) { const r = await getGalleryScoped('klein', sub, list.length, 40); if (!open.current) return; setTotal(r.total); if (!r.images.length) break; list = [...list, ...r.images]; setItems(list); if (list.length >= r.total) break; } }
+    catch (e) { setErr((e as Error).message); } finally { setLoading(false); setAll(false); }
   };
   useEffect(() => {
     void useSensitive.getState().load();
@@ -105,7 +113,7 @@ function Picker({ done }: { done: (a: Asset) => void }) {
           <div className="gp-foot">
             {view.at === 'assets'
               ? <span>{unreachable ? T('Asset Library is not reachable (ComfyUI-TJ_NODE).') : !assets ? '…' : shown.length ? `${shown.length} ${T('assets')}` : T('No image assets here.')}</span>
-              : view.at === 'upscale' ? <span>{ups.length || T('Nothing here yet.')}</span> : <><span>{loading ? '…' : total ? `${items.length} / ${total}` : T('Nothing here yet.')}</span>{items.length < total && <button className="btn small" disabled={loading} onClick={() => void more(items.length)}>+ more</button>}</>}
+              : view.at === 'upscale' ? <span>{ups.length || T('Nothing here yet.')}</span> : <><span>{loading ? '…' : total ? `${items.length} / ${total}` : T('Nothing here yet.')}</span>{items.length < total && <><button className="btn small" disabled={loading} onClick={() => void more(items.length)}>+ more</button> <button className="btn small" disabled={loading} onClick={() => void loadAll()}>{T(all ? 'Loading…' : 'Load All')}</button></>}</>}
           </div>
         </div>
       </div>
