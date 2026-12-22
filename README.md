@@ -34,7 +34,7 @@ LLM 4가지 방식은 [ComfyUI-TJ_NODE](https://github.com/designloves2/ComfyUI-
 **연결하는 법**
 - **Windows, 같은 PC에서 ComfyUI 를 켜 둔 경우**: 첫 화면에서 *이 PC (로컬)* 을 누르면 끝입니다.
 - **Windows, 다른 PC·도메인·Cloudflare 터널**: *다른 곳 (원격)* 을 눌러 주소(도메인·터널·`IP:포트`)를 넣으면 ① Canvers 서버인지 ② ComfyUI 인지 자동으로 알아봅니다. 로그인(Cloudflare Access)이 필요한 주소는 앱 창 안에서 로그인하고, 로그인 상태는 기억됩니다. 로그인 없이 쓰는 ComfyUI 는 *서비스 토큰*(Client ID/Secret)도 넣을 수 있습니다.
-- **macOS**: 앱을 켜면 서버 주소를 묻습니다(예: `canvers.tjtj.cloud`). 로그인이 필요하면 창 안에서 로그인합니다. 주소를 바꾸려면 메뉴의 **연결 설정…**(`⇧⌘K`). 파일을 내려받으면 `~/Downloads` 에 저장됩니다.
+- **macOS**: 앱을 켜면 서버 주소를 묻습니다(예: `canvers.tjnode.cloud`). 로그인이 필요하면 창 안에서 로그인합니다. 주소를 바꾸려면 메뉴의 **연결 설정…**(`⇧⌘K`). 파일을 내려받으면 `~/Downloads` 에 저장됩니다.
 - 두 앱 모두 창은 **하나**만 열립니다(로그인 팝업이나 새 창 링크도 지금 창에서 열림). Windows 앱에서는 화면 왼쪽 아래 작은 **⇄** 버튼이나 `Ctrl+Shift+K` 로 연결 화면에 돌아갑니다.
 
 **Windows 앱을 직접 만들려면** (개발자용): `npm run app:build` — Rust, Windows SDK(`rc.exe`), 업데이트 서명 키가 필요합니다. 만드는 법·함정은 [docs/DESKTOP_APP.md](docs/DESKTOP_APP.md), macOS 작업 명세는 [docs/DESKTOP_APP_MACOS.md](docs/DESKTOP_APP_MACOS.md), 두 PC 사이 인수인계는 [docs/MAC_HANDOFF.md](docs/MAC_HANDOFF.md).
@@ -105,7 +105,7 @@ claude mcp add canvers -e COMFY_URL=http://127.0.0.1:8188 -- node C:\경로\AI-O
 ```
 npm install
 npm run dev        # http://127.0.0.1:8765 (ComfyUI는 COMFY_URL 로 프록시)
-# vite.config.ts 로 띄우는 개발 서버는 127.0.0.1 에서 열립니다(cloudflared 터널용). 터널 도메인은 .trycloudflare.com, .tjtj.cloud
+# vite.config.ts 로 띄우는 개발 서버는 127.0.0.1 에서 열립니다(cloudflared 터널용). 터널 도메인은 .trycloudflare.com, .tjnode.cloud, .tjtj.cloud
 # 와 CANVERS_ALLOWED_HOSTS=a.example.com,b.example.com 으로 허용합니다.
 npm run typecheck
 npm run build && npm start

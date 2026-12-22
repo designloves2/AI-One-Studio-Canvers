@@ -52,6 +52,11 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
 
+### 2026-12-23 · 태그 없음 · 분류 B·D
+- 요약: 접속 주소 안내를 `canvers.tjnode.cloud` 로 바꿈(예전 주소도 계속 열림).
+- 변경 파일: macos/Canvers/connect.html(예시 문구만), README.md, docs/DESKTOP_APP.md, docs/DESKTOP_APP_MACOS.md
+- 맥 할 일: git pull. 새 예시 문구는 다음 맥 앱 빌드부터 보임. 저장된 주소는 바꾸지 않음.
+
 ### 2026-12-23 · 태그 없음 · 분류 A
 - 요약: 개발 서버가 `.tjnode.cloud` 주소를 허용.
 - 변경 파일: vite.config.ts

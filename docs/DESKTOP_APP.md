@@ -64,5 +64,5 @@
 ## 함정 (겪은 것)
 - PowerShell `Set-Content -Encoding utf8` 는 파일 앞에 BOM 을 붙여 `package.json` 이 깨진다 → Write 도구나 BOM 없는 저장을 쓸 것.
 - 리소스 경로 앞의 `\\?\` 는 Node 스크립트 경로에서 문제가 되어 `lib.rs` 의 `plain()` 으로 떼어 낸다.
-- 서버가 `0.0.0.0` 으로 열려 있어 터널(`canvers.tjtj.cloud`)도 그대로 쓸 수 있지만, 설치형 앱 서버 포트(8775)를 터널에 연결해야 한다.
+- 서버가 `0.0.0.0` 으로 열려 있어 터널(`canvers.tjnode.cloud`)도 그대로 쓸 수 있지만, 설치형 앱 서버 포트(8775)를 터널에 연결해야 한다.
 - 설치는 사용자 단위(`installMode: currentUser`)라 관리자 권한이 필요 없다. 코드 서명(SmartScreen 경고 제거)은 따로 인증서가 필요해 지금은 안 함 → 처음 설치할 때 "추가 정보 → 실행" 이 나올 수 있다.

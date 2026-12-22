@@ -13,7 +13,7 @@ button{margin-top:16px;background:#8b7bff;color:#fff;border:0;border-radius:8px;
 <small id="hint"></small><button id="go"></button><div id="log"></div></main>
 <script>
 const ko=/^ko/i.test(navigator.language);
-const t=ko?{sub:'Canvers 서버(ComfyUI가 있는 PC)의 주소를 넣어 주세요.',lab:'접속 주소',hint:'예: canvers.tjtj.cloud — 로그인이 필요한 주소면 다음 창에서 로그인합니다.',go:'연결',busy:'확인하는 중…'}
+const t=ko?{sub:'Canvers 서버(ComfyUI가 있는 PC)의 주소를 넣어 주세요.',lab:'접속 주소',hint:'예: canvers.tjnode.cloud — 로그인이 필요한 주소면 다음 창에서 로그인합니다.',go:'연결',busy:'확인하는 중…'}
 :{sub:'Enter the address of the Canvers server (the PC that runs ComfyUI).',lab:'Address',hint:'e.g. canvers.example.com — if it needs a sign-in, you sign in in the next window.',go:'Connect',busy:'Checking…'};
 for(const k of ['sub','lab','hint','go'])document.getElementById(k).textContent=t[k];
 const $=id=>document.getElementById(id);
