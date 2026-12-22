@@ -72,7 +72,7 @@
 - 노드 `nodes.py` 라우트(`/tj_studio_one/llm/*`, `/tj_shared/*`, `/minimax_h3_one/*` stitch·delete·clip_last_frame·config, `/tj_node/reflib/*`)에 의존한다. 라우트·필드가 바뀌면 `src/backend/*.ts` 와 `docs/ARCHITECTURE.md` 표를 맞춘다.
 - 합치기(stitch)는 전부 노드 서버 `/minimax_h3_one/stitch` 를 거친다(이 저장소는 ffmpeg 를 직접 부르지 않음). iPhone 재생 규격(yuv420p, 일정 fps, H.264 high 5.1 이하, faststart)은 노드가 책임진다.
 - 웹 쌍둥이 `AI-ONE-STUDIO` 와 기능이 같아야 하는 것(번역 KO/EN, H3 업스케일 분할, 연속성)은 같은 명세를 받아 각자 이식한다. 한쪽을 고치면 다른 쪽도 확인 필요.
-- 터널: `canvers.tjtj.cloud` → 8765. 허용 호스트는 `vite.config.ts` / `CANVERS_ALLOWED_HOSTS`. ComfyUI 는 `--enable-cors-header` 로 켜져 있음(주소를 바꾸면 `COMFY_URL` 또는 설정에서 입력 → `/canvers/target`).
+- 터널: `canvers.tjnode.cloud` → 8765. 허용 호스트는 `vite.config.ts` / `CANVERS_ALLOWED_HOSTS`. ComfyUI 는 `--enable-cors-header` 로 켜져 있음(주소를 바꾸면 `COMFY_URL` 또는 설정에서 입력 → `/canvers/target`).
 
 ## 8. 현재 진행 상황 (2026-12-23 기준, v2.65.0 — 버전별 내용은 아래 2.x 줄, v2.56.0 까지의 요약: 모드 등록에 갤러리·내 컴퓨터 파일(노드 v1.72.0, `src/refmod/gallery.js`), Asset 탭(에셋+모드, `src/refmod/` 는 노드 refmod_*.js 이식, `panels/ModsPanel.tsx`), 프롬프트 기록(🕘)·H3 RefMod 카드(노드 v1.71.0), 카메라 수치 옵션(노드 v1.69.0), 카메라 좌우 이름·앵글 유지 수정(노드 v1.68.1), 카메라 패널 개선·프롬프트 카드 Save Prompt(노드 v1.68.0), Camera Control 카드(프롬프트 카드 연결, ComfyUI-TJ_NODE v2.32.0+), 에셋 카테고리 관리, 모델 목록 자동 갱신, H3 이미지 Asset Library 참조, Director Mode, Split Sigma, Tiled 업스케일러, LLM 실시간 로그 포함)
 - 최근 릴리즈: 2.23.x 프록시·갤러리·라이트박스 → 2.24 클립 이어서 생성 카드 → 2.25 노드 v1.47.0(Kimchy 업스케일, LTX 업스케일 분할)·새로고침 뒤 여러 클립 복구 → 2.26.0 H3 업스케일 분할 모드(노드 v1.48.0) → 2.27.x 번역(KO/EN, 번역 LLM, 노드 v1.49.0~1.49.2), OpenRouter 기본 모델 제거.
