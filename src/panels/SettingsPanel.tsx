@@ -20,6 +20,7 @@ import { TAO_CHANGED } from '../canvas/TaoMateInfo';
 import { useT } from '../i18n';
 import { getUseKo, setUseKo, saveTranslateConfig, seedTranslate, toTranslateConfig, translateLlm } from '../backend/translate';
 import { translateText } from '../backend/bilingual';
+import { loadTranslateConfig, useThinking } from '../backend/translateConfig';
 
 function Row({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return <label className="srow"><span>{label}</span><div>{children}</div>{hint && <small>{hint}</small>}</label>;
@@ -257,6 +258,22 @@ function ImageModels() {
   );
 }
 
+/** the one Thinking switch of every LLM call (node web/shared/thinking_setting.js): saves at once, follows a change made in any other node */
+function ThinkingRow() {
+  const T = useT();
+  const on = useThinking();
+  const cloud = useCloud((s) => s.cloud);
+  useEffect(() => { void loadTranslateConfig(true); }, [cloud]);
+  const set = (v: boolean) => void saveTranslateConfig({ llama_thinking: v }).catch((e) => notify((e as Error).message));
+  return (
+    <div title={T('Off: the model answers at once. On: it reasons first - slower, and it needs more output tokens. Used by every LLM call in every node. Some models cannot turn thinking off.')}>
+      <Row label={T('Thinking (all LLM calls, every node)')}>
+        <select value={on ? 'on' : 'off'} onChange={(e) => set(e.target.value === 'on')}><option value="off">{T('Off (answer at once)')}</option><option value="on">{T('On (model default)')}</option></select>
+      </Row>
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ LLM (the four TJ backends)
 export function Llm({ target = 'main' }: { target?: 'main' | 'live' | 'vision' | 'director' | 'translate' }) {
   const T = useT();
@@ -317,7 +334,7 @@ export function Llm({ target = 'main' }: { target?: 'main' | 'live' | 'vision' |
       <h3>{T(tr ? 'Translation LLM' : dir ? 'Director LLM' : live ? 'Live Canvas LLM' : vis ? 'LLM (Vision) backend' : 'LLM (Brief) backend')}</h3>
       {alt && <FollowSelect kind={target as Exclude<LlmKind, 'main'>} />}
       {live && !liveSet.same && llm.backend === 'local' && llm.n_ctx < 8192 && <p className="status bad">{T('Live Canvas needs a context of 8192 or more for a local model.')}</p>}
-      {alt && (tr ? trSet.same : dir ? dirSet.same : live ? liveSet.same : visSet.same) ? null : <>
+      {alt && (tr ? trSet.same : dir ? dirSet.same : live ? liveSet.same : visSet.same) ? <ThinkingRow /> : <>
       <div className="backends">
         {BACKENDS.map((b) => (
           <button key={b.id} className={`bk ${llm.backend === b.id ? 'on' : ''}`} disabled={cloud && (b.id === 'local' || b.id === 'comfy')} onClick={() => setLlm({ backend: b.id as LlmBackend })} title={cloud && (b.id === 'local' || b.id === 'comfy') ? T('Needs your own ComfyUI') : b.hint}>
@@ -358,10 +375,11 @@ export function Llm({ target = 'main' }: { target?: 'main' | 'live' | 'vision' |
         <Row label=""><button className="btn" disabled={busy} onClick={() => void connect()}>{T('Connect & test')}</button></Row>
       </>}
 
+      <ThinkingRow />
+
       {llm.backend === 'comfy' ? <NativeLlmOptions /> : <>
         <Row label={T('Temperature')}><input type="number" step={0.05} min={0} max={2} value={llm.temperature} onChange={(e) => setLlm({ temperature: +e.target.value })} /></Row>
         <Row label={T('Max tokens')}><input type="number" step={50} min={50} max={8192} value={llm.max_tokens} onChange={(e) => setLlm({ max_tokens: +e.target.value })} /></Row>
-        {tr && llm.backend === 'local' && <Row label={T('Thinking')}><select value={llm.llama_thinking ? 'on' : 'off'} onChange={(e) => setLlm({ llama_thinking: e.target.value === 'on' })}><option value="off">{T('Off (answer at once)')}</option><option value="on">{T('On (model default)')}</option></select></Row>}
       </>}
 
       <div className="srow-actions">
@@ -381,7 +399,7 @@ function NativeLlmOptions() {
   const n = (k: 'max_length' | 'temperature' | 'top_k' | 'top_p' | 'min_p' | 'repetition_penalty' | 'presence_penalty' | 'seed', label: string, step: number, min: number, max: number) => (
     <Row label={T(label)}><input type="number" step={step} min={min} max={max} value={o[k]} onChange={(e) => set({ [k]: +e.target.value })} /></Row>
   );
-  const b = (k: 'sampling' | 'thinking' | 'use_default_template', label: string) => <Row label={T(label)}><input type="checkbox" checked={o[k]} onChange={(e) => set({ [k]: e.target.checked })} /></Row>;
+  const b = (k: 'sampling' | 'use_default_template', label: string) => <Row label={T(label)}><input type="checkbox" checked={o[k]} onChange={(e) => set({ [k]: e.target.checked })} /></Row>;
   return (
     <div className="native-llm">
       <h4>{T('ComfyUI native — Generate Text details')}</h4>
@@ -392,7 +410,7 @@ function NativeLlmOptions() {
         {n('repetition_penalty', 'Repetition penalty', 0.01, 0.5, 2)}{n('presence_penalty', 'Presence penalty', 0.1, -2, 2)}
       </>}
       {n('seed', 'Seed', 1, 0, 2 ** 31)}
-      {b('thinking', 'Thinking')}{b('use_default_template', 'Use default template')}
+      {b('use_default_template', 'Use default template')}
       <Row label={T('MTP')}><Select value={o.mtp} onChange={(v) => set({ mtp: v })} options={MTP_CHOICES} /></Row>
       <p className="muted">{T('Used by every tool that writes with ComfyUI Generate Text. Today the Prompt Enhance routes take the length, the temperature and the seed; the other options are kept for the Generate Text node (TextGenerateV2 when ComfyUI has it).')}</p>
       <button className="btn" onClick={reset}>{T('Reset to defaults')}</button>

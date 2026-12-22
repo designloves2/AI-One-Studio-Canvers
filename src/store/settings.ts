@@ -24,8 +24,6 @@ export interface LlmSettings {
   // shared
   temperature: number;
   max_tokens: number;
-  /** Translation LLM on a local GGUF only: let the model reason before it answers (off by default) */
-  llama_thinking?: boolean;
 }
 
 export const DEFAULT_LLM: LlmSettings = {

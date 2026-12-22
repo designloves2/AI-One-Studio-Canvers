@@ -129,8 +129,6 @@ export interface LlmRequest {
   tag?: string;
   /** set by runLlm: the number the server echoes in its events and its answer */
   callId?: string;
-  /** local GGUF only: turn the model's reasoning off (translation) */
-  noThink?: boolean;
 }
 
 const toDataUrl = (b: Blob) => new Promise<string>((res, rej) => {
@@ -154,16 +152,16 @@ async function imageDataUrl(a: Asset, maxEdge = 1280): Promise<string> {
   return toDataUrl(out);
 }
 
-function common(l: LlmSettings, req: LlmRequest) {
+// Thinking on / off is not sent: the server reads the shared switch itself (translateConfig.ts).
+async function common(l: LlmSettings, req: LlmRequest) {
   // ComfyUI's own Generate Text takes its length / temperature / seed from the "native" details (Settings → LLM), the other backends from the slot
-  const nat = l.backend === 'comfy' ? nativeRequest() : null;
+  const nat = l.backend === 'comfy' ? await nativeRequest() : null;
   return {
     call_id: req.callId,
     backend: l.backend,
     temperature: req.temperature ?? nat?.temperature ?? l.temperature,
     max_tokens: req.max_tokens ?? nat?.max_tokens ?? l.max_tokens,
     ...(nat ? { seed: nat.seed, native: nat.native } : {}),
-    ...(req.noThink ? { no_think: true } : {}),
     gguf_model: l.gguf_model, mmproj_file: l.mmproj_file,
     n_ctx: l.n_ctx, n_gpu_layers: l.n_gpu_layers,
     text_encoder_name: l.text_encoder_name, clip_loader_type: l.clip_loader_type,
@@ -246,7 +244,7 @@ async function runLlmNow(req: LlmRequest, retried: boolean): Promise<string> {
     const b64 = await imageDataUrl(images[0]);
     const instruction = [req.system, req.prompt].filter(Boolean).join('\n\n');
     res = await postJson('/tj_studio_one/llm/image_to_prompt', {
-      ...common(l, req),
+      ...(await common(l, req)),
       or_model: l.or_model_vision,
       image_b64: b64,
       vision_task: 'Custom Instruction',
@@ -255,7 +253,7 @@ async function runLlmNow(req: LlmRequest, retried: boolean): Promise<string> {
     }, limit);
   } else {
     res = await postJson('/tj_studio_one/llm/enhance', {
-      ...common(l, req),
+      ...(await common(l, req)),
       ...(req.refine ? { refine_instruction: req.refine, ...(req.style ?? {}) }
         : req.style ? { ...req.style }
         : { system_override: req.system || 'You are a helpful assistant. Answer concisely.' }),

@@ -1448,7 +1448,7 @@ var require_react_development = __commonJS({
           var dispatcher = resolveDispatcher();
           return dispatcher.useId();
         }
-        function useSyncExternalStore2(subscribe, getSnapshot, getServerSnapshot) {
+        function useSyncExternalStore3(subscribe, getSnapshot, getServerSnapshot) {
           var dispatcher = resolveDispatcher();
           return dispatcher.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
         }
@@ -2198,7 +2198,7 @@ var require_react_development = __commonJS({
         exports.useReducer = useReducer;
         exports.useRef = useRef2;
         exports.useState = useState4;
-        exports.useSyncExternalStore = useSyncExternalStore2;
+        exports.useSyncExternalStore = useSyncExternalStore3;
         exports.useTransition = useTransition;
         exports.version = ReactVersion;
         if (typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ !== "undefined" && typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop === "function") {
@@ -6692,7 +6692,10 @@ var init_i18n_director = __esm({
       "Top P": "Top P",
       "Min P": "Min P",
       "Presence penalty": "\uC874\uC7AC \uD328\uB110\uD2F0",
-      "Thinking": "\uC0DD\uAC01 \uBAA8\uB4DC",
+      "Thinking (all LLM calls, every node)": "\uC0DD\uAC01 \uBAA8\uB4DC (\uBAA8\uB4E0 LLM \uD638\uCD9C, \uBAA8\uB4E0 \uB178\uB4DC)",
+      "Off (answer at once)": "\uB054 (\uBC14\uB85C \uB2F5\uD568)",
+      "On (model default)": "\uCF2C (\uBAA8\uB378 \uAE30\uBCF8\uAC12)",
+      "Off: the model answers at once. On: it reasons first - slower, and it needs more output tokens. Used by every LLM call in every node. Some models cannot turn thinking off.": "\uB054: \uBC14\uB85C \uB2F5\uD569\uB2C8\uB2E4. \uCF2C: \uBA3C\uC800 \uC0DD\uAC01\uD55C \uB4A4 \uB2F5\uD574\uC11C \uB354 \uB290\uB9AC\uACE0 \uCD9C\uB825 \uD1A0\uD070\uC774 \uB354 \uD544\uC694\uD569\uB2C8\uB2E4. \uBAA8\uB4E0 \uB178\uB4DC\uC758 \uBAA8\uB4E0 LLM \uD638\uCD9C\uC5D0 \uC801\uC6A9\uB429\uB2C8\uB2E4. \uC0DD\uAC01\uC744 \uB04C \uC218 \uC5C6\uB294 \uBAA8\uB378\uB3C4 \uC788\uC2B5\uB2C8\uB2E4.",
       "Use default template": "\uAE30\uBCF8 \uD15C\uD50C\uB9BF \uC0AC\uC6A9"
     };
   }
@@ -9382,8 +9385,42 @@ async function igEnhance(o) {
 }
 
 // src/backend/translate.ts
+var import_react8 = __toESM(require_react(), 1);
+init_http();
+
+// src/backend/translateConfig.ts
 var import_react7 = __toESM(require_react(), 1);
 init_http();
+init_comfy();
+var TRANSLATE_DEFAULTS = { backend: "native", native_clip: "", or_model: "", llama_model: "", llama_n_ctx: 16e3, llama_max_tokens: 4096, llama_thinking: false, custom_base: "", custom_model: "", custom_ctx: 0 };
+var cfg = { ...TRANSLATE_DEFAULTS };
+var loaded = null;
+var subs = /* @__PURE__ */ new Set();
+var put = (d) => {
+  cfg = { ...TRANSLATE_DEFAULTS, ...d ?? {} };
+  subs.forEach((f) => f());
+  return cfg;
+};
+var listening = false;
+function listenOnce() {
+  if (listening) return;
+  listening = true;
+  onSocket((m) => {
+    if (m?.type === "tj_translate_config") put(m.data);
+  });
+}
+function loadTranslateConfig(force = false) {
+  listenOnce();
+  if (!loaded || force) loaded = getJson("/tj_shared/translate_config").then(put).catch(() => {
+    loaded = null;
+    return cfg;
+  });
+  return loaded;
+}
+async function thinkingOn() {
+  await loadTranslateConfig();
+  return !!cfg.llama_thinking;
+}
 
 // src/backend/nativeOpts.ts
 init_esm();
@@ -9397,7 +9434,6 @@ var NATIVE_DEFAULTS = {
   repetition_penalty: 1.05,
   presence_penalty: 0,
   seed: 0,
-  thinking: false,
   use_default_template: true,
   mtp: "auto"
 };
@@ -9429,9 +9465,9 @@ var useNativeOpts = create((set2, get) => ({
   }
 }));
 var nativeOpts = () => useNativeOpts.getState().opts;
-function nativeRequest() {
+async function nativeRequest() {
   const o = nativeOpts();
-  return { max_tokens: Math.max(1, Math.round(o.max_length)), temperature: o.sampling ? o.temperature : 0, seed: Math.max(0, Math.round(o.seed)), native: o };
+  return { max_tokens: Math.max(1, Math.round(o.max_length)), temperature: o.sampling ? o.temperature : 0, seed: Math.max(0, Math.round(o.seed)), native: { ...o, thinking: await thinkingOn() } };
 }
 
 // src/backend/llmLog.ts
@@ -9562,15 +9598,14 @@ async function imageDataUrl(a, maxEdge = 1280) {
   const out = await new Promise((res, rej) => c.toBlob((b) => b ? res(b) : rej(new Error("encode failed")), "image/jpeg", 0.9));
   return toDataUrl(out);
 }
-function common(l, req) {
-  const nat = l.backend === "comfy" ? nativeRequest() : null;
+async function common(l, req) {
+  const nat = l.backend === "comfy" ? await nativeRequest() : null;
   return {
     call_id: req.callId,
     backend: l.backend,
     temperature: req.temperature ?? nat?.temperature ?? l.temperature,
     max_tokens: req.max_tokens ?? nat?.max_tokens ?? l.max_tokens,
     ...nat ? { seed: nat.seed, native: nat.native } : {},
-    ...req.noThink ? { no_think: true } : {},
     gguf_model: l.gguf_model,
     mmproj_file: l.mmproj_file,
     n_ctx: l.n_ctx,
@@ -9599,10 +9634,10 @@ function llmFor(req) {
   return req.images?.length ? effectiveLlm("vision") : llm;
 }
 var usageOf = /* @__PURE__ */ new Map();
-var listening = false;
-function listenOnce() {
-  if (listening) return;
-  listening = true;
+var listening2 = false;
+function listenOnce2() {
+  if (listening2) return;
+  listening2 = true;
   onSocket((m) => {
     if (m?.type === "tj_llm_progress" && m.data) useLlmLog.getState().event(m.data);
   });
@@ -9610,7 +9645,7 @@ function listenOnce() {
 async function runLlm(req) {
   const l = llmFor(req);
   const release = await acquireLocalLlm(l.backend, req.where);
-  listenOnce();
+  listenOnce2();
   const callId = newCallId();
   const t0 = Date.now();
   const inChars = (req.system?.length ?? 0) + (req.prompt?.length ?? 0) + (req.refine?.length ?? 0);
@@ -9652,7 +9687,7 @@ async function runLlmNow(req, retried) {
     const b64 = await imageDataUrl(images[0]);
     const instruction = [req.system, req.prompt].filter(Boolean).join("\n\n");
     res = await postJson("/tj_studio_one/llm/image_to_prompt", {
-      ...common(l, req),
+      ...await common(l, req),
       or_model: l.or_model_vision,
       image_b64: b64,
       vision_task: "Custom Instruction",
@@ -9661,7 +9696,7 @@ async function runLlmNow(req, retried) {
     }, limit);
   } else {
     res = await postJson("/tj_studio_one/llm/enhance", {
-      ...common(l, req),
+      ...await common(l, req),
       ...req.refine ? { refine_instruction: req.refine, ...req.style ?? {} } : req.style ? { ...req.style } : { system_override: req.system || "You are a helpful assistant. Answer concisely." },
       prompt: req.prompt
     }, limit);
@@ -9702,8 +9737,6 @@ var koKey = (key) => `${key}Ko`;
 var newestKey = (key) => `${key}Newest`;
 
 // src/backend/translate.ts
-var TRANSLATE_DEFAULTS = { backend: "native", native_clip: "", or_model: "", llama_model: "", llama_n_ctx: 16e3, llama_max_tokens: 4096, llama_thinking: false, custom_base: "", custom_model: "", custom_ctx: 0 };
-var cfg = { ...TRANSLATE_DEFAULTS };
 function putEnglish(id, key, text3, ko = "") {
   const g = useGraph.getState();
   g.setParam(id, key, text3);
@@ -10950,7 +10983,7 @@ var draw = (src) => {
   return c;
 };
 var pixels = (c) => c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, c.width, c.height);
-var put = (c, d) => {
+var put2 = (c, d) => {
   c.getContext("2d", { willReadFrequently: true }).putImageData(d, 0, 0);
   return c;
 };
@@ -10983,7 +11016,7 @@ function convolve(c, kernel, div = 1) {
     }
     out.data[(y * w + x) * 4 + 3] = src.data[(y * w + x) * 4 + 3];
   }
-  return put(newCanvas(w, h), out);
+  return put2(newCanvas(w, h), out);
 }
 function applyOp(op, img, p) {
   const w = img.width, h = img.height;
@@ -11034,7 +11067,7 @@ function applyOp(op, img, p) {
           d.data[i] = clamp2(d.data[i] + warm * 0.6);
           d.data[i + 2] = clamp2(d.data[i + 2] - warm * 0.6);
         }
-        put(c, d);
+        put2(c, d);
       }
       return c;
     }
@@ -11049,7 +11082,7 @@ function applyOp(op, img, p) {
         d.data[i + 1] = lut[d.data[i + 1]];
         d.data[i + 2] = lut[d.data[i + 2]];
       }
-      return put(c, d);
+      return put2(c, d);
     }
     case "rotate-flip": {
       const r = n3(p.rotate) % 360;
@@ -11075,7 +11108,7 @@ function applyOp(op, img, p) {
         const v = y >= lv ? 255 : 0;
         d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
       }
-      return put(c, d);
+      return put2(c, d);
     }
     case "posterize": {
       const c = draw(img);
@@ -11083,7 +11116,7 @@ function applyOp(op, img, p) {
       const lv = Math.max(2, n3(p.levels, 6));
       const step = 255 / (lv - 1);
       for (let i = 0; i < d.data.length; i += 4) for (let k = 0; k < 3; k++) d.data[i + k] = Math.round(Math.round(d.data[i + k] / step) * step);
-      return put(c, d);
+      return put2(c, d);
     }
     case "vignette": {
       const c = draw(img);
@@ -11119,7 +11152,7 @@ function channelOp(img, channel) {
     d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
     d.data[i + 3] = 255;
   }
-  put(c, d);
+  put2(c, d);
   return { image: c, mask: draw(c) };
 }
 var BLEND = {
@@ -11169,7 +11202,7 @@ function maskGrow(img, amount, feather) {
       d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
       d.data[i + 3] = 255;
     }
-    c = put(b, d);
+    c = put2(b, d);
   }
   if (feather > 0) c = filtered(c, `blur(${feather}px)`);
   return c;
@@ -13840,7 +13873,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.65.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.66.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);
