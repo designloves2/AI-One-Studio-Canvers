@@ -1,6 +1,10 @@
-# HANDOFF — AI ONE Studio Canvers (v2.64.0, 카드 덱 방식)
+# HANDOFF — AI ONE Studio Canvers (v2.65.0, 카드 덱 방식)
 
-이어서 작업하는 쪽은 이 문서만 읽으면 됩니다. (작업 중 계속 갱신됨)
+이어서 작업하는 쪽은 먼저 `CLAUDE.md`(규칙·현재 상태)와 `CHANGELOG.md`(최신 동작)를 읽으세요. 아래 "완료" 목록은 초기 버전 기록입니다.
+
+## 최신 상태 (v2.65.0, 2026-12-23)
+- 원노드 v1.100.0 까지 이식 + v1.96.9 Motion Smooth. 스위치 아이콘 줄(Grain · Camera · Turbo · CodecOPSD), TaoMate-RefVSR, Face Refine Plus 붙이기, 카메라 앵글 3D 패널(Qwen 2511 / Qwen Image 2.1), Motion Smooth 카드.
+- 위 기능의 **실제 생성은 아직 시험하지 않음**(화면·문법·빌드만 확인).
 
 ## 방향 (가장 중요)
 - freavy식 **카드(노드) 그래프 캔버스** + 기능은 전부 **STUDIO_ONE / TJ_NODE 를 백엔드 API 로** 호출.

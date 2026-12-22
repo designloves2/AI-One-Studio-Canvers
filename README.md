@@ -115,7 +115,7 @@ npm run mock       # GPU 없이 UI 시험용 가짜 ComfyUI (:8188)
 ## Krea 2 부분 편집 (Region Edit)
 지시문으로 바뀌는 부분만 다시 그리고 나머지는 원본 그대로 둡니다. 로컬 전용이며 커스텀 노드 [comfyui-krea2-efficient-edit](https://github.com/BenDLH/comfyui-krea2-efficient-edit) 와 Krea 2 Identity Edit LoRA 가 필요합니다. 감사합니다, **BenDLH**(이 노드) · **Conrad Locke**(comfyui-krea2edit 와 Identity Edit LoRA).
 
-## H3 스위치 아이콘 · TaoMate-RefVSR 업스케일
+## 스위치 아이콘 · 카메라 앵글 · 움직임 다듬기 · TaoMate-RefVSR
 - **아이콘 한 줄**: 이미지·업스케일 카드에는 Grain · Camera · Turbo, H3 영상 카드에는 여기에 CodecOPSD까지 켜기/끄기 아이콘이 나옵니다. 그 카드에서 못 쓰는 것은 흐리게 보이고, 마우스를 올리면 이유가 나옵니다. 설정은 켜져 있을 때만 열립니다(캔버스 카드는 아이콘 아래, 심플 모드는 위 — 아이콘 자리는 움직이지 않습니다).
 - **카메라 앵글 카드**: 원노드와 같은 3D 화면에서 분홍 고리(방향)·청록 호(높이)·노란 선(거리)을 끌거나 H / V / Z 목록에서 고릅니다. Qwen Image 2.1 엔진은 카드에 앵글 LoRA가 없으면 One Studio에 저장된 것을 씁니다.
 - **움직임 다듬기 (Motion Smooth)**: 박자가 어긋난 프레임만 다시 맞추고 움직이는 부분에 모션 블러를 넣는 영상 후처리 카드(로컬 전용, ComfyUI-TJ_NODE v2.39.0 이상).

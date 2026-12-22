@@ -81,6 +81,12 @@ ComfyUI :8188  ── 표준 API: /prompt /ws /upload/image /view /history /obje
 - **오디오**: Music Generate (엔진 선택: Ace-Step / MiniMax / YuE2 — 카드 하나로 유지), Music Writer (LLM)
 - **분석(ITDA)**: Scene Detect, Beat Detect
 
+## 스위치 아이콘 · 카메라 앵글 · Motion Smooth (v2.64~2.65)
+- 아이콘 줄: `src/ui/SwitchStrip.tsx` (Grain · Camera · Turbo, `video-generate` 는 CodecOPSD 까지). 설정은 캔버스 카드에서 줄 아래(`below`), 심플 모드에서 줄 위에 열린다.
+- CodecOPSD: `src/backend/codecopsd.ts`. TaoMate-RefVSR: `post.ts addTaoMate`.
+- 카메라 앵글 카드: `src/canvas/AngleBody.tsx`(패널) + `src/camera/angle_scene.js`(원노드 `ui_angle_qe.js` 복사본) + `src/backend/angle.ts`(문장, 저장된 앵글 LoRA 는 `GET /qwenimage21_one/config`).
+- Motion Smooth(`pp-motion`): `post.ts` 의 `motion` 단계 → `TJ_MotionSmooth`. 로컬 전용(`server-lib/cloud/local.mjs RH_LOCAL`).
+
 ## LTX Director 데이터 흐름
 `ltx-director` 러너(`engine/more.ts`) → `buildLtxGraph`(`backend/ltx.ts`) → `LTXDirectorTJ25` 노드의 `timeline_data` JSON.
 - 단위는 프레임(24fps). `segments`(텍스트/이미지), `audioSegments`(`audioFile`), `motionSegments`(`videoFile`, `videoStrength`) 를 채우고 `use_custom_audio` / `use_custom_motion` 을 켠다.
