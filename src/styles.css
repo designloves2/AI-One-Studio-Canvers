@@ -492,8 +492,8 @@ button.save-state.dirty { cursor: pointer; } button.save-state.dirty:hover { bac
 .dirx-steps li.done { color: var(--fg); } .dirx-steps li.done span { background: var(--acc2); color: #04140c; }
 .dirx-steps li.cur { background: var(--acc); color: #fff; } .dirx-steps li.cur span { background: #fff; color: var(--acc); } .dirx-steps li.bad { background: var(--bad); }
 .dirx-result { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
-.dirx-welcome { max-width: 760px; margin: 6vh auto 0; text-align: center; color: var(--muted); } .dirx-welcome h2 { color: var(--fg); }
-.dirx-examples { display: flex; flex-direction: column; gap: 8px; margin: 18px 0; } .dirx-examples .btn { text-align: left; line-height: 1.4; padding: 9px 12px; }
+.dirx-welcome { max-width: 760px; margin: 6vh auto 0; text-align: center; color: var(--muted); word-break: keep-all; } .dirx-welcome h2 { color: var(--fg); }
+.dirx-examples { display: flex; flex-direction: column; gap: 8px; margin: 18px 0; } .dirx-examples .btn { text-align: left; line-height: 1.4; padding: 9px 12px; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .dirx-demo { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; }
 .dirx-card { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; } .dirx-card h3, .dirx-card h4 { margin: 0; } .dirx-card h3 small, .dirx-card h4 small { color: var(--muted); font-weight: 400; margin-left: 8px; }
 .dirx-prose { margin: 0; line-height: 1.6; white-space: pre-wrap; } .dirx-muted { color: var(--muted); }
@@ -700,7 +700,9 @@ button.save-state.dirty { cursor: pointer; } button.save-state.dirty:hover { bac
 /* model settings button (bottom-left of the chat box) and its dialog */
 .dirx-model { display: inline-flex; align-items: center; gap: 6px; max-width: 46%; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line2); background: var(--bg3); color: var(--muted); font-size: 11.5px; cursor: pointer; } .dirx-model:hover { color: var(--fg); border-color: var(--acc); }
 .dirx-model span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dirx-input-bar { gap: 10px; } .dirx-input-bar .dirx-hint { margin-left: auto; white-space: nowrap; }
+.dirx-input-bar { gap: 10px; } .dirx-input-bar .dirx-hint { margin-left: auto; min-width: 0; word-break: keep-all; }
+/* the chat has its own width (it can be dragged): the model name gives way first, then the key hint */
+.dirx-input { container-type: inline-size; } @container (max-width: 430px) { .dirx-model { max-width: 36%; } } @container (max-width: 340px) { .dirx-input-bar .dirx-hint { display: none; } .dirx-model { max-width: 70%; } }
 .dx-modal-box.wide { width: min(640px, 100%); } .dx-modal-scroll { overflow-y: auto; min-height: 0; padding-right: 4px; }
 @media (max-width: 700px) { .dirx-input-bar .dirx-hint { display: none; } .dirx-model { max-width: 70%; } }
 
@@ -926,3 +928,24 @@ button.save-state.dirty { cursor: pointer; } button.save-state.dirty:hover { bac
 .sw-warn { color: #ffb347; font-size: 11px; word-break: keep-all; }
 .tao-info { padding: 0 10px 8px; font-size: 11px; color: var(--muted); word-break: keep-all; } .tao-info p { margin: 6px 0 0; } .tao-pick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .more-row { display: flex; gap: 8px; margin-top: 8px; } .more-row .btn { flex: 1; }
+
+/* top bar: a long project name is cut with ... instead of running under the mode buttons */
+.subbar .left .project-btn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.subbar .project-btn .ptab-edit { max-width: calc(100% - 26px); }
+/* RunningHub and ComfyUI are both shown (a badge stands before the meters): the meters go sooner, or the project tabs have no room */
+.topbar .brand { white-space: nowrap; } .topbar .engine-dot i, .topbar .restart-btn { flex: none; }
+@media (max-width: 1000px) { .topbar-right > * + .sysmon { display: none; } }
+@media (max-width: 800px) { .topbar:has(.topbar-right > * + .sysmon) .ptab { max-width: 106px; } .topbar:has(.topbar-right > * + .sysmon) .ptabs { min-width: 140px; } }
+/* narrow window: no system meters, the save state is only its sign (the full text is the tooltip), names give way first */
+@media (max-width: 700px) {
+  .topbar .sysmon, .save-txt { display: none; }
+  .topbar .brand { flex: 0 1000 auto; min-width: 22px; overflow: hidden; } .topbar .brand img { flex: none; }
+  .topbar .brand b, .topbar .brand em { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .ptabs { min-width: 140px; }
+  .topbar .topbar-right { min-width: 0; } .topbar .topbar-right .engine-dot { min-width: 14px; overflow: hidden; white-space: nowrap; }
+}
+@media (max-width: 480px) {
+  .topbar, .subbar { gap: 8px; padding: 0 10px; }
+  .subbar { grid-template-columns: minmax(0, 1fr) auto; } .subbar .right { display: none; } .subbar .left { gap: 6px; }
+  .subbar .mode-toggle button { padding: 5px 9px; } .ptab { max-width: 106px; }
+}

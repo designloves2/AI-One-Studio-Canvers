@@ -127,7 +127,7 @@ function TopBar() {
           <span className="project-btn" title={T('Double-click to rename')} onDoubleClick={() => void startEdit(activeId, project?.name ?? '', 'sub')}>📁 {editing === activeId && editingFrom === 'sub'
             ? <input className="ptab-edit" autoFocus value={draft} placeholder={T('Project name')} onChange={(e) => setDraft(e.target.value)} onBlur={commitEdit} onKeyDown={onEditKey} onFocus={(e) => e.currentTarget.select()} />
             : <b>{project?.name ?? T('New project')}</b>}</span>
-          <button className={`save-state ${unsaved ? 'dirty' : 'clean'}`} title={unsaved ? `${T('Not saved')} — ${T('Click to save')} (Ctrl+S)` : T('Saved')} onClick={() => { if (unsaved) void saveAll(); }}>{unsaved ? '●' : '✓'} {unsaved ? T('Not saved') : T('Saved')}</button>
+          <button className={`save-state ${unsaved ? 'dirty' : 'clean'}`} title={unsaved ? `${T('Not saved')} — ${T('Click to save')} (Ctrl+S)` : T('Saved')} onClick={() => { if (unsaved) void saveAll(); }}>{unsaved ? '●' : '✓'}<span className="save-txt"> {unsaved ? T('Not saved') : T('Saved')}</span></button>
         </div>
         <div className="mode-toggle">
           {([['director', 'Director', hasDirector], ['canvas', 'Canvas', hasCanvas], ['simple', 'Simple', hasSimple]] as const).map(([id, label, has]) => (

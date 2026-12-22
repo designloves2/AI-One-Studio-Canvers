@@ -1,8 +1,9 @@
-# HANDOFF — AI ONE Studio Canvers (v2.66.0, 카드 덱 방식)
+# HANDOFF — AI ONE Studio Canvers (v2.66.1, 카드 덱 방식)
 
 이어서 작업하는 쪽은 먼저 `CLAUDE.md`(규칙·현재 상태)와 `CHANGELOG.md`(최신 동작)를 읽으세요. 아래 "완료" 목록은 초기 버전 기록입니다.
 
-## 최신 상태 (v2.66.0, 2026-12-23)
+## 최신 상태 (v2.66.1, 2026-12-23)
+- 좁은 창에서 맨 위 줄과 디렉터 첫 화면이 겹치거나 넘치던 것 수정.
 - 생각 모드(Thinking) 스위치 하나로 모든 LLM 호출 제어(원노드 v1.101.0, 기본 꺼짐).
 - 원노드 v1.100.0 까지 이식 + v1.96.9 Motion Smooth. 스위치 아이콘 줄(Grain · Camera · Turbo · CodecOPSD), TaoMate-RefVSR, Face Refine Plus 붙이기, 카메라 앵글 3D 패널(Qwen 2511 / Qwen Image 2.1), Motion Smooth 카드.
 - 위 기능의 **실제 생성은 아직 시험하지 않음**(화면·문법·빌드만 확인).
