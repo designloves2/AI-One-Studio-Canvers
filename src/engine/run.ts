@@ -9,6 +9,7 @@ import { isCloud } from '../backend/cloud';
 import { postJson } from '../backend/http';
 import { resolveH3Models } from '../backend/h3';
 import { t } from '../i18n';
+import { anglePrompt, savedAngleLora } from '../backend/angle';
 import { cardOff, engineOff, NA_TEXT } from '../backend/cloudLimits';
 import { historyKeyOf, recordPrompt } from '../backend/promptHistory';
 import type { Asset, GraphEdge, GraphNode, NodeDef, Primitive } from '../types';
@@ -322,14 +323,6 @@ async function ideogramRun(c: Ctx, mode: 't2i' | 'edit'): Promise<Asset[]> {
   return out;
 }
 
-/** the camera sentence of the Camera Angle card (node buildAnglePrompt); Qwen Image 2.1's LoRA has no trigger word */
-function anglePrompt(p: Record<string, Primitive>, family: Family): string {
-  const h = num(p.angle_h), v = num(p.angle_v), z = num(p.angle_zoom, 5);
-  const az = ['front view', 'front-right quarter view', 'right side view', 'back-right quarter view', 'back view', 'back-left quarter view', 'left side view', 'front-left quarter view'][Math.round((((h % 360) + 360) % 360) / 45) % 8];
-  const elev = v < -15 ? 'low-angle shot' : v < 15 ? 'eye-level shot' : v < 45 ? 'elevated shot' : 'high-angle shot';
-  return `${family === 'qwen21' ? '' : '<sks> '}${az} ${elev} ${z < 4 ? 'close-up' : z < 7 ? 'medium shot' : 'wide shot'}`;
-}
-
 function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
   return async (c) => {
     const eng = engineFor(c.def, c.engineId)!;
@@ -338,7 +331,10 @@ function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
     const p = c.p;
     const isAngle = c.def.id === 'camera-angle';
     if (isAngle && !c.inputs('image').length) throw new Error('No source image uploaded for ANGLE.');
-    if (isAngle && family === 'qwen21' && str(p.angle_lora, 'none') === 'none') throw new Error(t('Select the Camera Angle LoRA on the card (Angle LoRA).'));
+    // Qwen Image 2.1 without a LoRA on the card uses the one saved in One Studio's settings
+    let angleLora = { name: str(p.angle_lora, 'none'), strength: num(p.angle_strength, 1) };
+    if (isAngle && family === 'qwen21' && angleLora.name === 'none') { const l = await savedAngleLora(); if (l) angleLora = { name: l.name, strength: angleLora.strength === 1 ? l.strength : angleLora.strength }; }
+    if (isAngle && family === 'qwen21' && angleLora.name === 'none') throw new Error(t('Select the Camera Angle LoRA on the card (Angle LoRA).'));
     if (family === 'ideogram46') return ideogramRun(c, c.def.id === 'image-edit' ? 'edit' : 't2i');
     const settings = useSettings.getState();
     const seedIn = c.inputs('seed_in')[0];
@@ -387,7 +383,7 @@ function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
       seed, denoise: num(p.denoise, 1), batch: Math.max(1, num(p.batch, 1)),
       images: inputFiles, mask: maskFile,
       pad: { left: num(p.left), top: num(p.top), right: num(p.right), bottom: num(p.bottom) },
-      loras: [...(isAngle ? [lora('angle_lora', 'angle_strength')] : []), ...turbo, lora('lora1', 'lora1_strength'), lora('lora2', 'lora2_strength'), ...cardLoras(c)],
+      loras: [...(isAngle ? [angleLora] : []), ...turbo, lora('lora1', 'lora1_strength'), lora('lora2', 'lora2_strength'), ...cardLoras(c)],
       models: settings.models[family], saveSubfolder: settings.saveSubfolder,
       bgModel: str(p.bg_model),
       control: { preprocessor: str(p.cn_pre, 'DepthAnythingPreprocessor'), resolution: num(p.cn_res, 1024), strength: num(p.cn_strength, 1), patch: str(p.cn_patch, 'none') },

@@ -96,7 +96,7 @@ export function SimpleView() {
   return (
     <div className="simple">
       <div className="feed">
-        {!runs.length && <div className="hint"><h2>AI ONE Studio Canvers</h2><p>{T('Describe what you want below and press Generate.')}</p><p className="muted">{T('If your first sentence asks for a canvas, it opens the canvas; if it asks for a drama, ad, music video or other production, it opens the Director.')}</p></div>}
+        {!runs.length && !open && <div className="hint"><h2>AI ONE Studio Canvers</h2><p>{T('Describe what you want below and press Generate.')}</p><p className="muted">{T('If your first sentence asks for a canvas, it opens the canvas; if it asks for a drama, ad, music video or other production, it opens the Director.')}</p></div>}
         {runs.map((r) => (
           <article key={r.id} className="sim-run">
             <div className="bubble user"><p className="run-prompt">{r.prompt}</p><time>{new Date(r.createdAt).toLocaleTimeString()}</time></div>

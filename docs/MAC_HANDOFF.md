@@ -52,6 +52,11 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
 
+### 2026-12-22 · 태그 없음(릴리즈 보류) · 분류 A
+- 요약: v2.64.0 검토 반영(아이콘 줄 고정, 심플 모드 글 겹침, 카메라 앵글 3D 패널, 저장된 앵글 LoRA 사용, Motion Smooth 카드).
+- 변경 파일: src/camera/angle_scene.js(새), src/canvas/AngleBody.tsx(새), src/backend/angle.ts(새), SwitchStrip.tsx, SimpleView.tsx, post.ts, registry, server-lib/cloud
+- 맥 할 일: 없음(화면/서버만)
+
 ### 2026-12-22 · 태그 v2.64.0 · 분류 A·C
 - 요약: 원노드 v1.99.0·v1.100.0 이식(아이콘 줄, CodecOPSD, TaoMate, 얼굴 리파인 붙이기 교체, Qwen 2.1 카메라 앵글, 갤러리 모두 불러오기).
 - 변경 파일: src/ui/SwitchStrip.tsx(새), src/backend/codecopsd.ts(새), src/canvas/TaoMateInfo.tsx(새), src/refmod/video_still.js(새), faceRefine.ts, h3.ts, post.ts, engine/run.ts·more.ts, registry, 갤러리 패널, server-lib/cloud

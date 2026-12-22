@@ -298,6 +298,7 @@ export const EXTRA_RUNNERS: Record<string, Runner> = {
   'pp-skin': post((c) => ({ kind: 'skin', evenness: num(c.p.evenness), smoothing: num(c.p.smoothing), redness: num(c.p.redness), shine: num(c.p.shine), blemish: str(c.p.blemish, 'off'), preserveMarks: c.p.preserve !== false, microtexture: num(c.p.microtexture) })),
   'pp-grain': post((c) => ({ kind: 'grain', amount: num(c.p.amount, 0.25), size: num(c.p.size, 1), color: num(c.p.color), lumBias: num(c.p.lum_bias), noise: str(c.p.noise, 'smooth') as 'smooth', animated: c.p.animated !== false })),
   'pp-interpolate': post((c) => ({ kind: 'interpolate', targetFps: num(c.p.target_fps, 48), scale: num(c.p.scale, 1), modelName: str(c.p.model_name, 'flownet.pkl'), batchSize: num(c.p.batch, 8), fp16: c.p.fp16 !== false })),
+  'pp-motion': post((c) => ({ kind: 'motion', fixTiming: c.p.fix_timing !== false, motionBlur: c.p.motion_blur !== false, blurStrength: num(c.p.blur_strength, 1) })),
   'pp-resize': post((c) => ({ kind: 'resize', mode: str(c.p.mode, 'Long side'), method: str(c.p.method, 'lanczos'), targetPx: num(c.p.target_px, 1920), ratioW: num(c.p.ratio_w, 16), ratioH: num(c.p.ratio_h, 9), megapixels: num(c.p.megapixels, 1), width: num(c.p.width, 1280), height: num(c.p.height, 720), crop: str(c.p.crop, 'crop') })),
 
   // ---------------- H3 still image

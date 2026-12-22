@@ -332,7 +332,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .bubble { max-width: 100%; border-radius: 16px; padding: 10px 14px; line-height: 1.5; }
 .bubble.user { align-self: flex-end; max-width: min(640px, 88%); background: var(--acc); color: #fff; border-bottom-right-radius: 4px; } .bubble.user .run-prompt { margin: 0; color: inherit; white-space: pre-wrap; word-break: break-word; } .bubble.user time { display: block; text-align: right; font-size: 10px; opacity: .7; margin-top: 3px; }
 .bubble.bot { align-self: flex-start; width: min(100%, 760px); background: var(--bg2); border: 1px solid var(--line); border-bottom-left-radius: 4px; display: flex; flex-direction: column; gap: 8px; } .bubble.bot header b { font-size: 12px; color: var(--muted); font-weight: 600; }
-.simple .hint { margin: auto; text-align: center; }
+.simple .hint { margin: auto; text-align: center; } .simple .feed:empty { padding: 0; } .simple > .composer { max-height: calc(100% - 28px); overflow-y: auto; }
 
 /* result bubble hugs its content (no empty space on the right) */
 .bubble.bot { width: fit-content; min-width: 260px; max-width: min(100%, 760px); }
@@ -917,6 +917,12 @@ button.save-state.dirty { cursor: pointer; } button.save-state.dirty:hover { bac
 .sw-row button:disabled { opacity: .4; cursor: not-allowed; }
 .sw-row span { font-size: 9px; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sw-opts { display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--bg2, #181818); border: 1px solid var(--line); border-radius: 6px; }
+.angle-body { display: flex; flex-direction: column; gap: 5px; margin: 0 10px 8px; padding: 8px; background: var(--bg2, #181818); border: 1px solid var(--line); border-radius: 10px; }
+.angle-body canvas { max-width: 100%; }
+.ang-prompt { color: #e91e8c; font: 11px monospace; padding: 7px 9px; background: rgba(233,30,140,.07); border: 1px solid rgba(233,30,140,.25); border-radius: 6px; word-break: break-word; }
+.ang-row { display: flex; align-items: center; gap: 6px; font-size: 12px; } .ang-row b { width: 14px; } .ang-row select { flex: 1; min-width: 0; font-size: 11px; padding: 4px 5px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; } .ang-row span { min-width: 40px; text-align: right; font: 700 12px monospace; }
+.ang-row button { cursor: pointer; font-size: 14px; line-height: 1; padding: 4px 8px; border-radius: 50%; background: transparent; color: #e91e8c; border: 1.5px solid #e91e8c; }
+.ang-saved { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sw-warn { color: #ffb347; font-size: 11px; word-break: keep-all; }
 .tao-info { padding: 0 10px 8px; font-size: 11px; color: var(--muted); word-break: keep-all; } .tao-info p { margin: 6px 0 0; } .tao-pick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .more-row { display: flex; gap: 8px; margin-top: 8px; } .more-row .btn { flex: 1; }

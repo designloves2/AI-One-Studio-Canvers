@@ -116,7 +116,9 @@ npm run mock       # GPU 없이 UI 시험용 가짜 ComfyUI (:8188)
 지시문으로 바뀌는 부분만 다시 그리고 나머지는 원본 그대로 둡니다. 로컬 전용이며 커스텀 노드 [comfyui-krea2-efficient-edit](https://github.com/BenDLH/comfyui-krea2-efficient-edit) 와 Krea 2 Identity Edit LoRA 가 필요합니다. 감사합니다, **BenDLH**(이 노드) · **Conrad Locke**(comfyui-krea2edit 와 Identity Edit LoRA).
 
 ## H3 스위치 아이콘 · TaoMate-RefVSR 업스케일
-- **아이콘 한 줄**: 이미지·업스케일 카드에는 Grain · Camera · Turbo, H3 영상 카드에는 여기에 CodecOPSD까지 켜기/끄기 아이콘이 나옵니다. 그 카드에서 못 쓰는 것은 흐리게 보이고, 마우스를 올리면 이유가 나옵니다. 설정은 켜져 있을 때만 아이콘 위에 열립니다.
+- **아이콘 한 줄**: 이미지·업스케일 카드에는 Grain · Camera · Turbo, H3 영상 카드에는 여기에 CodecOPSD까지 켜기/끄기 아이콘이 나옵니다. 그 카드에서 못 쓰는 것은 흐리게 보이고, 마우스를 올리면 이유가 나옵니다. 설정은 켜져 있을 때만 열립니다(캔버스 카드는 아이콘 아래, 심플 모드는 위 — 아이콘 자리는 움직이지 않습니다).
+- **카메라 앵글 카드**: 원노드와 같은 3D 화면에서 분홍 고리(방향)·청록 호(높이)·노란 선(거리)을 끌거나 H / V / Z 목록에서 고릅니다. Qwen Image 2.1 엔진은 카드에 앵글 LoRA가 없으면 One Studio에 저장된 것을 씁니다.
+- **움직임 다듬기 (Motion Smooth)**: 박자가 어긋난 프레임만 다시 맞추고 움직이는 부분에 모션 블러를 넣는 영상 후처리 카드(로컬 전용, ComfyUI-TJ_NODE v2.39.0 이상).
 - **TaoMate-RefVSR**: 영상 업스케일 카드의 방식 중 하나(로컬 전용). 모델 3개는 설정 → 영상 모델 → MiniMax H3에서 고릅니다. 16GB 카드에서는 0.5MP 10초 영상의 2배가 한계라, 넘으면 시작하기 전에 멈춥니다.
 
 ## Face Refine 붙이기 · Qwen Image 2.1 카메라 앵글 🆕
@@ -170,8 +172,8 @@ ComfyUI를 끄고, `custom_nodes/ComfyUI-CodecOPSD` 폴더에서 명령 창을 �
 
 **4. 켜기 / Turn it on**
 
-ComfyUI를 다시 시작하고 브라우저를 새로고침합니다. **영상 생성** 카드에서 엔진을 **MiniMax H3 — multi-reference**로 고르면 나오는 **CodecOPSD** 아이콘이 켜져 있으면, 그 위 칸에서 LoRA를 한 번 고릅니다. 고른 LoRA는 기억되고, 고르기 전에는 적용되지 않습니다. 아이콘이 흐리면 마우스를 올려 이유를 확인하세요(설치 안 됨, 또는 AnyFlow2인데 Tiled 업스케일러가 아님).
-<sub>Restart ComfyUI and refresh the page. On the **Video Generate** card with the engine **MiniMax H3 — multi-reference** the **CodecOPSD** icon is on; pick the LoRA once above it (it is remembered, and nothing is applied until then). If the icon is greyed out, hover over it for the reason (not installed, or AnyFlow2 without the Tiled upscaler).</sub>
+ComfyUI를 다시 시작하고 브라우저를 새로고침합니다. **영상 생성** 카드에서 엔진을 **MiniMax H3 — multi-reference**로 고르면 나오는 **CodecOPSD** 아이콘이 켜져 있으면, 그 아래 칸에서 LoRA를 한 번 고릅니다. 고른 LoRA는 기억되고, 고르기 전에는 적용되지 않습니다. 아이콘이 흐리면 마우스를 올려 이유를 확인하세요(설치 안 됨, 또는 AnyFlow2인데 Tiled 업스케일러가 아님).
+<sub>Restart ComfyUI and refresh the page. On the **Video Generate** card with the engine **MiniMax H3 — multi-reference** the **CodecOPSD** icon is on; pick the LoRA once below it (it is remembered, and nothing is applied until then). If the icon is greyed out, hover over it for the reason (not installed, or AnyFlow2 without the Tiled upscaler).</sub>
 
 ## H3 여러 클립 쓰는 법
 영상 생성 노드(H3)에 프롬프트를 **`---` 한 줄로 구분**해서 넣으면 클립이 여러 개 만들어집니다.

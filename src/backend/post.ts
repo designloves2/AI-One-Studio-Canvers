@@ -27,6 +27,7 @@ export type PostStep =
       flashvsr: { model: string; mode: string; scale: number; colorFix: boolean; tileSize: number; tileOverlap: number; seed: number };
       rtx: RtxSize; modelName: string; twoPass: boolean; pass2: RtxSize }
   | { kind: 'skin'; evenness: number; smoothing: number; redness: number; shine: number; blemish: string; preserveMarks: boolean; microtexture: number }
+  | { kind: 'motion'; fixTiming: boolean; motionBlur: boolean; blurStrength: number }
   | { kind: 'grain'; amount: number; size: number; color: number; lumBias: number; noise: 'smooth' | 'grainy'; animated?: boolean }
   | { kind: 'interpolate'; targetFps: number; scale: number; modelName: string; batchSize: number; fp16: boolean }
   | { kind: 'resize'; mode: string; method: string; targetPx: number; ratioW: number; ratioH: number; megapixels: number; width: number; height: number; crop: string };
@@ -252,6 +253,11 @@ export async function buildPostGraph(job: PostJob): Promise<PostGraph> {
   } else if (s.kind === 'skin') {
     await need('TJ_SkinRetouch', 'Skin Retouch', 'ComfyUI-TJ_NODE');
     g['P:step'] = { class_type: 'TJ_SkinRetouch', inputs: { images, evenness: s.evenness, smoothing: s.smoothing, redness: s.redness, shine: s.shine, blemish_mode: s.blemish, preserve_marks: s.preserveMarks, microtexture_strength: s.microtexture } };
+    images = ['P:step', 0];
+  } else if (s.kind === 'motion') {
+    if (!(await hasNode('TJ_MotionSmooth'))) throw new Error('Motion Smooth (TJ_MotionSmooth) is not installed — update ComfyUI-TJ_NODE to v2.39.0 or newer.');
+    if (!s.fixTiming && !s.motionBlur) throw new Error('Motion Smooth: turn on Fix timing and/or Motion blur.');
+    g['P:step'] = { class_type: 'TJ_MotionSmooth', inputs: { images, fix_timing: s.fixTiming, motion_blur: s.motionBlur, blur_strength: Math.max(0, Math.min(3, s.blurStrength)) } };
     images = ['P:step', 0];
   } else if (s.kind === 'grain' && await hasNode('TJ_FilmGrain')) {
     // Film Grain (TJ, ComfyUI-TJ_NODE v2.40.0+): the same grain on the GPU in chunks; the GLSLShader path below holds every frame as float32 RGBA (~36 GB for 10 s at 2 MP)

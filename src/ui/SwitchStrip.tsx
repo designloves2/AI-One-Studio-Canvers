@@ -1,6 +1,7 @@
 // One icon row for the on / off switches of a card (STUDIO_ONE v1.100.0, web/shared/switch_strip.js):
 // always Grain · Camera · Turbo in this order, plus CodecOPSD on the H3 video card; the ones that do not work on the card are greyed out, not hidden.
-// The settings of a switch open above the row (the icons stay where they are) only while it is on.
+// The settings of a switch open only while it is on, on the side where the icons stay in place: above the row in the
+// Simple mode composer (fixed at its bottom), under it on a canvas card (fixed at its top).
 import { useEffect, useState } from 'react';
 import { t, useT } from '../i18n';
 import { cameraOnOf, cameraStateOf, isApplied, promptReference } from '../backend/camera';
@@ -41,9 +42,11 @@ interface Props {
   turbo?: SwitchState; camera?: SwitchState;
   /** the H3 turbo card's values, for the AnyFlow2 rule of CodecOPSD */
   turboParams?: Record<string, Primitive>;
+  /** open the settings under the row: a canvas card is fixed at its top, so that is where the icons do not move */
+  below?: boolean;
 }
 
-export function SwitchStrip({ defId, params, values, set, id, turbo, camera, turboParams }: Props) {
+export function SwitchStrip({ defId, params, values, set, id, turbo, camera, turboParams, below }: Props) {
   const T = useT();
   const missing = useInstall((s) => s.missing);
   const models = useSettings((s) => s.models);
@@ -81,10 +84,13 @@ export function SwitchStrip({ defId, params, values, set, id, turbo, camera, tur
   }
 
   const field = (p: ParamDef) => <Field key={p.id} def={p} value={p.id === 'codec_lora' ? codecLora : values[p.id] ?? p.default} onChange={(v) => set(p.id, v)} bil={id ? { id, params: values, set } : undefined} />;
+  const opts = <>
+    {states.grain?.on && <div className="sw-opts">{params.filter((p) => /^grain_/.test(p.id) && p.id !== 'grain_on').map(field)}</div>}
+    {states.codec?.on && <div className="sw-opts">{params.filter((p) => p.id === 'codec_lora' || p.id === 'codec_strength').map(field)}{codecLora === 'none' && <div className="sw-warn">{T('⚠ Not used yet: pick the CodecOPSD LoRA (codecopsd_minimax_h3_ref2va).')}</div>}</div>}
+  </>;
   return (
     <div className="sw-strip nodrag" data-card={defId}>
-      {states.grain?.on && <div className="sw-opts">{params.filter((p) => /^grain_/.test(p.id) && p.id !== 'grain_on').map(field)}</div>}
-      {states.codec?.on && <div className="sw-opts">{params.filter((p) => p.id === 'codec_lora' || p.id === 'codec_strength').map(field)}{codecLora === 'none' && <div className="sw-warn">{T('⚠ Not used yet: pick the CodecOPSD LoRA (codecopsd_minimax_h3_ref2va).')}</div>}</div>}
+      {!below && opts}
       <div className="sw-row">
         {ORDER.filter((k) => k !== 'codec' || defId === 'video-generate').map((k) => {
           const s = states[k];
@@ -97,6 +103,7 @@ export function SwitchStrip({ defId, params, values, set, id, turbo, camera, tur
           );
         })}
       </div>
+      {below && opts}
     </div>
   );
 }
@@ -128,5 +135,5 @@ export function CardSwitches({ id, defId, params }: { id: string; defId: string;
     camera = { on, usable: cams.length > 0, note: applied ? '✓ Camera' : '', toggle: () => { for (const { c } of cams) setParam(c.id, 'cameraOn', !on); },
       title: cams.length ? `${t('Camera Prompt')}: ${applied ? t('already written into the prompt') : on ? 'ON' : 'OFF'}` : t('Camera Prompt: connect a Camera Prompt card to the Prompt card first.') };
   }
-  return <SwitchStrip defId={defId} params={params} values={node.params} set={(k, v) => setParam(id, k, v)} id={id} turbo={turbo} camera={camera} turboParams={turboParams} />;
+  return <SwitchStrip defId={defId} params={params} values={node.params} set={(k, v) => setParam(id, k, v)} id={id} turbo={turbo} camera={camera} turboParams={turboParams} below />;
 }

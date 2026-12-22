@@ -67,7 +67,7 @@ var require_react_production_min = __commonJS({
   "node_modules/react/cjs/react.production.min.js"(exports) {
     "use strict";
     var l = Symbol.for("react.element");
-    var n3 = Symbol.for("react.portal");
+    var n4 = Symbol.for("react.portal");
     var p = Symbol.for("react.fragment");
     var q = Symbol.for("react.strict_mode");
     var r = Symbol.for("react.profiler");
@@ -163,7 +163,7 @@ var require_react_production_min = __commonJS({
         case "object":
           switch (a.$$typeof) {
             case l:
-            case n3:
+            case n4:
               h = true;
           }
       }
@@ -1072,11 +1072,11 @@ var require_react_development = __commonJS({
           return result;
         }
         function countChildren(children) {
-          var n3 = 0;
+          var n4 = 0;
           mapChildren(children, function() {
-            n3++;
+            n4++;
           });
-          return n3;
+          return n4;
         }
         function forEachChildren(children, forEachFunc, forEachContext) {
           mapChildren(children, function() {
@@ -2535,9 +2535,9 @@ var init_registry = __esm({
       params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(20, 1, "euler"), negative, ...loras("qwen21"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
     });
     IG_RES = ["1184 \xD7 1760 (2:3)", "1760 \xD7 1184 (3:2)", "1440 \xD7 1440 (1:1)", "1248 \xD7 1664 (3:4)", "1664 \xD7 1248 (4:3)", "1088 \xD7 1920 (9:16)", "1920 \xD7 1088 (16:9)", "1024 \xD7 1024 (1:1)", "2048 \xD7 2048 (1:1)", "2048 \xD7 768 (21:9)", "Custom"];
-    igLora = (n3) => [
-      dyn(`ig_lora${n3}`, `LoRA ${n3}`, "loras:ideogram46", "none", { advanced: true }),
-      slider(`ig_lora${n3}_strength`, `LoRA ${n3} strength`, 0, 2, 0.05, 1, { advanced: true, when: (p) => !!p[`ig_lora${n3}`] && p[`ig_lora${n3}`] !== "none" })
+    igLora = (n4) => [
+      dyn(`ig_lora${n4}`, `LoRA ${n4}`, "loras:ideogram46", "none", { advanced: true }),
+      slider(`ig_lora${n4}_strength`, `LoRA ${n4} strength`, 0, 2, 0.05, 1, { advanced: true, when: (p) => !!p[`ig_lora${n4}`] && p[`ig_lora${n4}`] !== "none" })
     ];
     igCommon = [dyn("ig_sampler", "Sampler", "samplers", "euler", { advanced: true }), slider("temperature", "Magic Prompt temperature", 0, 2, 0.05, 0.7, { advanced: true }), ...igLora(1), ...igLora(2), ...igLora(3), seed];
     ideogramT2I = {
@@ -3177,7 +3177,7 @@ var init_registry = __esm({
         const fpsParam = num("fps", "Source frame rate (fps, 0 = detect)", 0, { advanced: true }, 0, 240, 1);
         const previewParam = num("preview_frames", "Test on the first N frames (0 = whole video)", 0, { advanced: true }, 0, 600, 1);
         const vin = [{ id: "video", label: "Video", type: "video" }], vout = [{ id: "video", label: "Video", type: "video" }];
-        const withPrompt = (n3) => ({ ...n3, inputs: [...n3.inputs, P.textIn("prompt", "Prompt (Latent Upscale / LTX 2.5 Upscale)", true), P.loraIn()] });
+        const withPrompt = (n4) => ({ ...n4, inputs: [...n4.inputs, P.textIn("prompt", "Prompt (Latent Upscale / LTX 2.5 Upscale)", true), P.loraIn()] });
         const pp = (id, title, params, description, engines) => ({ id, title, category: "Postprocess", kind: "generate", inputs: vin, outputs: vout, params: engines ? params : [...params, fpsParam, previewParam], engines: engines?.map((e) => ({ ...e, params: [...e.params ?? [], fpsParam, previewParam] })), description });
         const rtxP = (pre, whenOk = () => true) => [
           sel(`${pre}mode`, "Size by", ["scale", "short", "long", "wh"], "scale", { when: whenOk }),
@@ -3274,6 +3274,7 @@ var init_registry = __esm({
           pp("pp-skin", "Skin Retouch", [slider("evenness", "Evenness", 0, 1, 0.01, 0.3), slider("smoothing", "Smoothing", 0, 1, 0.01, 0.2), slider("redness", "Redness", 0, 1, 0.01, 0), slider("shine", "Shine", 0, 1, 0.01, 0), sel("blemish", "Blemish fix", ["off", "subtle", "strong"], "off"), toggle("preserve", "Keep moles / scars", true, { advanced: true }), slider("microtexture", "Micro-texture", 0, 3, 0.05, 0, { advanced: true })], "Non-generative skin evening, de-shine and blemish fix."),
           pp("pp-grain", "Film Grain", [slider("amount", "Amount", 0, 1, 0.01, 0.25), slider("size", "Size", 0.3, 3, 0.05, 1), slider("color", "Colour grain", 0, 1, 0.01, 0), slider("lum_bias", "Shadow bias", 0, 1, 0.01, 0), sel("noise", "Noise", ["smooth", "grainy"], "smooth"), toggle("animated", "Animated (different grain every frame)", true)], "Add film grain (Film Grain (TJ) when installed, else the ComfyUI core GLSL shader)."),
           pp("pp-interpolate", "Frame Interpolation", [slider("target_fps", "Target FPS", 24, 120, 1, 48), slider("scale", "Flow scale", 0.25, 2, 0.25, 1, { advanced: true }), text("model_name", "RIFE model", "flownet.pkl", false, { advanced: true }), num("batch", "Batch size", 8, { advanced: true }, 1, 64, 1), toggle("fp16", "FP16", true, { advanced: true })], "RIFE: smooth motion by adding in-between frames."),
+          pp("pp-motion", "Motion Smooth", [toggle("fix_timing", "Fix timing", true, { note: "re-time frames that are off" }), toggle("motion_blur", "Motion blur", true, { note: "only where things move" }), slider("blur_strength", "Blur strength", 0, 3, 0.1, 1, { when: (p) => p.motion_blur !== false })], "Smooths uneven motion. Same size, frame count and fps (audio stays in sync). Uses RIFE 4.9 (rife49.pth). 0.5 keeps more detail; 3.0 is too strong. Run it before Film Grain and Frame Interpolation. Needs ComfyUI-TJ_NODE v2.39.0+."),
           pp("pp-resize", "Video Resize", [sel("mode", "Mode", ["Long side", "Short side", "Ratio", "Mega Pixel", "Width x Height"], "Long side"), num("target_px", "Target px", 1920, { when: (p) => p.mode === "Long side" || p.mode === "Short side" }, 8, 16384, 2), num("ratio_w", "Ratio W", 16, { when: (p) => p.mode === "Ratio" }, 1, 64, 1), num("ratio_h", "Ratio H", 9, { when: (p) => p.mode === "Ratio" }, 1, 64, 1), slider("megapixels", "Megapixels", 0.1, 8, 0.1, 1, { when: (p) => p.mode === "Mega Pixel" }), num("width", "Width", 1280, { when: (p) => p.mode === "Width x Height" }, 8, 16384, 2), num("height", "Height", 720, { when: (p) => p.mode === "Width x Height" }, 8, 16384, 2), sel("crop", "Fit", ["crop", "stretch"], "crop", { when: (p) => p.mode === "Width x Height" }), sel("method", "Resampling", ["lanczos", "bilinear", "bicubic", "area", "nearest-exact"], "lanczos", { advanced: true })], "Change the video size or aspect ratio."),
           {
             id: "face-refine",
@@ -3464,7 +3465,7 @@ var init_registry = __esm({
       { id: "toggle", title: "Toggle", category: "Data", kind: "source", inputs: [], outputs: [{ id: "value", label: "On", type: "boolean" }], params: [toggle("value", "On", true)], description: "On / off switch." },
       { id: "seed-node", title: "Seed", category: "Data", kind: "source", inputs: [], outputs: [{ id: "value", label: "Seed", type: "number" }], params: [{ id: "value", label: "Seed", control: { kind: "seed" }, default: 12345 }], description: "One seed shared by several nodes." }
     ];
-    byId = new Map(REGISTRY.map((n3) => [n3.id, n3]));
+    byId = new Map(REGISTRY.map((n4) => [n4.id, n4]));
   }
 });
 
@@ -3625,12 +3626,12 @@ var init_turboMemory = __esm({
 function syncTurboSteps(nodes) {
   const models = useSettings.getState().models;
   let changed = false;
-  const out = nodes.map((n3) => {
-    const def = byId.get(n3.defId);
-    const eng = def && engineFor(def, n3.engineId);
+  const out = nodes.map((n4) => {
+    const def = byId.get(n4.defId);
+    const eng = def && engineFor(def, n4.engineId);
     const params = eng?.params;
-    if (!eng || !params) return n3;
-    const p = n3.params;
+    if (!eng || !params) return n4;
+    const p = n4.params;
     let patch = null;
     if (eng.family === "ideogram46") {
       const m = models.ideogram46;
@@ -3639,7 +3640,7 @@ function syncTurboSteps(nodes) {
       if (p.ig_turbo && p._turbo_n !== `${eng.id}:${count}`) patch = { turbo_steps: count, _turbo_n: `${eng.id}:${count}` };
     } else {
       const fam = params.find((x) => x.id === "turbo_mode")?.turboFor;
-      if (!fam || !params.some((x) => x.id === "steps")) return n3;
+      if (!fam || !params.some((x) => x.id === "steps")) return n4;
       const m = models[fam];
       const on = !!p.turbo_mode && !!m?.turboLora && m.turboLora !== "none";
       let prev = null;
@@ -3657,9 +3658,9 @@ function syncTurboSteps(nodes) {
         patch = { steps: count, ...cfg2 ? { cfg: 1 } : {}, _turbo_prev: JSON.stringify({ ...keep, n: count, c: 1 }) };
       } else if (!on && prev) patch = { steps: prev.steps, ...cfg2 && (prev.c || fam === "anima") ? { cfg: prev.cfg } : {}, _turbo_prev: "" };
     }
-    if (!patch) return n3;
+    if (!patch) return n4;
     changed = true;
-    return { ...n3, params: { ...n3.params, ...patch } };
+    return { ...n4, params: { ...n4.params, ...patch } };
   });
   return changed ? out : nodes;
 }
@@ -3680,35 +3681,35 @@ __export(graph_exports, {
   startAutosave: () => startAutosave,
   useGraph: () => useGraph
 });
-function measure(n3) {
-  const el = typeof document !== "undefined" ? document.querySelector(`.react-flow__node[data-id="${n3.id}"]`) : null;
-  return { w: n3.w ?? (el?.offsetWidth || 300), h: n3.h ?? (el?.offsetHeight || 260) };
+function measure(n4) {
+  const el = typeof document !== "undefined" ? document.querySelector(`.react-flow__node[data-id="${n4.id}"]`) : null;
+  return { w: n4.w ?? (el?.offsetWidth || 300), h: n4.h ?? (el?.offsetHeight || 260) };
 }
 function fillTurbo(nodes) {
   const t2 = useSettings.getState().h3Turbo;
   let changed = false;
   const out = nodes.map((n0) => {
     const mp = migrateTiledParams(n0.params);
-    let n3 = n0;
+    let n4 = n0;
     if (mp !== n0.params) {
-      n3 = { ...n0, params: mp };
+      n4 = { ...n0, params: mp };
       changed = true;
     }
-    if (n3.defId === "face-refine" && n3.params._fr_defaults !== 2) {
+    if (n4.defId === "face-refine" && n4.params._fr_defaults !== 2) {
       changed = true;
-      return { ...n3, params: { ...n3.params, ...n3.params.denoise === 0.4 ? { denoise: 0.3 } : {}, _fr_defaults: 2 } };
+      return { ...n4, params: { ...n4.params, ...n4.params.denoise === 0.4 ? { denoise: 0.3 } : {}, _fr_defaults: 2 } };
     }
-    if (n3.defId !== "h3-turbo") return n3;
-    if (n3.params.turbo === "larryvrh" || n3.params.turbo === "lightx2v") {
-      n3 = { ...n3, params: { ...n3.params, turbo: "none" } };
+    if (n4.defId !== "h3-turbo") return n4;
+    if (n4.params.turbo === "larryvrh" || n4.params.turbo === "lightx2v") {
+      n4 = { ...n4, params: { ...n4.params, turbo: "none" } };
       changed = true;
     }
     const patch = {};
-    if ((!n3.params.turbo_lora || n3.params.turbo_lora === "none") && t2.fl) patch.turbo_lora = t2.fl;
-    if ((!n3.params.turbo_lora_ref || n3.params.turbo_lora_ref === "none") && t2.ref) patch.turbo_lora_ref = t2.ref;
-    if (!Object.keys(patch).length) return n3;
+    if ((!n4.params.turbo_lora || n4.params.turbo_lora === "none") && t2.fl) patch.turbo_lora = t2.fl;
+    if ((!n4.params.turbo_lora_ref || n4.params.turbo_lora_ref === "none") && t2.ref) patch.turbo_lora_ref = t2.ref;
+    if (!Object.keys(patch).length) return n4;
     changed = true;
-    return { ...n3, params: { ...n3.params, ...patch } };
+    return { ...n4, params: { ...n4.params, ...patch } };
   });
   return changed ? out : nodes;
 }
@@ -3880,18 +3881,18 @@ var init_graph = __esm({
         const set_ = new Set(ids);
         get().snapshot();
         set2({
-          nodes: get().nodes.filter((n3) => !set_.has(n3.id)).map((n3) => n3.members ? { ...n3, members: n3.members.filter((m) => !set_.has(m)) } : n3),
+          nodes: get().nodes.filter((n4) => !set_.has(n4.id)).map((n4) => n4.members ? { ...n4, members: n4.members.filter((m) => !set_.has(m)) } : n4),
           edges: get().edges.filter((e) => !set_.has(e.source) && !set_.has(e.target)),
           selected: get().selected.filter((s) => !set_.has(s))
         });
       },
       copyNodes: (ids) => {
         const set3 = new Set(ids);
-        const nodes = get().nodes.filter((n3) => set3.has(n3.id) && !n3.members);
+        const nodes = get().nodes.filter((n4) => set3.has(n4.id) && !n4.members);
         if (!nodes.length) return 0;
-        const keep = new Set(nodes.map((n3) => n3.id));
-        const keepResults = (n3) => n3.defId.startsWith("import");
-        const payload = { nodes: nodes.map((n3) => ({ ...n3, params: { ...n3.params }, results: keepResults(n3) ? n3.results.filter((r) => !r.url.startsWith("data:")) : [], activeResult: 0, locked: false, members: void 0 })), edges: get().edges.filter((e) => keep.has(e.source) && keep.has(e.target)) };
+        const keep = new Set(nodes.map((n4) => n4.id));
+        const keepResults = (n4) => n4.defId.startsWith("import");
+        const payload = { nodes: nodes.map((n4) => ({ ...n4, params: { ...n4.params }, results: keepResults(n4) ? n4.results.filter((r) => !r.url.startsWith("data:")) : [], activeResult: 0, locked: false, members: void 0 })), edges: get().edges.filter((e) => keep.has(e.source) && keep.has(e.target)) };
         cardClip = payload;
         try {
           localStorage.setItem(CLIP_KEY, JSON.stringify(payload));
@@ -3912,12 +3913,12 @@ var init_graph = __esm({
         get().snapshot();
         const map = /* @__PURE__ */ new Map();
         const copies = [];
-        const minX = Math.min(...c.nodes.map((n3) => n3.x)), minY = Math.min(...c.nodes.map((n3) => n3.y));
+        const minX = Math.min(...c.nodes.map((n4) => n4.x)), minY = Math.min(...c.nodes.map((n4) => n4.y));
         const dx = at ? at.x - minX : 40, dy = at ? at.y - minY : 40;
-        for (const n3 of c.nodes) {
+        for (const n4 of c.nodes) {
           const id = uid("n");
-          map.set(n3.id, id);
-          copies.push({ ...n3, id, x: n3.x + dx, y: n3.y + dy, params: { ...n3.params }, results: n3.results.map((r) => ({ ...r })), activeResult: 0, locked: false, members: void 0 });
+          map.set(n4.id, id);
+          copies.push({ ...n4, id, x: n4.x + dx, y: n4.y + dy, params: { ...n4.params }, results: n4.results.map((r) => ({ ...r })), activeResult: 0, locked: false, members: void 0 });
         }
         const edges = c.edges.filter((e) => map.has(e.source) && map.has(e.target)).map((e) => ({ ...e, id: uid("e"), source: map.get(e.source), target: map.get(e.target) }));
         set2({ nodes: [...get().nodes, ...copies], edges: [...get().edges, ...edges], selected: copies.map((x) => x.id) });
@@ -3927,29 +3928,29 @@ var init_graph = __esm({
         get().snapshot();
         const map = /* @__PURE__ */ new Map();
         const copies = [];
-        for (const n3 of get().nodes) if (ids.includes(n3.id)) {
+        for (const n4 of get().nodes) if (ids.includes(n4.id)) {
           const id = uid("n");
-          map.set(n3.id, id);
-          copies.push({ ...n3, id, x: n3.x + 40, y: n3.y + 40, params: { ...n3.params }, results: [], activeResult: 0, locked: false, members: void 0 });
+          map.set(n4.id, id);
+          copies.push({ ...n4, id, x: n4.x + 40, y: n4.y + 40, params: { ...n4.params }, results: [], activeResult: 0, locked: false, members: void 0 });
         }
         const edges = get().edges.filter((e) => map.has(e.source) && map.has(e.target)).map((e) => ({ ...e, id: uid("e"), source: map.get(e.source), target: map.get(e.target) }));
         set2({ nodes: [...get().nodes, ...copies], edges: [...get().edges, ...edges], selected: copies.map((c) => c.id) });
       },
-      moveNode: (id, x, y) => set2({ nodes: get().nodes.map((n3) => n3.id === id ? { ...n3, x, y } : n3) }),
+      moveNode: (id, x, y) => set2({ nodes: get().nodes.map((n4) => n4.id === id ? { ...n4, x, y } : n4) }),
       moveMany: (deltas) => {
         const m = new Map(deltas.map((d) => [d.id, d]));
-        set2({ nodes: get().nodes.map((n3) => m.has(n3.id) ? { ...n3, x: m.get(n3.id).x, y: m.get(n3.id).y } : n3) });
+        set2({ nodes: get().nodes.map((n4) => m.has(n4.id) ? { ...n4, x: m.get(n4.id).x, y: m.get(n4.id).y } : n4) });
       },
-      setSize: (id, w, h) => set2({ nodes: get().nodes.map((n3) => n3.id === id ? { ...n3, w, h } : n3) }),
+      setSize: (id, w, h) => set2({ nodes: get().nodes.map((n4) => n4.id === id ? { ...n4, w, h } : n4) }),
       setParam: (id, key, v) => {
-        const defId = get().nodes.find((n3) => n3.id === id)?.defId;
+        const defId = get().nodes.find((n4) => n4.id === id)?.defId;
         if (defId && REMEMBER_ADVANCED.has(defId) && byId.get(defId)?.params.find((p) => p.id === key)?.advanced) useSettings.getState().rememberParam(defId, key, v);
-        const was = defId === "h3-turbo" && key === "turbo" && v === "none" ? get().nodes.find((n3) => n3.id === id)?.params.turbo : void 0;
+        const was = defId === "h3-turbo" && key === "turbo" && v === "none" ? get().nodes.find((n4) => n4.id === id)?.params.turbo : void 0;
         const last = was === "pdd" || was === "anyflow2" ? { _turbo_last: was } : {};
-        set2({ nodes: get().nodes.map((n3) => n3.id === id ? { ...n3, params: { ...n3.params, ...last, [key]: v } } : n3) });
+        set2({ nodes: get().nodes.map((n4) => n4.id === id ? { ...n4, params: { ...n4.params, ...last, [key]: v } } : n4) });
         if (defId === "video-generate" && key === "codec_lora") saveCodecPick(v === "none" ? "" : String(v));
-        if (get().nodes.find((n3) => n3.id === id)?.defId === "h3-turbo" && (key === "anyflow_strength" || key === "anyflow_steps")) saveAnyflowPick(key, v);
-        if (get().nodes.find((n3) => n3.id === id)?.defId === "h3-turbo" && typeof v === "string" && v !== "none" && v !== "") {
+        if (get().nodes.find((n4) => n4.id === id)?.defId === "h3-turbo" && (key === "anyflow_strength" || key === "anyflow_steps")) saveAnyflowPick(key, v);
+        if (get().nodes.find((n4) => n4.id === id)?.defId === "h3-turbo" && typeof v === "string" && v !== "none" && v !== "") {
           if (key === "anyflow_file" || key === "anyflow_file_reference") saveAnyflowPick(key, v);
           if (key === "turbo_lora") {
             useSettings.getState().setH3Turbo({ fl: v });
@@ -3965,39 +3966,39 @@ var init_graph = __esm({
       setEngine: (id, engineId) => {
         get().snapshot();
         set2({
-          nodes: get().nodes.map((n3) => {
-            if (n3.id !== id) return n3;
-            const def = byId.get(n3.defId);
+          nodes: get().nodes.map((n4) => {
+            if (n4.id !== id) return n4;
+            const def = byId.get(n4.defId);
             const fresh = defaultParams(def, engineId);
             const params = { ...fresh };
-            for (const k of Object.keys(fresh)) if (k in n3.params && typeof n3.params[k] === typeof fresh[k]) params[k] = n3.params[k];
-            return { ...n3, engineId, params };
+            for (const k of Object.keys(fresh)) if (k in n4.params && typeof n4.params[k] === typeof fresh[k]) params[k] = n4.params[k];
+            return { ...n4, engineId, params };
           })
         });
       },
       setColor: (ids, color) => {
         get().snapshot();
-        set2({ nodes: get().nodes.map((n3) => ids.includes(n3.id) ? { ...n3, color, ...color === void 0 ? { textColor: void 0 } : {} } : n3) });
+        set2({ nodes: get().nodes.map((n4) => ids.includes(n4.id) ? { ...n4, color, ...color === void 0 ? { textColor: void 0 } : {} } : n4) });
       },
       setCardColors: (ids, color, textColor) => {
         get().snapshot();
-        set2({ nodes: get().nodes.map((n3) => ids.includes(n3.id) ? { ...n3, color, textColor } : n3) });
+        set2({ nodes: get().nodes.map((n4) => ids.includes(n4.id) ? { ...n4, color, textColor } : n4) });
       },
-      setTitle: (id, title) => set2({ nodes: get().nodes.map((n3) => n3.id === id ? { ...n3, title } : n3) }),
-      setLocked: (ids, locked) => set2({ nodes: get().nodes.map((n3) => ids.includes(n3.id) ? { ...n3, locked } : n3) }),
+      setTitle: (id, title) => set2({ nodes: get().nodes.map((n4) => n4.id === id ? { ...n4, title } : n4) }),
+      setLocked: (ids, locked) => set2({ nodes: get().nodes.map((n4) => ids.includes(n4.id) ? { ...n4, locked } : n4) }),
       setResults: (id, assets, mode = "replace") => set2({
-        nodes: get().nodes.map((n3) => {
-          if (n3.id !== id) return n3;
-          const results = mode === "append" ? [...n3.results, ...assets] : assets;
-          return { ...n3, results, activeResult: mode === "append" ? n3.results.length : 0, ...mode === "append" ? {} : { pick: void 0 } };
+        nodes: get().nodes.map((n4) => {
+          if (n4.id !== id) return n4;
+          const results = mode === "append" ? [...n4.results, ...assets] : assets;
+          return { ...n4, results, activeResult: mode === "append" ? n4.results.length : 0, ...mode === "append" ? {} : { pick: void 0 } };
         })
       }),
-      clearResults: (id) => set2({ nodes: get().nodes.map((n3) => n3.id === id ? { ...n3, results: [], activeResult: 0, pick: void 0 } : n3) }),
-      setPick: (id, ids) => set2({ nodes: get().nodes.map((n3) => n3.id === id ? { ...n3, pick: ids.length ? ids : void 0 } : n3) }),
-      setActive: (id, idx) => set2({ nodes: get().nodes.map((n3) => n3.id === id ? { ...n3, activeResult: Math.max(0, Math.min(idx, Math.max(0, n3.results.length - 1))) } : n3) }),
+      clearResults: (id) => set2({ nodes: get().nodes.map((n4) => n4.id === id ? { ...n4, results: [], activeResult: 0, pick: void 0 } : n4) }),
+      setPick: (id, ids) => set2({ nodes: get().nodes.map((n4) => n4.id === id ? { ...n4, pick: ids.length ? ids : void 0 } : n4) }),
+      setActive: (id, idx) => set2({ nodes: get().nodes.map((n4) => n4.id === id ? { ...n4, activeResult: Math.max(0, Math.min(idx, Math.max(0, n4.results.length - 1))) } : n4) }),
       connect: (e) => {
         const { nodes, edges } = get();
-        const s = nodes.find((n3) => n3.id === e.source), t2 = nodes.find((n3) => n3.id === e.target);
+        const s = nodes.find((n4) => n4.id === e.source), t2 = nodes.find((n4) => n4.id === e.target);
         if (!s || !t2 || s.id === t2.id) return false;
         const sp = byId.get(s.defId)?.outputs.find((o) => o.id === e.sourceHandle);
         const tp = byId.get(t2.defId)?.inputs.find((i) => i.id === e.targetHandle);
@@ -4025,19 +4026,19 @@ var init_graph = __esm({
       setRuntime: (id, rt) => set2({ runtime: { ...get().runtime, [id]: { ...{ status: "idle", pct: 0 }, ...get().runtime[id], ...rt } } }),
       select: (selected) => set2({ selected }),
       group: (ids) => {
-        const members = get().nodes.filter((n3) => ids.includes(n3.id) && !n3.members);
+        const members = get().nodes.filter((n4) => ids.includes(n4.id) && !n4.members);
         if (members.length < 1) return;
         get().snapshot();
         const g = { id: uid("g"), defId: "group", x: 0, y: 0, w: 240, h: 160, params: {}, results: [], activeResult: 0, title: "Group", members: members.map((m) => m.id) };
         const taken = new Set(g.members);
-        set2({ nodes: [g, ...get().nodes.map((n3) => n3.members ? { ...n3, members: n3.members.filter((m) => !taken.has(m)) } : n3)], selected: [g.id] });
+        set2({ nodes: [g, ...get().nodes.map((n4) => n4.members ? { ...n4, members: n4.members.filter((m) => !taken.has(m)) } : n4)], selected: [g.id] });
         get().fitGroup(g.id);
         if (typeof requestAnimationFrame !== "undefined") requestAnimationFrame(() => requestAnimationFrame(() => get().fitGroup(g.id)));
       },
       fitGroup: (id) => {
-        const grp = get().nodes.find((n3) => n3.id === id && n3.members);
+        const grp = get().nodes.find((n4) => n4.id === id && n4.members);
         if (!grp) return;
-        const mem = get().nodes.filter((n3) => grp.members.includes(n3.id));
+        const mem = get().nodes.filter((n4) => grp.members.includes(n4.id));
         if (!mem.length) return;
         const pad = 40, top = 64;
         const rects = mem.map((m) => {
@@ -4046,32 +4047,32 @@ var init_graph = __esm({
         });
         const x = Math.min(...rects.map((r) => r.x)) - pad, y = Math.min(...rects.map((r) => r.y)) - top;
         const x2 = Math.max(...rects.map((r) => r.x + r.w)) + pad, y2 = Math.max(...rects.map((r) => r.y + r.h)) + pad;
-        set2({ nodes: get().nodes.map((n3) => n3.id === id ? { ...n3, x, y, w: x2 - x, h: y2 - y } : n3) });
+        set2({ nodes: get().nodes.map((n4) => n4.id === id ? { ...n4, x, y, w: x2 - x, h: y2 - y } : n4) });
       },
       reassignMembership: (ids) => {
         const st = get();
-        const groups = st.nodes.filter((n3) => n3.members);
+        const groups = st.nodes.filter((n4) => n4.members);
         if (!groups.length) return;
         let changed = false;
         let nodes = st.nodes;
         for (const id of ids) {
-          const c = nodes.find((n3) => n3.id === id);
+          const c = nodes.find((n4) => n4.id === id);
           if (!c || c.members) continue;
           const s = measure(c), cx = c.x + s.w / 2, cy = c.y + s.h / 2;
           const inside = groups.find((gr) => {
-            const cur = nodes.find((n3) => n3.id === gr.id);
+            const cur = nodes.find((n4) => n4.id === gr.id);
             return cx >= cur.x && cx <= cur.x + (cur.w ?? 0) && cy >= cur.y && cy <= cur.y + (cur.h ?? 0);
           });
-          const was = nodes.find((n3) => n3.members?.includes(id));
+          const was = nodes.find((n4) => n4.members?.includes(id));
           if (was?.id === inside?.id) continue;
-          nodes = nodes.map((n3) => n3.id === was?.id ? { ...n3, members: n3.members.filter((m) => m !== id) } : n3.id === inside?.id ? { ...n3, members: [...n3.members, id] } : n3);
+          nodes = nodes.map((n4) => n4.id === was?.id ? { ...n4, members: n4.members.filter((m) => m !== id) } : n4.id === inside?.id ? { ...n4, members: [...n4.members, id] } : n4);
           changed = true;
         }
         if (changed) set2({ nodes });
       },
       ungroup: (id) => {
         get().snapshot();
-        set2({ nodes: get().nodes.filter((n3) => n3.id !== id), selected: [] });
+        set2({ nodes: get().nodes.filter((n4) => n4.id !== id), selected: [] });
       },
       openViewer: (nodeId) => set2({ viewer: nodeId ? { nodeId } : null }),
       openPainter: (nodeId) => set2({ painter: nodeId }),
@@ -4261,7 +4262,7 @@ function formatFor(defId, engineId, hasRefs) {
 function downstreamTarget(nodeId) {
   const { nodes, edges } = useGraph.getState();
   for (const e of edges.filter((x) => x.source === nodeId)) {
-    const t2 = nodes.find((n3) => n3.id === e.target);
+    const t2 = nodes.find((n4) => n4.id === e.target);
     if (!t2) continue;
     const def = byId.get(t2.defId);
     if (!def || def.kind !== "generate") continue;
@@ -4580,7 +4581,7 @@ var require_react_jsx_runtime_production_min = __commonJS({
     var k = Symbol.for("react.element");
     var l = Symbol.for("react.fragment");
     var m = Object.prototype.hasOwnProperty;
-    var n3 = f.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentOwner;
+    var n4 = f.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentOwner;
     var p = { key: true, ref: true, __self: true, __source: true };
     function q(c, a, g) {
       var b, d = {}, e = null, h = null;
@@ -4589,7 +4590,7 @@ var require_react_jsx_runtime_production_min = __commonJS({
       void 0 !== a.ref && (h = a.ref);
       for (b in a) m.call(a, b) && !p.hasOwnProperty(b) && (d[b] = a[b]);
       if (c && c.defaultProps) for (b in a = c.defaultProps, a) void 0 === d[b] && (d[b] = a[b]);
-      return { $$typeof: k, type: c, key: e, ref: h, props: d, _owner: n3.current };
+      return { $$typeof: k, type: c, key: e, ref: h, props: d, _owner: n4.current };
     }
     exports.Fragment = l;
     exports.jsx = q;
@@ -5836,6 +5837,14 @@ var init_i18n_cards = __esm({
       "Denoise (RTX)": "\uB514\uB178\uC774\uC988 (RTX)",
       "Video Upscale": "\uC601\uC0C1 \uC5C5\uC2A4\uCF00\uC77C",
       "Skin Retouch": "\uD53C\uBD80 \uBCF4\uC815",
+      "Motion Smooth": "\uC6C0\uC9C1\uC784 \uB2E4\uB4EC\uAE30",
+      "Fix timing": "\uD0C0\uC774\uBC0D \uB9DE\uCD94\uAE30",
+      "re-time frames that are off": "\uBC15\uC790\uAC00 \uC5B4\uAE0B\uB09C \uD504\uB808\uC784\uB9CC \uB2E4\uC2DC \uB9DE\uCDA4",
+      "Motion blur": "\uBAA8\uC158 \uBE14\uB7EC",
+      "only where things move": "\uC6C0\uC9C1\uC774\uB294 \uBD80\uBD84\uC5D0\uB9CC",
+      "Blur strength": "\uBE14\uB7EC \uAC15\uB3C4",
+      "Angle LoRA saved in One Studio:": "One Studio\uC5D0 \uC800\uC7A5\uB41C \uC575\uAE00 LoRA \uC0AC\uC6A9:",
+      "Smooths uneven motion. Same size, frame count and fps (audio stays in sync). Uses RIFE 4.9 (rife49.pth). 0.5 keeps more detail; 3.0 is too strong. Run it before Film Grain and Frame Interpolation. Needs ComfyUI-TJ_NODE v2.39.0+.": "\uACE0\uB974\uC9C0 \uC54A\uC740 \uC6C0\uC9C1\uC784\uC744 \uBD80\uB4DC\uB7FD\uAC8C \uD569\uB2C8\uB2E4. \uD06C\uAE30\xB7\uD504\uB808\uC784 \uC218\xB7fps\uB294 \uADF8\uB300\uB85C\uB77C \uC18C\uB9AC\uAC00 \uC5B4\uAE0B\uB098\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. RIFE 4.9(rife49.pth)\uB97C \uC501\uB2C8\uB2E4. 0.5\uB294 \uB514\uD14C\uC77C\uC774 \uB354 \uB0A8\uACE0 3.0\uC740 \uB108\uBB34 \uAC15\uD569\uB2C8\uB2E4. \uD544\uB984 \uADF8\uB808\uC778\uACFC \uD504\uB808\uC784 \uBCF4\uAC04\uBCF4\uB2E4 \uBA3C\uC800 \uC2E4\uD589\uD558\uC138\uC694. ComfyUI-TJ_NODE v2.39.0 \uC774\uC0C1\uC774 \uD544\uC694\uD569\uB2C8\uB2E4.",
       "Film Grain": "\uD544\uB984 \uADF8\uB808\uC778",
       "Frame Interpolation": "\uD504\uB808\uC784 \uBCF4\uAC04",
       "Video Resize": "\uC601\uC0C1 \uB9AC\uC0AC\uC774\uC988",
@@ -7155,10 +7164,10 @@ async function offer(title, body, button, url2) {
 
 ${body}`, t(button), t("Close"))) window.open(url2, "_blank", "noopener");
 }
-function warnLowPoints(n3) {
-  if (warned || n3 >= LOW_POINTS || dialogOpen()) return;
+function warnLowPoints(n4) {
+  if (warned || n4 >= LOW_POINTS || dialogOpen()) return;
   warned = true;
-  void offer("Your RunningHub points are running low", t("{n}P left (under 1000P).").replace("{n}", n3.toLocaleString()), "Recharge points", RECHARGE_URL);
+  void offer("Your RunningHub points are running low", t("{n}P left (under 1000P).").replace("{n}", n4.toLocaleString()), "Recharge points", RECHARGE_URL);
 }
 function warnNeedSubscription(error) {
   if (warnedSub || dialogOpen() || !/\b(801|436)\b|APIKEY_UNSUPPORTED_FREE_USER|TASK_USER_EXCLAPI_REQUIRED/.test(error)) return;
@@ -7255,9 +7264,9 @@ async function pollRh(task) {
   if (have) return { ok: true, state: "SUCCESS", byNode: have };
   const r = await postJson(`${BASE}poll`, task).catch((e) => ({ ok: false, error: e.message }));
   if (r.ok) {
-    const n3 = r.code === 807 ? (notFound.get(String(task.taskId)) ?? 0) + 1 : 0;
-    notFound.set(String(task.taskId), n3);
-    if (n3 >= 3) return { ok: true, state: "FAILED", error: rhGone() };
+    const n4 = r.code === 807 ? (notFound.get(String(task.taskId)) ?? 0) + 1 : 0;
+    notFound.set(String(task.taskId), n4);
+    if (n4 >= 3) return { ok: true, state: "FAILED", error: rhGone() };
   }
   if (r.ok && r.state === "SUCCESS" && Object.keys(r.byNode || {}).length) {
     finished.set(String(task.taskId), r.byNode);
@@ -7318,17 +7327,17 @@ async function followRh(id, signal, progress) {
   }
 }
 async function runOnRunningHub(graph, signal, progress, remember, plus = false) {
-  if (Object.values(graph).some((n3) => n3.class_type === "TextGenerate")) return null;
+  if (Object.values(graph).some((n4) => n4.class_type === "TextGenerate")) return null;
   const check = await postJson(`${BASE}check`, { graph }).catch(() => null);
   if (!check) throw new Error(t("RunningHub needs the STUDIO ONE node pack v1.76 or newer."));
   if (check.local) return null;
   const g = structuredClone(graph);
   const named = KNOWN_NAMES;
-  for (const n3 of Object.values(g)) for (const [k, v] of Object.entries(n3.inputs)) if (typeof v === "string" && named[baseName(v)]) n3.inputs[k] = named[baseName(v)];
-  if (!Object.values(g).some((n3) => n3.class_type === "SaveImage")) {
-    for (const n3 of Object.values(g)) if (n3.class_type === "PreviewImage") {
-      n3.class_type = "SaveImage";
-      n3.inputs.filename_prefix = "runninghub_preview/RH";
+  for (const n4 of Object.values(g)) for (const [k, v] of Object.entries(n4.inputs)) if (typeof v === "string" && named[baseName(v)]) n4.inputs[k] = named[baseName(v)];
+  if (!Object.values(g).some((n4) => n4.class_type === "SaveImage")) {
+    for (const n4 of Object.values(g)) if (n4.class_type === "PreviewImage") {
+      n4.class_type = "SaveImage";
+      n4.inputs.filename_prefix = "runninghub_preview/RH";
     }
   }
   const t0 = Date.now();
@@ -7802,7 +7811,7 @@ async function queuePrompt(graph, opts) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.error) {
-      const nodeErr = data.node_errors ? Object.values(data.node_errors).map((n3) => (n3.errors ?? []).map((e) => e.message + (e.details ? ` (${e.details})` : "")).join("; ")).filter(Boolean).join(" | ") : "";
+      const nodeErr = data.node_errors ? Object.values(data.node_errors).map((n4) => (n4.errors ?? []).map((e) => e.message + (e.details ? ` (${e.details})` : "")).join("; ")).filter(Boolean).join(" | ") : "";
       throw new Error([data.error?.message, nodeErr].filter(Boolean).join(" \u2014 ") || `queue failed: HTTP ${res.status}`);
     }
     promptId = data.prompt_id;
@@ -7952,6 +7961,7 @@ var CARDS = {
   "pp-deblur": ["TJ_RTXDeblur"],
   "pp-denoise": ["TJ_NODE_RTXDenoise"],
   "pp-skin": ["TJ_SkinRetouch"],
+  "pp-motion": ["TJ_MotionSmooth"],
   "pp-interpolate": ["RIFEInterpolation"]
 };
 var ENGINES = {
@@ -7984,7 +7994,7 @@ var OPTIONS = {
 };
 var GGUF = ["UnetLoaderGGUF"];
 var LOCAL = ["TJ_H3Reference"];
-var CLOUD_CARDS = { "pp-skin": ["TJ_SkinRetouch"], "pp-grain": LOCAL, "krea2-edit": LOCAL };
+var CLOUD_CARDS = { "pp-skin": ["TJ_SkinRetouch"], "pp-motion": ["TJ_MotionSmooth"], "pp-grain": LOCAL, "krea2-edit": LOCAL };
 var CLOUD_ENGINES = { recavsr: ENGINES.recavsr, taomate: ENGINES.taomate };
 var CLOUD_OPTIONS = {
   h3_upscaler: { tiled: UPSCALER.tiled },
@@ -8001,7 +8011,7 @@ async function loadInstalled() {
   if (useCloud.getState().cloud === cloud) useInstall.setState({ missing: new Set(gone.filter(Boolean)) });
 }
 var why = (names) => {
-  const miss = (names ?? []).filter((n3) => useInstall.getState().missing.has(n3));
+  const miss = (names ?? []).filter((n4) => useInstall.getState().missing.has(n4));
   return miss.length ? `${t("Needs install")}: ${miss.join(", ")}` : "";
 };
 var cloudNow = () => useCloud.getState().cloud;
@@ -8127,17 +8137,17 @@ function taomateLoad(w, h, frames, scale) {
 }
 async function addTaoMate(g, p, images, fps) {
   const miss = [];
-  for (const n3 of TAOMATE_NODES) if (!await hasNode(n3)) miss.push(n3);
+  for (const n4 of TAOMATE_NODES) if (!await hasNode(n4)) miss.push(n4);
   if (miss.length) throw new Error(`TaoMate-RefVSR is not installed (${miss.join(", ")}) \u2014 install ComfyUI-TaoMate-RefVSR and restart ComfyUI.`);
   for (const [v, name] of [[p.unet, "H3 Ref2VA model"], [p.lora, "RefVSR LoRA"], [p.upsampler, "latent upsampler"]]) if (!v || v === "none") throw new Error(`TaoMate-RefVSR: no ${name} selected \u2014 pick it in Settings \u2192 Video models \u2192 MiniMax H3.`);
   const scale = Math.min(4, Math.max(2, Math.round(p.scale)));
   if (!(p.srcW > 0) || !(p.srcH > 0) || !(p.frames > 0)) throw new Error(t("Could not read the clip's size and length. Pick the source again."));
   const load4 = taomateLoad(p.srcW, p.srcH, p.frames, scale);
   if (load4 > p.maxMp) throw new Error(`TaoMate-RefVSR: ${p.srcW}\xD7${p.srcH} \xD7${scale} (${p.frames || "?"} frames) needs a load of ${load4.toFixed(1)}, above the limit of ${p.maxMp}. Generate smaller (about 0.5 MP) or shorter, or raise Max load if your GPU has more than 16 GB.`);
-  const id = (n3) => `P:tao_${n3}`;
-  const add = (n3, class_type, inputs) => {
-    g[id(n3)] = { class_type, inputs };
-    return [id(n3), 0];
+  const id = (n4) => `P:tao_${n4}`;
+  const add = (n4, class_type, inputs) => {
+    g[id(n4)] = { class_type, inputs };
+    return [id(n4), 0];
   };
   const clip2 = add("clip", "CLIPLoader", { clip_name: p.clipName, type: "minimax", device: "default" });
   const vae = add("vae", "VAELoader", { vae_name: p.vaeVideo });
@@ -8300,6 +8310,11 @@ async function buildPostGraph(job) {
     await need("TJ_SkinRetouch", "Skin Retouch", "ComfyUI-TJ_NODE");
     g["P:step"] = { class_type: "TJ_SkinRetouch", inputs: { images, evenness: s.evenness, smoothing: s.smoothing, redness: s.redness, shine: s.shine, blemish_mode: s.blemish, preserve_marks: s.preserveMarks, microtexture_strength: s.microtexture } };
     images = ["P:step", 0];
+  } else if (s.kind === "motion") {
+    if (!await hasNode("TJ_MotionSmooth")) throw new Error("Motion Smooth (TJ_MotionSmooth) is not installed \u2014 update ComfyUI-TJ_NODE to v2.39.0 or newer.");
+    if (!s.fixTiming && !s.motionBlur) throw new Error("Motion Smooth: turn on Fix timing and/or Motion blur.");
+    g["P:step"] = { class_type: "TJ_MotionSmooth", inputs: { images, fix_timing: s.fixTiming, motion_blur: s.motionBlur, blur_strength: Math.max(0, Math.min(3, s.blurStrength)) } };
+    images = ["P:step", 0];
   } else if (s.kind === "grain" && await hasNode("TJ_FilmGrain")) {
     g["P:step"] = { class_type: "TJ_FilmGrain", inputs: { images, amount: s.amount, size: s.size, color: s.color, lum_bias: s.lumBias, noise_mode: s.noise === "grainy" ? "grainy" : "smooth", seed: 0, animated: s.animated !== false } };
     images = ["P:step", 0];
@@ -8356,10 +8371,10 @@ async function previewFor(nodeId, tiny, stillOnly = false, ltxUpscale = false) {
   try {
     const { useGraph: useGraph2 } = await Promise.resolve().then(() => (init_graph(), graph_exports));
     const g = useGraph2.getState();
-    const to = g.edges.find((e) => e.source === nodeId && e.sourceHandle === "preview" && g.nodes.find((n4) => n4.id === e.target)?.defId === "video-preview")?.target;
-    j = g.nodes.find((n4) => n4.id === to)?.params;
+    const to = g.edges.find((e) => e.source === nodeId && e.sourceHandle === "preview" && g.nodes.find((n5) => n5.id === e.target)?.defId === "video-preview")?.target;
+    j = g.nodes.find((n5) => n5.id === to)?.params;
     if (!j) {
-      const own = g.nodes.find((n4) => n4.id === nodeId);
+      const own = g.nodes.find((n5) => n5.id === nodeId);
       if (!own || backendOf(own.params[BACKEND_PARAM]) === "rh") return void 0;
       const file = tiny === "taeh3" || ltxUpscale ? "minimax_h3_one" : "ltx25_one";
       const v = await getJson(`/${file}/config`).catch(() => ({}));
@@ -8373,9 +8388,9 @@ async function previewFor(nodeId, tiny, stillOnly = false, ltxUpscale = false) {
   if (!j) return void 0;
   const have = await loadOptions("tinyvaes");
   const auto = have.find((x) => x.startsWith(tiny)) ?? "none";
-  const n3 = (v, d) => Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v) : d;
+  const n4 = (v, d) => Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v) : d;
   const tv = String(j.tiny_vae ?? "auto");
-  return { key: `cvprev_${nodeId}`, maxResolution: n3(j.max_resolution, 1024), quality: n3(j.jpeg_quality, 85), frames: stillOnly ? 1 : n3(j.preview_frames, 1024), fps: n3(j.preview_fps, 8), tinyVae: tv === "auto" ? auto : tv, audio: !stillOnly && !!j.with_audio };
+  return { key: `cvprev_${nodeId}`, maxResolution: n4(j.max_resolution, 1024), quality: n4(j.jpeg_quality, 85), frames: stillOnly ? 1 : n4(j.preview_frames, 1024), fps: n4(j.preview_fps, 8), tinyVae: tv === "auto" ? auto : tv, audio: !stillOnly && !!j.with_audio };
 }
 
 // src/backend/ltx.ts
@@ -8406,7 +8421,7 @@ async function resolveLtxModels(user) {
     upscaler: pick("ltx_upscaler", l.latent_upscale_models, /spatial|upscal/i, /temporal|duration/i)
   };
 }
-var alignFrames = (n3) => Math.max(9, 8 * Math.round((n3 - 1) / 8) + 1);
+var alignFrames = (n4) => Math.max(9, 8 * Math.round((n4 - 1) / 8) + 1);
 function ltxSize(aspect2, mp) {
   const [a, b] = aspect2.split(":").map(Number);
   const ratio = a && b ? a / b : 16 / 9;
@@ -8452,7 +8467,7 @@ async function buildLtxGraph(job) {
   if (miss.length) throw new Error(`Pick the LTX 2.5 ${miss.join(", ")} in Settings \u2192 Video models.`);
   if (!job.prompt.trim()) throw new Error("Prompt is empty");
   const avail = await availability();
-  const has = (n3) => !!avail[n3];
+  const has = (n4) => !!avail[n4];
   const frames = alignFrames(job.seconds * FPS);
   const { width: W, height: H } = job.size ?? ltxSize(job.aspect, job.megapixels);
   const secs = frames / FPS;
@@ -8549,9 +8564,9 @@ async function buildLtxGraph(job) {
     pos = ["freeP", 0];
     neg = ["freeN", 0];
   }
-  const guide = (p, n3, latent, scale) => ({ class_type: "LTXDirectorGuideTJ25", inputs: {
+  const guide = (p, n4, latent, scale) => ({ class_type: "LTXDirectorGuideTJ25", inputs: {
     positive: p,
-    negative: n3,
+    negative: n4,
     vae: ["vaeV", 0],
     latent,
     guide_data: ["dir", 5],
@@ -8629,8 +8644,8 @@ var DEFAULT_OPT = {
   shiftAudio: 3
 };
 var ONE_TAKE_OVERLAP_FRAMES = 39;
-var alignFrameCount = (n3) => {
-  let f = Math.max(5, Math.round(n3));
+var alignFrameCount = (n4) => {
+  let f = Math.max(5, Math.round(n4));
   while (f % 17 !== 5) f++;
   return f;
 };
@@ -8655,9 +8670,9 @@ async function resolveH3Models(user, mode) {
   };
 }
 function h3Frames(seconds) {
-  let n3 = Math.min(362, Math.max(124, Math.round(seconds * FPS)));
-  while (n3 % 17 !== 5) n3++;
-  return n3;
+  let n4 = Math.min(362, Math.max(124, Math.round(seconds * FPS)));
+  while (n4 % 17 !== 5) n4++;
+  return n4;
 }
 function h3Size(aspect2, mp) {
   const [a, b] = aspect2.split(":").map(Number);
@@ -8765,9 +8780,9 @@ async function buildH3Graph(job) {
   if (!job.prompt.trim()) throw new Error("Prompt is empty");
   if (job.mode === "reference" && !job.refs.length && !job.assetRef) throw new Error("Connect at least one reference image or an Asset Library card");
   const avail = await h3Availability();
-  const has = (n3) => !!avail[n3];
-  const needNode = (n3, why2) => {
-    if (!has(n3)) throw new Error(`${why2} needs the ${n3} node \u2014 install the ComfyUI pack that provides it, or switch the option off.`);
+  const has = (n4) => !!avail[n4];
+  const needNode = (n4, why2) => {
+    if (!has(n4)) throw new Error(`${why2} needs the ${n4} node \u2014 install the ComfyUI pack that provides it, or switch the option off.`);
   };
   const frames = h3Frames(job.seconds);
   const turbo = effectiveTurbo(o, has);
@@ -8919,7 +8934,7 @@ async function buildH3Graph(job) {
     g.hrTiled = { class_type: "TJLatentUpscaleTiledMP", inputs: { model: stage, conditioning: hrCondLink, latent: ["samp", 1], noise: ["noise", 0], sampler: ["sel", 0], sigmas: ["split", 1], negative: ["hrNeg", 0], model_name: o.hiresTiledUp === "bicubic" ? "None (Bicubic)" : o.hiresTiledUp === "trilinear" ? "None (Trilinear)" : "minimax_h3_latent_upscaler_3d_bf16.safetensors", upscale_by: "megapixels", target_megapixels: o.hiresFinalMp, scale: 2, align: 32, precision: "fp16", cfg: 1, color_match: true } };
     samples = ["hrTiled", 0];
   } else if (hires) {
-    for (const n3 of [o.hiresUpscaleDim === "2d" ? "MinimaxH3LatentUpscalerNode2D" : "MinimaxH3LatentUpscaler3D", ...o.hiresNoOpt ? [] : ["H3MemoryOptimization"], "BlockSparseAttention"]) needNode(n3, "Split Sigma");
+    for (const n4 of [o.hiresUpscaleDim === "2d" ? "MinimaxH3LatentUpscalerNode2D" : "MinimaxH3LatentUpscaler3D", ...o.hiresNoOpt ? [] : ["H3MemoryOptimization"], "BlockSparseAttention"]) needNode(n4, "Split Sigma");
     g.hrSep = { class_type: "LTXVSeparateAVLatent", inputs: { av_latent: ["samp", 1] } };
     g.hrUp = h3LatentUpNode(o, ["hrSep", 0], final.width, final.height);
     g.hrCat = { class_type: "LTXVConcatAVLatent", inputs: { video_latent: ["hrUp", 0], audio_latent: ["hrSep", 1] } };
@@ -8994,6 +9009,25 @@ var stitchClips = (clips, filenamePrefix, overlapSeconds, overrideAudio, trimSec
 
 // src/engine/run.ts
 init_i18n();
+
+// src/backend/angle.ts
+init_http();
+init_studio();
+var n = (v, d) => v === void 0 || v === "" || !Number.isFinite(Number(v)) ? d : Number(v);
+var angleOf = (p) => ({ h: n(p.angle_h, 0), v: n(p.angle_v, 0), z: n(p.angle_zoom, 5) });
+function anglePrompt(p, family) {
+  const { h, v, z } = angleOf(p);
+  const az = ["front view", "front-right quarter view", "right side view", "back-right quarter view", "back view", "back-left quarter view", "left side view", "front-left quarter view"][Math.round((h % 360 + 360) % 360 / 45) % 8];
+  const elev = v < -15 ? "low-angle shot" : v < 15 ? "eye-level shot" : v < 45 ? "elevated shot" : "high-angle shot";
+  return `${family === "qwen21" ? "" : "<sks> "}${az} ${elev} ${z < 4 ? "close-up" : z < 7 ? "medium shot" : "wide shot"}`;
+}
+async function savedAngleLora() {
+  const c = await getJson(`${FAMILIES.qwen21.prefix}/config`).catch(() => null);
+  const name = c?.angle_lora_model;
+  return name && name !== "none" ? { name, strength: Number(c?.angle_lora_strength ?? 1) } : null;
+}
+
+// src/engine/run.ts
 init_cloudLimits();
 
 // src/backend/promptHistory.ts
@@ -9003,8 +9037,8 @@ init_registry();
 var URL2 = "/tj_shared/prompt_history";
 var DEFAULT_MAX = 50;
 function getMax(node) {
-  const n3 = parseInt(localStorage.getItem(`tj_history_max_${node}`) || "", 10);
-  return n3 >= 1 ? Math.min(n3, 1e3) : DEFAULT_MAX;
+  const n4 = parseInt(localStorage.getItem(`tj_history_max_${node}`) || "", 10);
+  return n4 >= 1 ? Math.min(n4, 1e3) : DEFAULT_MAX;
 }
 var hash = (s) => {
   let h = 5381;
@@ -9273,8 +9307,8 @@ async function igModels() {
   const out = {};
   for (const [key, cfgKey, listKey, official] of IG_FILES) {
     const list = lists?.[listKey] ?? [];
-    const has = (n3) => !!n3 && n3 !== "none" && (!list.length || list.includes(n3));
-    const found = isCloud() ? "" : has(cfg2[cfgKey]) ? cfg2[cfgKey] : official && list.find((n3) => official.test(n3)) || "";
+    const has = (n4) => !!n4 && n4 !== "none" && (!list.length || list.includes(n4));
+    const found = isCloud() ? "" : has(cfg2[cfgKey]) ? cfg2[cfgKey] : official && list.find((n4) => official.test(n4)) || "";
     out[key] = saved[key] && saved[key] !== "none" ? saved[key] : found;
   }
   return out;
@@ -9404,12 +9438,12 @@ function nativeRequest() {
 init_esm();
 var estTokens = (chars) => Math.round(chars / 2.5);
 function mapBackend(name) {
-  const n3 = String(name || "").toLowerCase();
-  if (n3.includes("gguf") || n3.includes("llama")) return "local";
-  if (n3.includes("textgenerate") || n3.includes("comfy")) return "comfy";
-  if (n3.includes("open router") || n3.includes("openrouter")) return "openrouter";
-  if (n3.includes("custom")) return "custom";
-  if (n3.includes("ollama")) return "ollama";
+  const n4 = String(name || "").toLowerCase();
+  if (n4.includes("gguf") || n4.includes("llama")) return "local";
+  if (n4.includes("textgenerate") || n4.includes("comfy")) return "comfy";
+  if (n4.includes("open router") || n4.includes("openrouter")) return "openrouter";
+  if (n4.includes("custom")) return "custom";
+  if (n4.includes("ollama")) return "ollama";
   return String(name || "");
 }
 var seq = 0;
@@ -9642,15 +9676,15 @@ async function runLlmNow(req, retried) {
   }
   const u = res.usage;
   if (u && req.callId) {
-    const n3 = (v) => typeof v === "number" && Number.isFinite(v) ? v : void 0;
+    const n4 = (v) => typeof v === "number" && Number.isFinite(v) ? v : void 0;
     usageOf.set(req.callId, {
-      input: n3(u.input_tokens) ?? n3(u.prompt_tokens),
-      output: n3(u.output_tokens) ?? n3(u.completion_tokens),
-      tokPerSec: n3(u.tok_per_sec),
-      elapsedMs: n3(u.elapsed_ms),
+      input: n4(u.input_tokens) ?? n4(u.prompt_tokens),
+      output: n4(u.output_tokens) ?? n4(u.completion_tokens),
+      tokPerSec: n4(u.tok_per_sec),
+      elapsedMs: n4(u.elapsed_ms),
       finish: typeof u.finish_reason === "string" ? u.finish_reason : void 0,
-      thinkingChars: n3(u.thinking_chars) ?? null,
-      answerChars: n3(u.answer_chars) ?? null,
+      thinkingChars: n4(u.thinking_chars) ?? null,
+      answerChars: n4(u.answer_chars) ?? null,
       estimated: u.estimated === true
     });
   }
@@ -9687,7 +9721,7 @@ init_studio();
 var set = (g, id, key, v) => {
   if (g[id]) g[id].inputs[key] = v;
 };
-var isGguf = (n3) => n3.toLowerCase().endsWith(".gguf");
+var isGguf = (n4) => n4.toLowerCase().endsWith(".gguf");
 function unet(name) {
   return isGguf(name) ? { class_type: "UnetLoaderGGUF", inputs: { unet_name: name } } : { class_type: "UNETLoader", inputs: { unet_name: name, weight_dtype: "default" } };
 }
@@ -9742,8 +9776,8 @@ function kleinCommon(g, job, m, ids, kvId) {
 }
 async function buildKlein(job, m) {
   const f = "klein";
-  const need3 = (n3, what) => {
-    if (job.images.length < n3) throw new Error(`${what} is required`);
+  const need3 = (n4, what) => {
+    if (job.images.length < n4) throw new Error(`${what} is required`);
   };
   if (job.mode === "t2i") {
     const g = await getWorkflow(f, "t2i");
@@ -10129,9 +10163,9 @@ function buildQwen(job, m) {
     g[`QE:scale${i}`] = { class_type: "FluxKontextImageScale", inputs: { image: [`QE:load${i}`, 0] } };
   });
   if (refs.length) g["QE:enc"] = { class_type: "VAEEncode", inputs: { pixels: ["QE:scale0", 0], vae } };
-  const cond = (id, text3, n3) => {
+  const cond = (id, text3, n4) => {
     const inputs = { clip: ["QE:clip", 0], vae, prompt: text3 };
-    for (let k = 0; k < n3; k++) inputs[`image${k + 1}`] = [`QE:scale${k}`, 0];
+    for (let k = 0; k < n4; k++) inputs[`image${k + 1}`] = [`QE:scale${k}`, 0];
     g[id] = { class_type: "TextEncodeQwenImageEditPlus", inputs };
   };
   cond("QE:pos", job.prompt, refs.length);
@@ -10525,7 +10559,7 @@ async function buildMusicGraph(job) {
   g["A:lat"] = { class_type: "EmptyAceStep1.5LatentAudio", inputs: { seconds: job.seconds, batch_size: 1 } };
   g["A:sel"] = { class_type: "KSamplerSelect", inputs: { sampler_name: m.sampler } };
   let lat = ["A:lat", 0];
-  job.stageSteps.filter((n3) => n3 > 0).forEach((steps, i) => {
+  job.stageSteps.filter((n4) => n4 > 0).forEach((steps, i) => {
     g[`A:sched${i}`] = { class_type: "BasicScheduler", inputs: { model: ["A:shift", 0], scheduler: m.scheduler, steps, denoise: 1 } };
     g[`A:s${i}`] = { class_type: "SamplerCustom", inputs: { model: ["A:shift", 0], add_noise: true, noise_seed: job.seed, cfg: job.cfg, positive: ["A:pos", 0], negative: ["A:neg", 0], sampler: ["A:sel", 0], sigmas: [`A:sched${i}`, 0], latent_image: lat } };
     lat = [`A:s${i}`, 0];
@@ -10539,7 +10573,7 @@ async function buildMusicGraph(job) {
 init_cloud();
 init_comfy();
 var clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-var n = (v, d) => Number.isFinite(Number(v)) && v !== "" && v !== null && v !== void 0 ? Number(v) : d;
+var n2 = (v, d) => Number.isFinite(Number(v)) && v !== "" && v !== null && v !== void 0 ? Number(v) : d;
 async function applyGrain(graph, p, signal) {
   if (!p.grain_on) return;
   if (isCloud() || !!signal && rhRuns.has(signal)) throw new Error("RunningHub\uC5D0\uB294 Film Grain (TJ) \uB178\uB4DC\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uB044\uAC70\uB098 \uB85C\uCEEC GPU\uB85C \uC2E4\uD589\uD558\uC138\uC694.");
@@ -10553,10 +10587,10 @@ async function applyGrain(graph, p, signal) {
     const gid = `${id}:grain`;
     graph[gid] = { class_type: "TJ_FilmGrain", inputs: {
       images: src,
-      amount: clamp(n(p.grain_amount, 0.25), 0, 1),
-      size: clamp(n(p.grain_size, 0.1) || 0.1, 0.01, 3),
-      color: clamp(n(p.grain_color, 0), 0, 1),
-      lum_bias: clamp(n(p.grain_lum, 0), 0, 1),
+      amount: clamp(n2(p.grain_amount, 0.25), 0, 1),
+      size: clamp(n2(p.grain_size, 0.1) || 0.1, 0.01, 3),
+      color: clamp(n2(p.grain_color, 0), 0, 1),
+      lum_bias: clamp(n2(p.grain_lum, 0), 0, 1),
       noise_mode: p.grain_noise === "grainy" ? "grainy" : "smooth",
       seed: 0,
       animated: false
@@ -10572,7 +10606,7 @@ function parseWorkflow(src) {
     const j = JSON.parse(src);
     if (Array.isArray(j?.nodes)) return { error: 'This is a UI-format workflow. In ComfyUI use "Save (API Format)" (enable Dev mode in settings).' };
     const g = j?.prompt && typeof j.prompt === "object" ? j.prompt : j;
-    if (!g || typeof g !== "object" || !Object.values(g).every((n3) => n3 && typeof n3.class_type === "string")) return { error: "Not an API-format workflow JSON." };
+    if (!g || typeof g !== "object" || !Object.values(g).every((n4) => n4 && typeof n4.class_type === "string")) return { error: "Not an API-format workflow JSON." };
     return { graph: g };
   } catch (e) {
     return { error: `Invalid JSON: ${e.message}` };
@@ -10625,7 +10659,7 @@ var LATERALS = [["center", "\uC911\uC559"], ["left", "\uC67C\uCABD\uC73C\uB85C"]
 var FRAMES = [["none", "\uC9C0\uC815 \uC548 \uD568"], ["left", "\uC67C\uCABD 1/3"], ["center", "\uC911\uC559"], ["right", "\uC624\uB978\uCABD 1/3"]];
 var LENSES = [["none", "\uC9C0\uC815 \uC548 \uD568"], ["24", "24mm"], ["35", "35mm"], ["50", "50mm"], ["85", "85mm"], ["135", "135mm"]];
 var FOCUSES = [["none", "\uC9C0\uC815 \uC548 \uD568"], ["eyes", "\uB208", true], ["subject", "\uC778\uBB3C \uC804\uCCB4"], ["deep", "\uC804\uCCB4 \uC120\uBA85"]];
-var mod = (a, n3) => (a % n3 + n3) % n3;
+var mod = (a, n4) => (a % n4 + n4) % n4;
 function normalizeState(raw) {
   let data = raw;
   if (typeof data === "string") {
@@ -10691,7 +10725,7 @@ function shownAsset(nodes, edges, src, handle2, depth = 0) {
   const a = activeAsset(src, handle2);
   if (a || depth > 6 || !["preview", "export", "router"].includes(src.defId)) return a;
   const up = edges.find((e) => e.target === src.id);
-  const from = up && nodes.find((n3) => n3.id === up.source);
+  const from = up && nodes.find((n4) => n4.id === up.source);
   return from ? shownAsset(nodes, edges, from, up.sourceHandle, depth + 1) : void 0;
 }
 
@@ -10702,13 +10736,13 @@ function downstreamImages(nodeId) {
   let purpose = "Image";
   const seen = /* @__PURE__ */ new Set();
   for (const e of edges.filter((x) => x.source === nodeId)) {
-    const target = nodes.find((n3) => n3.id === e.target);
+    const target = nodes.find((n4) => n4.id === e.target);
     const def = target && byId.get(target.defId);
     if (!target || !def) continue;
     if (def.category === "Video") purpose = "Video";
     for (const inp of def.inputs.filter((i) => i.type === "image")) {
       for (const ie of edges.filter((x) => x.target === target.id && x.targetHandle === inp.id)) {
-        const src = nodes.find((n3) => n3.id === ie.source);
+        const src = nodes.find((n4) => n4.id === ie.source);
         const a = src && shownAsset(nodes, edges, src, ie.sourceHandle);
         if (src && a && a.type === "image" && !seen.has(a.id)) {
           seen.add(a.id);
@@ -10753,7 +10787,7 @@ async function listAssets(q = {}) {
   return r.assets ?? [];
 }
 var resolveRefs = (mode, project, assets, prompt = "") => postJson(`${BASE2}/resolve`, { mode, project: project ? Number(project) : void 0, assets: assets.map(Number), prompt });
-var safeAssetName = (n3) => n3.replace(/[^\wㄱ-힝]+/g, "_").replace(/^_+|_+$/g, "");
+var safeAssetName = (n4) => n4.replace(/[^\wㄱ-힝]+/g, "_").replace(/^_+|_+$/g, "");
 async function registerAsset(file, category, name, subcategory) {
   const fd = new FormData();
   if (subcategory) fd.append("subcategory", subcategory);
@@ -10850,8 +10884,8 @@ async function buildH3ImageGraph(j) {
   if (!m.clip) throw new Error("Image CLIP is not set \u2014 pick the text encoder in Settings \u2192 Video models \u2192 MiniMax H3.");
   if (!m.vae) throw new Error("Image VAE is not set \u2014 pick it in Settings \u2192 Video models \u2192 MiniMax H3 (Image).");
   if (!j.prompt.trim()) throw new Error("Prompt is empty");
-  const has = async (n3) => isCloud() || hasNode(n3);
-  for (const n3 of ["MiniMaxH3ImageConditioning", "ConditioningZeroOut"]) if (!await has(n3)) throw new Error(`${n3} is not available \u2014 update ComfyUI to a version with the official MiniMax H3 Image nodes, then restart.`);
+  const has = async (n4) => isCloud() || hasNode(n4);
+  for (const n4 of ["MiniMaxH3ImageConditioning", "ConditioningZeroOut"]) if (!await has(n4)) throw new Error(`${n4} is not available \u2014 update ComfyUI to a version with the official MiniMax H3 Image nodes, then restart.`);
   if (ref && !await has("ResizeImageMaskNode")) throw new Error("ResizeImageMaskNode is not available \u2014 update ComfyUI.");
   const size = h3Size(j.aspect, j.megapixels * 1.048576);
   const previewNodeKnown = j.preview ? await hasNode("ModelPreviewOverrideKJ") : false;
@@ -10869,7 +10903,7 @@ async function buildH3ImageGraph(j) {
     else g.shift = { class_type: "ModelSamplingAuraFlow", inputs: { model, shift } };
     model = ["shift", 0];
   }
-  if (j.preview) model = addPreview(g, model, j.preview, (n3) => previewNodeKnown, void 0);
+  if (j.preview) model = addPreview(g, model, j.preview, (n4) => previewNodeKnown, void 0);
   g.clip = { class_type: "CLIPLoader", inputs: { clip_name: m.clip, type: "minimax", device: "default" } };
   g.vae = { class_type: "VAELoader", inputs: { vae_name: m.vae } };
   const cond = { clip: ["clip", 0], vae: ["vae", 0], prompt: j.prompt, width: size.width, height: size.height };
@@ -10900,7 +10934,7 @@ init_promptStyle();
 
 // src/editing/ops.ts
 init_comfy();
-var n2 = (v, d = 0) => typeof v === "number" ? v : parseFloat(String(v)) || d;
+var n3 = (v, d = 0) => typeof v === "number" ? v : parseFloat(String(v)) || d;
 async function loadBitmap(a) {
   return createImageBitmap(await fetchBlob(a));
 }
@@ -10955,8 +10989,8 @@ function applyOp(op, img, p) {
   const w = img.width, h = img.height;
   switch (op) {
     case "crop": {
-      const x = Math.round(w * n2(p.x) / 100), y = Math.round(h * n2(p.y) / 100);
-      const cw = Math.max(1, Math.min(w - x, Math.round(w * n2(p.w, 100) / 100))), ch = Math.max(1, Math.min(h - y, Math.round(h * n2(p.h, 100) / 100)));
+      const x = Math.round(w * n3(p.x) / 100), y = Math.round(h * n3(p.y) / 100);
+      const cw = Math.max(1, Math.min(w - x, Math.round(w * n3(p.w, 100) / 100))), ch = Math.max(1, Math.min(h - y, Math.round(h * n3(p.h, 100) / 100)));
       const c = newCanvas(cw, ch);
       c.getContext("2d").drawImage(img, x, y, cw, ch, 0, 0, cw, ch);
       return c;
@@ -10965,17 +10999,17 @@ function applyOp(op, img, p) {
       let nw = w, nh = h;
       const mode = String(p.mode);
       if (mode === "scale") {
-        nw = w * n2(p.scale, 1);
-        nh = h * n2(p.scale, 1);
+        nw = w * n3(p.scale, 1);
+        nh = h * n3(p.scale, 1);
       } else if (mode === "fit width") {
-        nw = n2(p.width, w);
+        nw = n3(p.width, w);
         nh = h * (nw / w);
       } else if (mode === "fit height") {
-        nh = n2(p.height, h);
+        nh = n3(p.height, h);
         nw = w * (nh / h);
       } else {
-        nw = n2(p.width, w);
-        nh = n2(p.height, h);
+        nw = n3(p.width, w);
+        nh = n3(p.height, h);
       }
       const c = newCanvas(nw, nh);
       const ctx = c.getContext("2d");
@@ -10984,16 +11018,16 @@ function applyOp(op, img, p) {
       return c;
     }
     case "blur":
-      return filtered(img, `blur(${n2(p.radius, 4)}px)`);
+      return filtered(img, `blur(${n3(p.radius, 4)}px)`);
     case "hue-rotate":
-      return filtered(img, `hue-rotate(${n2(p.degrees, 30)}deg)`);
+      return filtered(img, `hue-rotate(${n3(p.degrees, 30)}deg)`);
     case "grayscale":
-      return filtered(img, `grayscale(${n2(p.amount, 1)})`);
+      return filtered(img, `grayscale(${n3(p.amount, 1)})`);
     case "invert":
       return filtered(img, "invert(1)");
     case "color-correct": {
-      const c = filtered(img, `brightness(${n2(p.brightness, 1)}) contrast(${n2(p.contrast, 1)}) saturate(${n2(p.saturation, 1)})`);
-      const warm = n2(p.temperature);
+      const c = filtered(img, `brightness(${n3(p.brightness, 1)}) contrast(${n3(p.contrast, 1)}) saturate(${n3(p.saturation, 1)})`);
+      const warm = n3(p.temperature);
       if (warm) {
         const d = pixels(c);
         for (let i = 0; i < d.data.length; i += 4) {
@@ -11007,7 +11041,7 @@ function applyOp(op, img, p) {
     case "levels": {
       const c = draw(img);
       const d = pixels(c);
-      const b = n2(p.black), wt = Math.max(b + 1, n2(p.white, 255)), g = 1 / Math.max(0.01, n2(p.gamma, 1));
+      const b = n3(p.black), wt = Math.max(b + 1, n3(p.white, 255)), g = 1 / Math.max(0.01, n3(p.gamma, 1));
       const lut = new Uint8ClampedArray(256);
       for (let i = 0; i < 256; i++) lut[i] = clamp2(255 * Math.pow(Math.min(1, Math.max(0, (i - b) / (wt - b))), g));
       for (let i = 0; i < d.data.length; i += 4) {
@@ -11018,7 +11052,7 @@ function applyOp(op, img, p) {
       return put(c, d);
     }
     case "rotate-flip": {
-      const r = n2(p.rotate) % 360;
+      const r = n3(p.rotate) % 360;
       const swap = r === 90 || r === 270;
       const c = newCanvas(swap ? h : w, swap ? w : h);
       const ctx = c.getContext("2d");
@@ -11029,13 +11063,13 @@ function applyOp(op, img, p) {
       return c;
     }
     case "sharpen": {
-      const a = n2(p.amount, 0.8);
+      const a = n3(p.amount, 0.8);
       return convolve(draw(img), [0, -a, 0, -a, 1 + 4 * a, -a, 0, -a, 0]);
     }
     case "threshold": {
       const c = draw(img);
       const d = pixels(c);
-      const lv = n2(p.level, 128);
+      const lv = n3(p.level, 128);
       for (let i = 0; i < d.data.length; i += 4) {
         const y = 0.299 * d.data[i] + 0.587 * d.data[i + 1] + 0.114 * d.data[i + 2];
         const v = y >= lv ? 255 : 0;
@@ -11046,7 +11080,7 @@ function applyOp(op, img, p) {
     case "posterize": {
       const c = draw(img);
       const d = pixels(c);
-      const lv = Math.max(2, n2(p.levels, 6));
+      const lv = Math.max(2, n3(p.levels, 6));
       const step = 255 / (lv - 1);
       for (let i = 0; i < d.data.length; i += 4) for (let k = 0; k < 3; k++) d.data[i + k] = Math.round(Math.round(d.data[i + k] / step) * step);
       return put(c, d);
@@ -11054,15 +11088,15 @@ function applyOp(op, img, p) {
     case "vignette": {
       const c = draw(img);
       const ctx = c.getContext("2d");
-      const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * (1 - n2(p.softness, 0.6)) * 0.5, w / 2, h / 2, Math.hypot(w, h) / 2);
+      const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * (1 - n3(p.softness, 0.6)) * 0.5, w / 2, h / 2, Math.hypot(w, h) / 2);
       g.addColorStop(0, "rgba(0,0,0,0)");
-      g.addColorStop(1, `rgba(0,0,0,${n2(p.strength, 0.5)})`);
+      g.addColorStop(1, `rgba(0,0,0,${n3(p.strength, 0.5)})`);
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
       return c;
     }
     case "pixelate": {
-      const s = Math.max(2, n2(p.size, 12));
+      const s = Math.max(2, n3(p.size, 12));
       const small = newCanvas(w / s, h / s);
       const sc = small.getContext("2d");
       sc.imageSmoothingEnabled = true;
@@ -11117,7 +11151,7 @@ function blendOp(base2, top, mask, p) {
     lc.globalCompositeOperation = "destination-in";
     lc.drawImage(m, 0, 0);
   }
-  ctx.globalAlpha = n2(p.opacity, 1);
+  ctx.globalAlpha = n3(p.opacity, 1);
   ctx.globalCompositeOperation = BLEND[String(p.mode)] ?? "source-over";
   ctx.drawImage(layer, 0, 0);
   return c;
@@ -11218,7 +11252,7 @@ async function buildRefineGraph(j) {
   const m = { ltx_unet: r.unet, ltx_clip: r.clip, ltx_vae_video: r.vaeVideo, ltx_vae_audio: r.vaeAudio, ltx_upscaler: r.upscaler };
   const miss = [["LTX unet", m.ltx_unet], ["text encoder", m.ltx_clip], ["video VAE", m.ltx_vae_video], ["audio VAE", m.ltx_vae_audio], ["latent upscaler", m.ltx_upscaler]].filter(([, v]) => !v || v === "none").map(([k]) => k);
   if (miss.length) throw new Error(`Pick the LTX 2.5 ${miss.join(", ")} in Settings \u2192 Video models.`);
-  for (const n3 of ["LTXVLatentUpsampler", "LTXVImgToVideoInplace", "LTXVAudioVAEEncode", "LTXVDualCFGGuider"]) if (!await hasNode(n3)) throw new Error(`${n3} is not installed (needs the LTX 2.5 nodes).`);
+  for (const n4 of ["LTXVLatentUpsampler", "LTXVImgToVideoInplace", "LTXVAudioVAEEncode", "LTXVDualCFGGuider"]) if (!await hasNode(n4)) throw new Error(`${n4} is not installed (needs the LTX 2.5 nodes).`);
   const g = {};
   await addVideoLoad(g, j.file, "load", j.skip ?? 0, j.cap ?? 0);
   const gguf = (s) => s.toLowerCase().endsWith(".gguf");
@@ -11266,14 +11300,14 @@ init_cloud();
 init_i18n();
 async function buildFaceRefineGraph(job) {
   const g = {};
-  for (const [n3, why2] of [["H3FaceTrackCrop", "Face tracking"], ["H3InjectVideoLatent", "Face re-generation"], ["H3PerFrameDenoise", "Per-frame denoise"]])
-    if (!await hasNode(n3)) throw new Error(`${why2} needs the ${n3} node \u2014 install ComfyUI-H3-FaceRefine.`);
-  for (const n3 of ["H3FaceStitchPlus", "H3FaceFlowLock", "H3FaceToneMatch"]) if (!await hasNode(n3)) throw new Error(t("Face Refine needs ComfyUI-H3-FaceRefine-Plus. Run install_requirements, then restart ComfyUI."));
+  for (const [n4, why2] of [["H3FaceTrackCrop", "Face tracking"], ["H3InjectVideoLatent", "Face re-generation"], ["H3PerFrameDenoise", "Per-frame denoise"]])
+    if (!await hasNode(n4)) throw new Error(`${why2} needs the ${n4} node \u2014 install ComfyUI-H3-FaceRefine.`);
+  for (const n4 of ["H3FaceStitchPlus", "H3FaceFlowLock", "H3FaceToneMatch"]) if (!await hasNode(n4)) throw new Error(t("Face Refine needs ComfyUI-H3-FaceRefine-Plus. Run install_requirements, then restart ComfyUI."));
   if (!job.detector || job.detector === "none") throw new Error("Pick a face detector on the Face Refine card (models/ultralytics/bbox/*.pt)");
   const manual = job.select === "manual" && !job.point;
   if (manual && !job.confirmedPick.trim()) throw new Error('Select = manual: press "Pick faces" on the card first');
   const avail = await h3Availability();
-  const has = (n3) => !!avail[n3];
+  const has = (n4) => !!avail[n4];
   const m = await resolveH3Models(job.models, "reference");
   if (!m.unet || !m.clip || !m.vaeVideo || !m.vaeAudio) throw new Error(t("Select the H3 models in Settings."));
   const cut = job.cutDetection ? "auto (pyscenedetect)" : "none";
@@ -11357,7 +11391,7 @@ var frRange = (p) => ({ skip: Math.max(0, Math.round(Number(p.fr_start || 0) * F
 var spliceBack = (source, clip2, skip, cap) => postJson("/minimax_h3_one/splice", { source, clip: clip2, start_frame: skip, frames: cap, fps: FPS });
 var parsePoint = (v) => {
   const [x, y, frame] = String(v ?? "").split(",").map(Number);
-  return [x, y, frame].every((n3) => Number.isFinite(n3)) && String(v ?? "").split(",").length === 3 ? { x, y, frame } : void 0;
+  return [x, y, frame].every((n4) => Number.isFinite(n4)) && String(v ?? "").split(",").length === 3 ? { x, y, frame } : void 0;
 };
 var videoInfo = (name) => {
   const parts = name.replace(/ \[\w+\]$/, "").split("/");
@@ -11379,7 +11413,7 @@ async function buildSheetVideoGraph(j) {
   const m = await resolveH3Models(j.models, "reference");
   if (!m.unet || !m.clip || !m.vaeVideo) throw new Error("Pick the MiniMax H3 reference model, text encoder and video VAE in Settings \u2192 Video models.");
   const avail = await h3Availability();
-  const has = (n3) => !!avail[n3];
+  const has = (n4) => !!avail[n4];
   const { width, height } = h3Size(j.aspect, j.megapixels);
   const pass = j.latentUpscale ? h3Size(j.aspect, j.firstPassMp) : { width, height };
   const g = {};
@@ -11446,15 +11480,15 @@ async function buildSheetVideoGraph(j) {
   return { graph: g, save: save2, width, height };
 }
 async function buildSheetGridGraph(o) {
-  for (const n3 of ["BatchImagesNode", "ImageGrid", "ImageScaleToMaxDimension"]) if (!await hasNode(n3)) throw new Error(`${n3} is not installed (ComfyUI core is out of date).`);
+  for (const n4 of ["BatchImagesNode", "ImageGrid", "ImageScaleToMaxDimension"]) if (!await hasNode(n4)) throw new Error(`${n4} is not installed (ComfyUI core is out of date).`);
   const g = {};
   g.load = { class_type: "VHS_LoadVideo", inputs: { video: o.video, force_rate: 0, custom_width: 0, custom_height: 0, frame_load_cap: 0, skip_first_frames: 0, select_every_nth: 1 } };
   g.ref = { class_type: "LoadImage", inputs: { image: o.ref } };
   g.refS = { class_type: "ImageScale", inputs: { image: ["ref", 0], upscale_method: "lanczos", width: o.cellW, height: o.cellH, crop: "center" } };
   const batch = { "images.image0": ["refS", 0] };
   const idx = (o.frames.length ? o.frames : CHARSHEET_DEFAULT_FRAMES).slice(0, 8);
-  idx.forEach((n3, i) => {
-    g[`f${i}`] = { class_type: "ImageFromBatch", inputs: { batch_index: n3, length: 1, image: ["load", 0] } };
+  idx.forEach((n4, i) => {
+    g[`f${i}`] = { class_type: "ImageFromBatch", inputs: { batch_index: n4, length: 1, image: ["load", 0] } };
     batch[`images.image${i + 1}`] = [`f${i}`, 0];
     if (o.saveEach) g[`fs${i}`] = { class_type: "SaveImage", inputs: { filename_prefix: `${o.folder}/${o.stem}_charsheet_shot${i + 1}`, images: [`f${i}`, 0] } };
   });
@@ -11478,7 +11512,7 @@ async function buildH3LatGraph(j) {
   const tiled = j.upscaler === "tiled";
   const m = await resolveH3Models(j.models, j.kind === "ref" ? "reference" : "firstlast");
   const avail = await h3Availability();
-  const has = (n3) => !!avail[n3];
+  const has = (n4) => !!avail[n4];
   const unetName = j.lastFixed ? j.lastModel && j.lastModel !== "none" ? j.lastModel : "" : m.unet;
   const miss = [["H3 diffusion model", unetName], ["text encoder", m.clip], ["video VAE", m.vaeVideo], ["audio VAE", m.vaeAudio]].filter(([, v]) => !v).map(([k]) => k);
   if (miss.length) throw new Error(`Pick the MiniMax H3 ${miss.join(", ")} in Settings \u2192 Video models.`);
@@ -11569,17 +11603,17 @@ async function buildH3LatGraph(j) {
 function h3SegmentPlan(mode, seconds, count, total, fps) {
   const sSec = Math.max(0, Number(seconds) || 0), segCount = Math.max(1, Math.round(Number(count) || 1));
   const maxPieces = Math.max(1, Math.floor((total - 5) / 22));
-  let n3 = 1;
-  if (mode === "count") n3 = Math.min(segCount, maxPieces);
-  else if (sSec > 0) n3 = Math.min(maxPieces, Math.max(1, Math.round(total / Math.max(22, sSec * fps))));
-  if (n3 < 2) return { passes: [], overlap: 0 };
-  let blocks = Math.max(n3, Math.ceil((total - 5 * n3) / 17));
-  while ((17 * blocks + 5 * n3 - total) % (n3 - 1)) blocks++;
-  const overlap = (17 * blocks + 5 * n3 - total) / (n3 - 1);
+  let n4 = 1;
+  if (mode === "count") n4 = Math.min(segCount, maxPieces);
+  else if (sSec > 0) n4 = Math.min(maxPieces, Math.max(1, Math.round(total / Math.max(22, sSec * fps))));
+  if (n4 < 2) return { passes: [], overlap: 0 };
+  let blocks = Math.max(n4, Math.ceil((total - 5 * n4) / 17));
+  while ((17 * blocks + 5 * n4 - total) % (n4 - 1)) blocks++;
+  const overlap = (17 * blocks + 5 * n4 - total) / (n4 - 1);
   const passes = [];
   let skip = 0;
-  for (let k = 0; k < n3; k++) {
-    const cap = 17 * (Math.floor(blocks / n3) + (k < blocks % n3 ? 1 : 0)) + 5;
+  for (let k = 0; k < n4; k++) {
+    const cap = 17 * (Math.floor(blocks / n4) + (k < blocks % n4 ? 1 : 0)) + 5;
     passes.push({ skip, cap });
     skip += cap - overlap;
   }
@@ -11840,7 +11874,7 @@ async function runLtxUpscaleCore(c) {
     const plan = (at, promptId) => writePlan(c.node.id, { kind: "ltxup", prompt, seed: seed2, outs, anchor, at, promptId });
     for (let at = Number(resume?.at ?? 0), i = outs.length + 1; at < info.total; at += pieces, i++) {
       if (c.signal?.aborted) throw new Error("cancelled");
-      const n3 = Math.ceil(info.total / pieces);
+      const n4 = Math.ceil(info.total / pieces);
       let attach;
       if (resume && at === Number(resume.at) && resume.promptId) {
         const r = await recoverPrompt(String(resume.promptId));
@@ -11848,7 +11882,7 @@ async function runLtxUpscaleCore(c) {
         attach = r === null ? void 0 : String(resume.promptId);
       }
       plan(at);
-      outs.push(await runOne({ skip: at, cap: Math.min(pieces, info.total - at), anchor }, `piece ${i}/${n3}`, { attach, onQueued: (id) => plan(at, id) }));
+      outs.push(await runOne({ skip: at, cap: Math.min(pieces, info.total - at), anchor }, `piece ${i}/${n4}`, { attach, onQueued: (id) => plan(at, id) }));
       const lf = await clipLastFrame(outs[outs.length - 1].filename, outs[outs.length - 1].subfolder);
       if (!lf.ok || !lf.filename) throw new Error(`piece ${i}: could not take the last frame (${lf.error ?? "unknown"})`);
       anchor = lf.filename;
@@ -11939,7 +11973,7 @@ async function codecFor(p, turbo) {
   const lora = str(p.codec_lora) || useSettings.getState().h3Turbo.codec;
   if (!lora || lora === "none") return void 0;
   const avail = await h3Availability();
-  return CODEC_NODES.every((n3) => avail[n3]) ? { lora, strength: num2(p.codec_strength, 1) || 1 } : void 0;
+  return CODEC_NODES.every((n4) => avail[n4]) ? { lora, strength: num2(p.codec_strength, 1) || 1 } : void 0;
 }
 async function asOutputClip(a, c) {
   if (a.file?.type === "output") return { filename: a.file.filename, subfolder: a.file.subfolder };
@@ -12049,9 +12083,9 @@ function post(stepOf) {
             cap = cf;
             void notify(t(`This clip is large ({w}x{h}, {n} frames): Preview shows only the first {cf} frames. Generate runs the whole clip in pieces.`).replace("{w}", String(fw)).replace("{h}", String(fh)).replace("{n}", String(want)).replace("{cf}", String(cf)));
           } else {
-            const n3 = Math.ceil(want / cf), per = Math.ceil(want / n3);
-            pieces = Array.from({ length: n3 }, (_, k) => ({ skip: k * per, cap: Math.min(per, want - k * per) }));
-            void notify(t("This clip is large ({w}x{h}, {n} frames), so it is processed in {p} pieces and joined at the end.").replace("{w}", String(fw)).replace("{h}", String(fh)).replace("{n}", String(want)).replace("{p}", String(n3)));
+            const n4 = Math.ceil(want / cf), per = Math.ceil(want / n4);
+            pieces = Array.from({ length: n4 }, (_, k) => ({ skip: k * per, cap: Math.min(per, want - k * per) }));
+            void notify(t("This clip is large ({w}x{h}, {n} frames), so it is processed in {p} pieces and joined at the end.").replace("{w}", String(fw)).replace("{h}", String(fh)).replace("{n}", String(want)).replace("{p}", String(n4)));
           }
         }
       }
@@ -12186,6 +12220,7 @@ var EXTRA_RUNNERS = {
   "pp-skin": post((c) => ({ kind: "skin", evenness: num2(c.p.evenness), smoothing: num2(c.p.smoothing), redness: num2(c.p.redness), shine: num2(c.p.shine), blemish: str(c.p.blemish, "off"), preserveMarks: c.p.preserve !== false, microtexture: num2(c.p.microtexture) })),
   "pp-grain": post((c) => ({ kind: "grain", amount: num2(c.p.amount, 0.25), size: num2(c.p.size, 1), color: num2(c.p.color), lumBias: num2(c.p.lum_bias), noise: str(c.p.noise, "smooth"), animated: c.p.animated !== false })),
   "pp-interpolate": post((c) => ({ kind: "interpolate", targetFps: num2(c.p.target_fps, 48), scale: num2(c.p.scale, 1), modelName: str(c.p.model_name, "flownet.pkl"), batchSize: num2(c.p.batch, 8), fp16: c.p.fp16 !== false })),
+  "pp-motion": post((c) => ({ kind: "motion", fixTiming: c.p.fix_timing !== false, motionBlur: c.p.motion_blur !== false, blurStrength: num2(c.p.blur_strength, 1) })),
   "pp-resize": post((c) => ({ kind: "resize", mode: str(c.p.mode, "Long side"), method: str(c.p.method, "lanczos"), targetPx: num2(c.p.target_px, 1920), ratioW: num2(c.p.ratio_w, 16), ratioH: num2(c.p.ratio_h, 9), megapixels: num2(c.p.megapixels, 1), width: num2(c.p.width, 1280), height: num2(c.p.height, 720), crop: str(c.p.crop, "crop") })),
   // ---------------- H3 still image
   "h3-image": async (c) => {
@@ -12216,7 +12251,7 @@ var EXTRA_RUNNERS = {
         const ext = blob.type.includes("jpeg") ? "jpg" : blob.type.includes("webp") ? "webp" : "png";
         refs.push((await uploadToInput(blob, `h3img_asset_${a.id}.${ext}`)).filename);
         const label = a.label || `<Picture ${i + 1}>`;
-        for (const n3 of [a.mention, a.alias, a.name]) if (n3) tags.push([`@${n3}`, label]);
+        for (const n4 of [a.mention, a.alias, a.name]) if (n4) tags.push([`@${n4}`, label]);
         refLines.push(`Reference Media: ${label}, aspect_ratio unavailable. (Image pixels are not attached on this route; it shows: ${a.name}.)`);
       }
       tags = tags.sort((x, y) => y[0].length - x[0].length);
@@ -12448,7 +12483,7 @@ ${r.error ?? ""}`);
     const s = useSettings.getState();
     const refs = [];
     for (const a of need2(c.inputs("image"), "Character reference").slice(0, 9)) refs.push(await ensureInput(a));
-    const frames = str(p.frames).split(/[,\s]+/).map(Number).filter((n3) => Number.isFinite(n3) && n3 >= 0);
+    const frames = str(p.frames).split(/[,\s]+/).map(Number).filter((n4) => Number.isFinite(n4) && n4 >= 0);
     const v = await buildSheetVideoGraph({
       refs,
       refImageSize: str(p.ref_size, "max"),
@@ -12628,7 +12663,7 @@ function nodeAssets(node, handle2, local2) {
   return mine[Math.min(node.activeResult, mine.length - 1)] ?? mine[0];
 }
 function upstream(g, targetId) {
-  const nodes = new Map(g.nodes.map((n3) => [n3.id, n3]));
+  const nodes = new Map(g.nodes.map((n4) => [n4.id, n4]));
   const order = [];
   const seen = /* @__PURE__ */ new Set();
   const visit = (id, stack) => {
@@ -12638,8 +12673,8 @@ function upstream(g, targetId) {
     for (const e of g.edges) if (e.target === id) visit(e.source, stack);
     stack.delete(id);
     seen.add(id);
-    const n3 = nodes.get(id);
-    if (n3) order.push(n3);
+    const n4 = nodes.get(id);
+    if (n4) order.push(n4);
   };
   visit(targetId, /* @__PURE__ */ new Set());
   return order;
@@ -12669,7 +12704,7 @@ async function executeGraph(g, targetId, hooks, runSignal) {
         const out = [];
         for (const e of g.edges) {
           if (e.target !== node.id || e.targetHandle !== handle2) continue;
-          const src = g.nodes.find((n3) => n3.id === e.source);
+          const src = g.nodes.find((n4) => n4.id === e.source);
           if (!src) continue;
           if (node.defId === "video-stitch" && src.pick?.length) {
             const all = local2.get(src.id) ?? src.results;
@@ -12768,7 +12803,7 @@ function twoPass(c, steps) {
   };
 }
 async function runGraph(c, graph, previewKey) {
-  const edit2 = Object.values(graph).find((n3) => n3?.class_type === "Krea2EfficientEdit");
+  const edit2 = Object.values(graph).find((n4) => n4?.class_type === "Krea2EfficientEdit");
   const res = await runPrompt(graph, { signal: c.signal, previewKey, ...edit2 ? twoPass(c, edit2.inputs.steps) : { onProgress: c.progress, onPreview: c.preview } });
   const files = [...res.images, ...res.videos];
   if (!files.length && !res.audios.length) throw new Error("ComfyUI finished but returned no image, video or audio");
@@ -12821,7 +12856,7 @@ async function upscaleTab(c, src) {
     if (!str(p.sv_vae) || p.sv_vae === "none") throw new Error("SeedVR2 VAE \uBAA8\uB378\uC744 \uC120\uD0DD\uD558\uC138\uC694.");
     if (isCloud() || c.signal && rhRuns.has(c.signal)) {
       const ok = await rhSeedvr2();
-      const bad = ok ? [str(p.sv_dit), str(p.sv_vae)].filter((n3) => !ok.dit.includes(n3) && !ok.vae.includes(n3)) : [];
+      const bad = ok ? [str(p.sv_dit), str(p.sv_vae)].filter((n4) => !ok.dit.includes(n4) && !ok.vae.includes(n4)) : [];
       if (bad.length) throw new Error(`RunningHub\uC5D0 \uC5C6\uB294 \uBAA8\uB378\uC785\uB2C8\uB2E4: ${bad.join(", ")}. \uCE74\uB4DC\uC5D0\uC11C RunningHub\uAC00 \uBC1B\uB294 SeedVR2 \uBAA8\uB378\uC744 \uACE8\uB77C \uC8FC\uC138\uC694.`);
     }
     const off = str(p.sv_offload, "cpu");
@@ -12865,7 +12900,7 @@ async function ideogramRun(c, mode) {
   if (mode === "edit" && !imgs.length) throw new Error("No source image uploaded for EDIT.");
   const files = [];
   if (mode === "edit") for (const a of imgs.slice(0, 4)) files.push(await ensureInput(a));
-  const loras2 = [...[1, 2, 3].map((n3) => ({ name: str(p[`ig_lora${n3}`], "none"), strength: num2(p[`ig_lora${n3}_strength`], 1) })), ...cardLoras(c)];
+  const loras2 = [...[1, 2, 3].map((n4) => ({ name: str(p[`ig_lora${n4}`], "none"), strength: num2(p[`ig_lora${n4}_strength`], 1) })), ...cardLoras(c)];
   const own = String(c.text("prompt") || c.text("text") || (c.inputs("prompt").length ? "" : p.ig_prompt ?? "")).trim();
   const boxed = mode === "t2i" && !!p.ig_layout && String(p.ig_boxes || "[]") !== "[]";
   if (own && !isCaption(own)) void recordPrompt("ideogram46", own, mode);
@@ -12878,7 +12913,7 @@ async function ideogramRun(c, mode) {
     void markMachine("ideogram46", prompt);
     const { nodes, edges } = useGraph.getState();
     const edge = edges.find((e) => e.target === c.node.id && e.targetHandle === "prompt");
-    const src = edge && nodes.find((n3) => n3.id === edge.source && n3.defId === "prompt");
+    const src = edge && nodes.find((n4) => n4.id === edge.source && n4.defId === "prompt");
     if (src && String(src.params.text ?? "").trim() === c.text("prompt").trim()) putEnglish(src.id, "text", prompt);
   }
   const state = await igState(mode, p, prompt, files, loras2, seed2);
@@ -12897,12 +12932,6 @@ async function ideogramRun(c, mode) {
   }
   return out;
 }
-function anglePrompt(p, family) {
-  const h = num2(p.angle_h), v = num2(p.angle_v), z = num2(p.angle_zoom, 5);
-  const az = ["front view", "front-right quarter view", "right side view", "back-right quarter view", "back view", "back-left quarter view", "left side view", "front-left quarter view"][Math.round((h % 360 + 360) % 360 / 45) % 8];
-  const elev = v < -15 ? "low-angle shot" : v < 15 ? "eye-level shot" : v < 45 ? "elevated shot" : "high-angle shot";
-  return `${family === "qwen21" ? "" : "<sks> "}${az} ${elev} ${z < 4 ? "close-up" : z < 7 ? "medium shot" : "wide shot"}`;
-}
 function imageRunner(mode) {
   return async (c) => {
     const eng = engineFor(c.def, c.engineId);
@@ -12911,7 +12940,12 @@ function imageRunner(mode) {
     const p = c.p;
     const isAngle = c.def.id === "camera-angle";
     if (isAngle && !c.inputs("image").length) throw new Error("No source image uploaded for ANGLE.");
-    if (isAngle && family === "qwen21" && str(p.angle_lora, "none") === "none") throw new Error(t("Select the Camera Angle LoRA on the card (Angle LoRA)."));
+    let angleLora = { name: str(p.angle_lora, "none"), strength: num2(p.angle_strength, 1) };
+    if (isAngle && family === "qwen21" && angleLora.name === "none") {
+      const l = await savedAngleLora();
+      if (l) angleLora = { name: l.name, strength: angleLora.strength === 1 ? l.strength : angleLora.strength };
+    }
+    if (isAngle && family === "qwen21" && angleLora.name === "none") throw new Error(t("Select the Camera Angle LoRA on the card (Angle LoRA)."));
     if (family === "ideogram46") return ideogramRun(c, c.def.id === "image-edit" ? "edit" : "t2i");
     const settings = useSettings.getState();
     const seedIn = c.inputs("seed_in")[0];
@@ -12959,7 +12993,7 @@ function imageRunner(mode) {
     }
     const tm = settings.models[family];
     const turbo = p.turbo_mode && tm?.turboLora && tm.turboLora !== "none" ? [{ name: tm.turboLora, strength: tm.turboStrength ?? 1 }] : [];
-    const lora = (n3, s) => ({ name: str(p[n3], "none"), strength: num2(p[s], 1) });
+    const lora = (n4, s) => ({ name: str(p[n4], "none"), strength: num2(p[s], 1) });
     const job = {
       family,
       mode: m,
@@ -12977,7 +13011,7 @@ function imageRunner(mode) {
       images: inputFiles,
       mask: maskFile,
       pad: { left: num2(p.left), top: num2(p.top), right: num2(p.right), bottom: num2(p.bottom) },
-      loras: [...isAngle ? [lora("angle_lora", "angle_strength")] : [], ...turbo, lora("lora1", "lora1_strength"), lora("lora2", "lora2_strength"), ...cardLoras(c)],
+      loras: [...isAngle ? [angleLora] : [], ...turbo, lora("lora1", "lora1_strength"), lora("lora2", "lora2_strength"), ...cardLoras(c)],
       models: settings.models[family],
       saveSubfolder: settings.saveSubfolder,
       bgModel: str(p.bg_model),
@@ -13043,7 +13077,7 @@ async function putIntoPromptCard(c, text3) {
     const { useGraph: useGraph2 } = await Promise.resolve().then(() => (init_graph(), graph_exports));
     const g = useGraph2.getState();
     const e = g.edges.find((x) => x.target === c.node.id && x.targetHandle === "prompt");
-    const src = g.nodes.find((n3) => n3.id === e?.source);
+    const src = g.nodes.find((n4) => n4.id === e?.source);
     if (src?.defId === "prompt") g.setParam(src.id, "text", text3);
   } catch {
   }
@@ -13177,7 +13211,7 @@ async function runH3Core(c, temp) {
     const plainLeft = imgs.filter((a) => libOf(a) === void 0);
     const order = [];
     for (const e of gs.edges.filter((x) => x.target === c.node.id && x.targetHandle === "image")) {
-      const src = gs.nodes.find((n3) => n3.id === e.source);
+      const src = gs.nodes.find((n4) => n4.id === e.source);
       if (src?.defId === "asset-library") order.push({ lib: String(src.params.ids ?? "").split(/[,\s]+/).filter(Boolean) });
       else {
         const a = plainLeft.shift();
@@ -13237,7 +13271,7 @@ async function runH3Core(c, temp) {
   const cont = ref && cards.cont?.mode !== "latent" ? void 0 : cards.cont;
   const { useGraph: ug } = await Promise.resolve().then(() => (init_graph(), graph_exports));
   const gs0 = ug.getState();
-  const feedsLatent = !onRh && gs0.edges.some((e) => e.source === c.node.id && e.sourceHandle === "video" && gs0.nodes.some((n3) => n3.id === e.target && n3.defId === "clip-continuity" && n3.params.mode === "latent"));
+  const feedsLatent = !onRh && gs0.edges.some((e) => e.source === c.node.id && e.sourceHandle === "video" && gs0.nodes.some((n4) => n4.id === e.target && n4.defId === "clip-continuity" && n4.params.mode === "latent"));
   const chosen = cont ? cont.mode === "latent" ? "onetake" : "lastframe" : str(p.continuity, "lastframe");
   const kept = onRh && chosen === "onetake" ? "lastframe" : chosen;
   if (kept !== chosen && prompts.length > 1) left.push("One-Take");
@@ -13256,7 +13290,7 @@ async function runH3Core(c, temp) {
     if (resume.first) first = String(resume.first);
     prevCheckpoint = resume.prevCheckpoint ? String(resume.prevCheckpoint) : void 0;
   }
-  const lora = (n3, s2) => ({ name: str(p[n3], "none"), strength: num2(p[s2], 1) });
+  const lora = (n4, s2) => ({ name: str(p[n4], "none"), strength: num2(p[s2], 1) });
   const seconds = num2(p.seconds, 8);
   const runId = resume ? String(resume.runId) : uid("ot").slice(0, 10);
   const opt = await h3Opt(cards, ref);
@@ -13404,7 +13438,7 @@ async function runLtxCore(c) {
     const bm = await loadBitmap(first);
     size = ltxSize(`${bm.width}:${bm.height}`, num2(p.megapixels, 1));
   }
-  const lora = (n3, s2) => ({ name: str(p[n3], "none"), strength: num2(p[s2], 1) });
+  const lora = (n4, s2) => ({ name: str(p[n4], "none"), strength: num2(p[s2], 1) });
   let firstFile = first ? await ensureInput(first) : void 0;
   const lastFile = last ? await ensureInput(last) : void 0;
   const cont = parseCard(c.inputs("cards").find((a) => parseCard(a)?.kind === "cont"));
@@ -13728,7 +13762,7 @@ ${files.join("\n")}` : results.map((r) => r.text).join("\n"));
 async function runCanvas(a) {
   const p = JSON.parse(fs.readFileSync(String(a.path), "utf8"));
   const fed = new Set(p.edges.map((e) => e.source));
-  const targets = a.node_id ? [String(a.node_id)] : p.nodes.filter((n3) => byId.get(n3.defId) && !fed.has(n3.id) && ["generate", "llm"].includes(byId.get(n3.defId).kind)).map((n3) => n3.id);
+  const targets = a.node_id ? [String(a.node_id)] : p.nodes.filter((n4) => byId.get(n4.defId) && !fed.has(n4.id) && ["generate", "llm"].includes(byId.get(n4.defId).kind)).map((n4) => n4.id);
   if (!targets.length) throw new Error("No generator/LLM node to run.");
   const lines = [];
   for (const t2 of targets) {

@@ -18,6 +18,7 @@ const CARDS: Record<string, string[]> = {
   'pp-deblur': ['TJ_RTXDeblur'],
   'pp-denoise': ['TJ_NODE_RTXDenoise'],
   'pp-skin': ['TJ_SkinRetouch'],
+  'pp-motion': ['TJ_MotionSmooth'],
   'pp-interpolate': ['RIFEInterpolation'],
 };
 const ENGINES: Record<string, string[]> = {   // "card/engine" or engine
@@ -49,7 +50,7 @@ const GGUF = ['UnetLoaderGGUF'];
 // stays selectable when installed here, runs locally and gets a flat green "Local Backend" dot. An option that would have to be
 // part of a RunningHub generation is greyed out instead and left out of the run (saved values are kept).
 const LOCAL = ['TJ_H3Reference'];   // stands for "the local ComfyUI is there" (items with no node of their own)
-const CLOUD_CARDS: Record<string, string[]> = { 'pp-skin': ['TJ_SkinRetouch'], 'pp-grain': LOCAL, 'krea2-edit': LOCAL };
+const CLOUD_CARDS: Record<string, string[]> = { 'pp-skin': ['TJ_SkinRetouch'], 'pp-motion': ['TJ_MotionSmooth'], 'pp-grain': LOCAL, 'krea2-edit': LOCAL };
 const CLOUD_ENGINES: Record<string, string[]> = { recavsr: ENGINES.recavsr, taomate: ENGINES.taomate };
 const CLOUD_OPTIONS: Record<string, Record<string, string[]>> = {
   h3_upscaler: { tiled: UPSCALER.tiled }, mode: { Ratio: LOCAL }, grain_on: { true: LOCAL },

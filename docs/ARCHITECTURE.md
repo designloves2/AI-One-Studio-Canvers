@@ -77,7 +77,7 @@ ComfyUI :8188  ── 표준 API: /prompt /ws /upload/image /view /history /obje
 - **옵션 카드** (선으로 생성 카드에 연결): LoRA, H3 Turbo·7+1, H3 Speed & Attention, H3 Audio Lock, Asset Library
 - **이미지**: Image Generate / Edit / Inpaint / Upscale (SeedVR2 포함), H3 Image, Z-Image ControlNet, Face Redraw, Camera Angle (Qwen), Krea2 Control / Identity Edit, Anima LLLite, Character Sheet
 - **비디오**: Video Generate (H3 / H3 Reference / LTX 2.5), LTX Director (타임라인 + 오디오 트랙 + 모션 가이드), Video Edit (LTX refine), Video Stitch, Add Audio to Video, Transition Bridge
-- **후처리**: Deblur, Denoise, Video Upscale, Skin Retouch, Film Grain, Interpolation, Resize, Face Refine
+- **후처리**: Deblur, Denoise, Video Upscale, Skin Retouch, Motion Smooth, Film Grain, Interpolation, Resize, Face Refine
 - **오디오**: Music Generate (엔진 선택: Ace-Step / MiniMax / YuE2 — 카드 하나로 유지), Music Writer (LLM)
 - **분석(ITDA)**: Scene Detect, Beat Detect
 

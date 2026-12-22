@@ -26,6 +26,7 @@ import { runLlm } from '../backend/llm';
 import { PromptTools, NoteTools } from './PromptTools';
 import { IdeogramLayout } from './IdeogramLayout';
 import { CameraBody } from './CameraBody';
+import { AngleBody, isAngleParam } from './AngleBody';
 import { PairApply } from '../director/PairApply';
 import { useSensitive } from '../backend/sensitive';
 import { useSettings } from '../store/settings';
@@ -411,7 +412,7 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
   const color = KIND_COLOR[def.kind] ?? '#888';
   const params = paramsFor(def, node.engineId);
   const strip = hasStrip(def.id, engineFor(def, node.engineId)?.id, params);   // Grain · Camera · Turbo · CodecOPSD icon row
-  const shown = params.filter((p) => !(strip && isStripParam(p)) && (adv || !p.advanced) && (!p.when || p.when(node.params)) && !(def.id === 'comfy-workflow' && /target$|^workflow$/.test(p.id)) && !(def.id === 'melody-editor') && !(def.id === 'asset-library') && !(def.id === 'face-refine' && (p.id === 'picks' || p.id === 'pick_mode')));
+  const shown = params.filter((p) => !(def.id === 'camera-angle' && isAngleParam(p.id)) && !(strip && isStripParam(p)) && (adv || !p.advanced) && (!p.when || p.when(node.params)) && !(def.id === 'comfy-workflow' && /target$|^workflow$/.test(p.id)) && !(def.id === 'melody-editor') && !(def.id === 'asset-library') && !(def.id === 'face-refine' && (p.id === 'picks' || p.id === 'pick_mode')));
   const hasAdv = params.some((p) => p.advanced);
   const rows = Math.max(def.inputs.length, def.outputs.length);
   const running = rt?.status === 'running';
@@ -478,6 +479,7 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
       {(def.id === 'export' || def.id === 'preview' || def.id === 'compare') && <DisplayBody id={id} defId={def.id} />}
 
       {def.id === 'comfy-workflow' && <WorkflowBody id={id} />}
+      {def.id === 'camera-angle' && <AngleBody id={id} family={engine?.family ?? ''} />}
       {shown.length > 0 && (
         <div className="params">
           {shown.map((p) => {
