@@ -18,7 +18,7 @@
 3. `CHANGELOG.md` — 최근 항목부터. 최신 동작은 여기가 가장 정확하다.
 4. `README.md` — 사용법, LLM 설정, 실행 방법.
 5. 노드 저장소의 `SPEC_RELAY_V*.md` (예 `SPEC_RELAY_V1_49_2.md`) — 노드가 바뀔 때마다 오는 이식 명세.
-   위치: `C:\AI\ComfyUI-Easy-Install\ComfyUI\custom_nodes\ComfyUI-TJ_NODE_STUDIO_ONE\` (이 PC 기준).
+   위치: `C:\AI\ComfyUI-Easy-Install\ComfyUI\custom_nodes\ComfyUI-TJ_NODE_STUDIO_ONE\docs\specs\` (이 PC 기준).
 - `PORT_LEDGER.md` 는 이 저장소에 없다. 포팅 기록은 `CHANGELOG.md` 의 "노드 vX.Y.Z" 항목에 있다.
 
 ## 3. 디렉터리와 핵심 파일
@@ -98,6 +98,7 @@
 
 - 2.53.1: 서버 첫 시작에 ComfyUI 없으면 클라우드 기본(`cloud/index.mjs` GET mode), 설정 버튼은 ComfyUI 없으면 로컬 선택 차단, `rh.ts chooseBackend` 는 설정 읽기 실패를 "키 없음"으로 보지 않음.
 
+- 문서 정리(2026-12-23, 버전 그대로): README·NOTICE·docs 를 v2.67.0 기준으로 맞춤. 2.64~2.65 줄의 "실제 생성 미확인" 중 TaoMate·Split Sigma·Face Refine 은 2.67.0 때 로컬에서 확인됨, CodecOPSD·Motion Smooth·카메라 앵글은 확인 기록 없음. 맥 앱은 1.0.2.
 - 2.67.0: 메모리 비우기 = `ui/FreeMemory.tsx`(원노드 `web/shared/free_memory.js`, 응답 본문이 비어 있어 `postJson` 쓰지 말 것). 영상 크기·길이를 재려고 만든 `<video>`는 반드시 `engine/util.ts releaseMedia` 로 놓아 줄 것 — Windows 의 ComfyUI 는 받다 만 큰 파일이 3개쯤 쌓이면 모든 파일 전송을 멈춘다(`boot.tsx releaseRemovedMedia` 가 화면에서 빠진 영상도 놓음). 시험 중 소스를 저장하면 시험 페이지가 새로고침되어 쓰기 차단이 풀리니 주의.
 - 2.67.0(버그 24건 수정, 로컬 생성으로 확인함·RunningHub 미확인): 새 파일 `main.tsx`(창 번호를 먼저 정하고 `boot.tsx` 를 부름)·`backend/windowSlot.ts`(`winKey` = 창마다 따로 쓰는 localStorage 이름)·`backend/tabSnaps.ts`(뒤 탭의 저장 안 한 내용, IndexedDB)·`backend/uid.ts`. 중지 = `comfy.ts cancelPrompt/interrupt(id)`(id 없는 /interrupt 금지), 사라진 작업 = `promptGone`. 캔버스 저장은 `graph.ts saveOpenCanvas` 로만. 여러 작업을 차례로 보내는 카드는 `more.ts inJobs`(새로고침 뒤 이어받기). 쓴 시드 = `engine/util.ts noteSeed` → `meta.seed`, 후처리는 `meta.postSeed`. 효과 없는 칸 제거는 `registry single()/batchWhen()`.
 - 2.66.1: 좁은 창 맨 위 줄 = `styles.css` 맨 끝 묶음(700 이하: `.sysmon`·`.save-txt` 숨김, 로고 글자부터 줄임 / 480 이하: 모드 버튼 간격·탭 폭 / RunningHub 표시가 함께 있으면 1000 이하부터 사용량 표시 숨김). 디렉터 입력창은 `.dirx-input` 자기 폭 기준(`@container`). 390 영어 심플 첫 화면의 안내 글이 입력창과 겹치는 것은 남아 있음.

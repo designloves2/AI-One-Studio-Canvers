@@ -3,6 +3,8 @@
 기존 웹앱(React + Vite + `serve.mjs`)은 **한 줄도 바꾸지 않고**, Tauri(Rust) 껍데기로 감싸 `.exe` 설치 파일로 만든다.
 `start.bat` 실행도 그대로 쓸 수 있다. 이 저장소(Canvers)에 이미 적용되어 있으니 파일을 그대로 보고 따라 하면 된다.
 
+> 현재 상태(2026-12-23): Windows 앱 최신 릴리즈 `v2.67.0`(실행용 zip + 설치 파일 + `latest.json`). 창 제목에 버전이 나온다. 맥 앱은 별도(`mac-v1.0.2`, `docs/DESKTOP_APP_MACOS.md`).
+
 ## 구조 (한 줄 요약)
 설치 파일 안에 **Node 실행 파일 + serve.mjs + server-lib + dist(빌드된 화면)** 가 들어 있다.
 앱을 켜면 Rust 껍데기가 Node 서버를 숨김 창으로 띄우고(포트 **8775**, 고정), 창이 그 주소를 연다. 앱을 닫으면 서버도 끝난다.
@@ -50,7 +52,7 @@
    npm run app:build
    ```
    결과: `src-tauri/target/release/bundle/nsis/AI ONE Studio Canvers_<버전>_x64-setup.exe` (+ `.sig`). 첫 빌드는 Rust 컴파일로 몇 분 걸린다.
-   - 버전은 `package.json` 의 `version` 을 그대로 쓴다(`tauri.conf.json` 의 `"version": "../package.json"`).
+   - 버전은 `package.json` 의 `version` 이 기준이다(`scripts/prepare-app.mjs` 가 빌드 때 `tauri.conf.json`·`Cargo.toml` 을 같은 값으로 맞춘다).
 
 ## 자동 업데이트
 - 앱이 켜질 때마다 `https://github.com/<소유자>/<저장소>/releases/latest/download/latest.json` 을 읽는다.
@@ -58,7 +60,7 @@
 - **릴리즈를 만들 때마다** 다음을 해야 한다(설치 파일 + `latest.json` 이 최신 릴리즈에 있어야 업데이트가 동작):
   1. 버전 올리기 → `npm run app:build`(서명 환경변수 필요)
   2. `gh release create vX.Y.Z ...` (기존 릴리즈 절차)
-  3. `node scripts/release-app.mjs` ← 설치 파일과 `latest.json` 을 그 릴리즈에 올림
+  3. `node scripts/release-app.mjs` ← 실행용 zip(`Canvers_<버전>_windows-x64.zip`)·설치 파일(`Canvers_<버전>_x64-setup.exe`)·`latest.json` 을 그 릴리즈에 올림. **PowerShell 에서 실행**(Git Bash 의 tar 는 `C:` 경로에서 실패)
 - `latest.json` 이 없는 릴리즈가 "latest" 가 되면 그 동안 업데이트 확인이 조용히 실패한다.
 
 ## 함정 (겪은 것)
