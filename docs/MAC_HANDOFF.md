@@ -19,8 +19,8 @@ git tag --list 'v2.*' --sort=-creatordate | head -3
 | 항목 | 값 |
 |---|---|
 | 최신 커밋 (`main`) | 맥 브랜치 합친 커밋(아래 5절 맨 위) — 이전 값 `f3817ec` (2026-11-21) — 이 문서만 바뀐 커밋은 그 다음에 더 생길 수 있음. **기준은 `git log` 의 마지막 코드/릴리즈 커밋 = `5e95e13`(v2.36.1)** |
-| 최신 릴리즈 태그 | `v2.66.1` — https://github.com/designloves2/AI-One-Studio-Canvers/releases/tag/v2.66.1 |
-| `package.json` 버전 | 2.66.1 (`src-tauri/tauri.conf.json`·`Cargo.toml` 은 빌드 때 이 값으로 맞춰짐) |
+| 최신 릴리즈 태그 | `v2.67.0` — https://github.com/designloves2/AI-One-Studio-Canvers/releases/tag/v2.67.0 |
+| `package.json` 버전 | 2.67.0 (`src-tauri/tauri.conf.json`·`Cargo.toml` 은 빌드 때 이 값으로 맞춰짐) |
 | 맥 앱 코드 상태 | **맥 앱 1.0.0 완료·릴리즈** — `macos/`(Xcode, Swift + WKWebView, 원격 전용). 릴리즈 `mac-v1.0.0`(`Canvers_1.0.0_macos.dmg`). 서명·공증은 아직(ad-hoc, 첫 실행 우클릭 → 열기). `src-tauri/` 는 Windows 전용 그대로(맥에서 안 씀) |
 | 릴리즈에 올라가는 것 | Windows: `v2.x` 릴리즈(`Canvers_<ver>_windows-x64.zip`, `Canvers_<ver>_x64-setup.exe`, `latest.json`) · 맥: **`mac-vX.Y.Z` 릴리즈**(`Canvers_<ver>_macos.dmg`) — 서로 다른 태그, 맥 릴리즈는 `latest` 로 잡히지 않게 해서 Windows 자동 업데이트를 건드리지 않음 |
 | 열린 결정 사항 | Apple Developer 가입·공증(미정), 맥 앱 업데이트를 자동 설치로 바꿀지(지금은 알림 → 내려받기). 맥 시험 못 한 것: 다운로드·영상 재생·한글 입력·단축키 |
@@ -52,13 +52,18 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
 
-### 2026-12-23 · 메모리 비우기 버튼, 영상 전송 멈춤 수정 (미릴리즈) · 태그 없음 · 분류 A
+### 2026-12-23 · 태그 v2.67.0 · 분류 C
+- 요약: 아래 두 항목(메모리 비우기 버튼·영상 전송 멈춤, 버그 24건)을 v2.67.0 로 릴리즈.
+- 변경 파일: 버전 파일, 문서, src-tauri/(Cargo.toml·tauri.conf.json 버전)
+- 맥 할 일: 없음
+
+### 2026-12-23 · 메모리 비우기 버튼, 영상 전송 멈춤 수정 (v2.67.0 에 포함) · 분류 A
 - 요약: 맨 위 줄에 🗑(모델을 VRAM·RAM 에서 내림). 큰 영상 여러 개를 다룰 때 전송이 멈추던 것 수정. 버전은 2.66.1 그대로.
 - 변경 파일: src/ui/FreeMemory.tsx(새 파일), src/App.tsx, src/boot.tsx, src/engine/(util·more·ppLat).ts, src/director/musicAction.ts, src/styles.css, src/i18n.cards.ts
 - 맥 할 일: 없음(화면만)
 - 주의: 없음
 
-### 2026-12-23 · 버그 24건 수정 (미릴리즈) · 태그 없음 · 분류 A
+### 2026-12-23 · 버그 24건 수정 (v2.67.0 에 포함) · 분류 A
 - 요약: 중지·이어받기·시드·실행 취소·탭·창 두 개·효과 없는 칸 정리. 버전은 2.66.1 그대로.
 - 변경 파일: src/(engine·backend·store·canvas·simple·director·registry), src/main.tsx → src/boot.tsx, mcp/server.mjs
 - 맥 할 일: 없음(원격 화면만 쓰므로 서버가 새로워지면 자동 반영)
