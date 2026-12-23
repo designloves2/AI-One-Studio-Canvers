@@ -367,6 +367,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .topbar-right { display: flex; align-items: center; gap: 8px; }
 .restart-btn { width: 24px; height: 24px; padding: 0; border: 1px solid var(--line2); border-radius: 6px; background: var(--bg3); color: var(--muted); font-size: 14px; line-height: 1; } .restart-btn:hover:not(:disabled) { color: var(--fg); border-color: var(--acc); } .restart-btn:disabled { opacity: .6; cursor: default; }
 .restart-btn.spin { animation: runspin .9s linear infinite; }
+.free-note { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 100002; width: max-content; max-width: calc(100vw - 32px); padding: 10px 18px; border-radius: 9px; background: #1b1b1f; color: #fff; border: 1px solid #555; font-size: 13px; white-space: pre-wrap; box-shadow: 0 6px 24px rgba(0,0,0,.5); pointer-events: none; }
 .dlg p { white-space: pre-line; }
 
 /* saved canvases */

@@ -52,6 +52,12 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
 
+### 2026-12-23 · 메모리 비우기 버튼, 영상 전송 멈춤 수정 (미릴리즈) · 태그 없음 · 분류 A
+- 요약: 맨 위 줄에 🗑(모델을 VRAM·RAM 에서 내림). 큰 영상 여러 개를 다룰 때 전송이 멈추던 것 수정. 버전은 2.66.1 그대로.
+- 변경 파일: src/ui/FreeMemory.tsx(새 파일), src/App.tsx, src/boot.tsx, src/engine/(util·more·ppLat).ts, src/director/musicAction.ts, src/styles.css, src/i18n.cards.ts
+- 맥 할 일: 없음(화면만)
+- 주의: 없음
+
 ### 2026-12-23 · 버그 24건 수정 (미릴리즈) · 태그 없음 · 분류 A
 - 요약: 중지·이어받기·시드·실행 취소·탭·창 두 개·효과 없는 칸 정리. 버전은 2.66.1 그대로.
 - 변경 파일: src/(engine·backend·store·canvas·simple·director·registry), src/main.tsx → src/boot.tsx, mcp/server.mjs

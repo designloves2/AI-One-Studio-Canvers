@@ -1,5 +1,6 @@
 import { insertDeck, BUILTIN_DECKS } from './decks';
 import { importFile } from './engine/run';
+import { releaseRemovedMedia } from './engine/util';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { ReactFlowProvider } from '@xyflow/react';
@@ -12,6 +13,7 @@ import { useSettings } from './store/settings';
 import { REGISTRY } from './registry';
 import { hostStatus, hostApp } from './host';
 
+releaseRemovedMedia(document.body);
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ReactFlowProvider><App /></ReactFlowProvider>

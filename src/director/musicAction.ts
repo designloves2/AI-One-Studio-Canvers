@@ -10,6 +10,7 @@ import { canvasFileName, loadCanvas, saveCanvas } from '../backend/canvases';
 import { stampPair } from './pairing';
 import { openSavedCanvas, runNode } from '../engine/actions';
 import { importFile } from '../engine/run';
+import { releaseMedia } from '../engine/util';
 import { viewUrl } from '../backend/comfy';
 import { buildMusicCanvas, MUSIC_GEN_ID } from './adapter';
 import { appRegistry } from './adapterRegistry';
@@ -26,7 +27,7 @@ export const linkOfMusic = (p: DirectorProject): CanvasLink | null => p.canvas_l
 function audioSeconds(url: string): Promise<number> {
   return new Promise((resolve) => {
     const a = new Audio(); a.preload = 'metadata';
-    const done = (d = 0) => { a.removeAttribute('src'); resolve(Number.isFinite(d) ? d : 0); };
+    const done = (d = 0) => { releaseMedia(a); resolve(Number.isFinite(d) ? d : 0); };
     a.onloadedmetadata = () => done(a.duration); a.onerror = () => done(); setTimeout(() => done(), 8000); a.src = url;
   });
 }

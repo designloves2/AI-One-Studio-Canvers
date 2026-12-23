@@ -9,7 +9,7 @@ import { buildRefineGraph } from '../backend/ltxRefine';
 import { previewFor } from '../backend/preview';
 import { buildPostGraph, type RtxSize } from '../backend/post';
 import { useSettings } from '../store/settings';
-import { need, num, str } from './util';
+import { need, num, releaseMedia, str } from './util';
 import { cardLoras } from './more';
 import { migrateTiledParams } from '../backend/tiledMigrate';
 import { runLlm } from '../backend/llm';
@@ -19,13 +19,14 @@ import { formatFor, NO_AESTHETIC } from '../backend/promptStyle';
 function videoDuration(url: string): Promise<number> {
   return new Promise((resolve) => {
     const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true;
-    const done = (d = 0) => { v.removeAttribute('src'); resolve(Number.isFinite(d) ? d : 0); };
+    const done = (d = 0) => { releaseMedia(v); resolve(Number.isFinite(d) ? d : 0); };
     v.onloadedmetadata = () => done(v.duration); v.onerror = () => done(); setTimeout(() => done(), 6000); v.src = url;
   });
 }
 const sizeAndFps = async (url: string): Promise<{ w: number; h: number; fps: number; total: number }> => {
   const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true;
   const wh = await new Promise<{ w: number; h: number }>((res) => { v.onloadedmetadata = () => res({ w: v.videoWidth || 1280, h: v.videoHeight || 720 }); v.onerror = () => res({ w: 1280, h: 720 }); setTimeout(() => res({ w: 1280, h: 720 }), 6000); v.src = url; });
+  releaseMedia(v);
   const dur = await videoDuration(url);
   return { ...wh, fps: 24, total: Math.floor(dur * 24) };
 };
@@ -41,7 +42,7 @@ function capTotal(info: { total: number }, frames: unknown, least: number): bool
 async function grabFrame(url: string, t: number): Promise<HTMLCanvasElement | null> {
   return new Promise((resolve) => {
     const v = document.createElement('video'); v.preload = 'auto'; v.muted = true; v.crossOrigin = 'anonymous';
-    let done = false; const end = (c: HTMLCanvasElement | null) => { if (done) return; done = true; v.removeAttribute('src'); resolve(c); };
+    let done = false; const end = (c: HTMLCanvasElement | null) => { if (done) return; done = true; releaseMedia(v); resolve(c); };
     v.onloadedmetadata = () => { v.currentTime = Math.min(Math.max(0, t), Math.max(0, (v.duration || t) - 0.001)); };
     v.onseeked = () => {
       const k = Math.min(1, 640 / Math.max(v.videoWidth || 1, v.videoHeight || 1)); const c = document.createElement('canvas');

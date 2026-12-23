@@ -15,3 +15,15 @@ export function noteSeed(c: Ctx, seed: number): number {
   const r = c.signal && runContext.get(c.signal); if (r) r.seed = seed;
   return seed;
 }
+
+/** Let go of an off-screen video/audio once it has been read. Without load() the browser keeps the half-read request open, and two of those stop ComfyUI (Windows) from sending any file at all. */
+export function releaseMedia(m: HTMLMediaElement): void { m.onloadedmetadata = null; m.onseeked = null; m.onerror = null; try { m.pause(); m.removeAttribute('src'); m.load(); } catch { /* already gone */ } }
+
+/** The same for the players on the page (hover previews, the big viewer, a card): once taken off the page they stop loading right away, not whenever the browser cleans up. */
+export function releaseRemovedMedia(root: Node): void {
+  new MutationObserver((list) => {
+    const gone: HTMLMediaElement[] = [];
+    for (const m of list) m.removedNodes.forEach((n) => { if (n instanceof HTMLMediaElement) gone.push(n); else if (n instanceof HTMLElement) gone.push(...n.querySelectorAll<HTMLMediaElement>('video,audio')); });
+    if (gone.length) setTimeout(() => { for (const g of gone) if (!g.isConnected) releaseMedia(g); }, 0);
+  }).observe(root, { childList: true, subtree: true });
+}

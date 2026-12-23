@@ -12,6 +12,8 @@ export const KO_CARDS: Record<string, string> = {
   'Prompt Enhance': '프롬프트 강화', 'Save the current prompt into Prompt Preset': '지금 프롬프트를 Prompt Preset 에 저장',
   'Camera Prompt': '카메라 프롬프트', 'Wire into the Camera input of a Prompt card: the camera sentence is added to the prompt when an image is generated.': '프롬프트 카드의 카메라 입력에 연결하면, 이미지를 생성할 때 카메라 문장이 프롬프트에 붙습니다.',
   'Restart ComfyUI?': 'ComfyUI 를 재시작할까요?', 'Running / waiting jobs': '실행 중 / 대기 중 작업', 'they will be stopped': '중단됩니다', 'It takes about a minute. Save unsaved ComfyUI workflows first.': '약 1분 걸립니다. ComfyUI 에서 저장 안 한 워크플로우는 먼저 저장하세요.', 'Between 02:00 and 08:00 long batch jobs may be running.': '새벽 02~08시에는 긴 배치 작업이 돌고 있을 수 있어요.', 'Restarting…': '재시작 중…', 'Restart ComfyUI': 'ComfyUI 재시작',
+  "Free memory — unload all models from VRAM and RAM and clear ComfyUI's cache": '메모리 비우기 — 모든 모델을 그래픽카드(VRAM)와 메모리(RAM)에서 내리고 ComfyUI 캐시를 비웁니다', 'Free memory': '메모리 비우기', 'Freeing memory…': '메모리 비우는 중…',
+  'A job is running. The memory is freed when it ends.': '작업이 실행 중입니다. 끝나면 메모리를 비웁니다.', 'Memory freed.': '메모리를 비웠습니다.', 'in use': '사용 중', 'Could not free the memory': '메모리를 비우지 못했습니다',
   'Live Canvas needs a context of 8192 or more for a local model.': '라이브 캔버스는 로컬 모델의 컨텍스트 크기를 8192 이상으로 권장합니다.',
   'Start generating now?': '지금 생성을 시작할까요?', 'This uses the GPU and can take a while.': 'GPU 를 쓰며 시간이 꽤 걸릴 수 있어요.', 'generator cards': '개의 생성 카드', videos: '개 영상', total: '총', s: '초', undone: '취소됨', 'run cancelled': '실행 취소됨',
   'Polish note': '메모 다듬기',

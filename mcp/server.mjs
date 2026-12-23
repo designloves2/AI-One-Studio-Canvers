@@ -5639,6 +5639,13 @@ var init_i18n_cards = __esm({
       "Between 02:00 and 08:00 long batch jobs may be running.": "\uC0C8\uBCBD 02~08\uC2DC\uC5D0\uB294 \uAE34 \uBC30\uCE58 \uC791\uC5C5\uC774 \uB3CC\uACE0 \uC788\uC744 \uC218 \uC788\uC5B4\uC694.",
       "Restarting\u2026": "\uC7AC\uC2DC\uC791 \uC911\u2026",
       "Restart ComfyUI": "ComfyUI \uC7AC\uC2DC\uC791",
+      "Free memory \u2014 unload all models from VRAM and RAM and clear ComfyUI's cache": "\uBA54\uBAA8\uB9AC \uBE44\uC6B0\uAE30 \u2014 \uBAA8\uB4E0 \uBAA8\uB378\uC744 \uADF8\uB798\uD53D\uCE74\uB4DC(VRAM)\uC640 \uBA54\uBAA8\uB9AC(RAM)\uC5D0\uC11C \uB0B4\uB9AC\uACE0 ComfyUI \uCE90\uC2DC\uB97C \uBE44\uC6C1\uB2C8\uB2E4",
+      "Free memory": "\uBA54\uBAA8\uB9AC \uBE44\uC6B0\uAE30",
+      "Freeing memory\u2026": "\uBA54\uBAA8\uB9AC \uBE44\uC6B0\uB294 \uC911\u2026",
+      "A job is running. The memory is freed when it ends.": "\uC791\uC5C5\uC774 \uC2E4\uD589 \uC911\uC785\uB2C8\uB2E4. \uB05D\uB098\uBA74 \uBA54\uBAA8\uB9AC\uB97C \uBE44\uC6C1\uB2C8\uB2E4.",
+      "Memory freed.": "\uBA54\uBAA8\uB9AC\uB97C \uBE44\uC6E0\uC2B5\uB2C8\uB2E4.",
+      "in use": "\uC0AC\uC6A9 \uC911",
+      "Could not free the memory": "\uBA54\uBAA8\uB9AC\uB97C \uBE44\uC6B0\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4",
       "Live Canvas needs a context of 8192 or more for a local model.": "\uB77C\uC774\uBE0C \uCE94\uBC84\uC2A4\uB294 \uB85C\uCEEC \uBAA8\uB378\uC758 \uCEE8\uD14D\uC2A4\uD2B8 \uD06C\uAE30\uB97C 8192 \uC774\uC0C1\uC73C\uB85C \uAD8C\uC7A5\uD569\uB2C8\uB2E4.",
       "Start generating now?": "\uC9C0\uAE08 \uC0DD\uC131\uC744 \uC2DC\uC791\uD560\uAE4C\uC694?",
       "This uses the GPU and can take a while.": "GPU \uB97C \uC4F0\uBA70 \uC2DC\uAC04\uC774 \uAF64 \uAC78\uB9B4 \uC218 \uC788\uC5B4\uC694.",
@@ -10772,6 +10779,17 @@ function noteSeed(c, seed2) {
   if (r) r.seed = seed2;
   return seed2;
 }
+function releaseMedia(m) {
+  m.onloadedmetadata = null;
+  m.onseeked = null;
+  m.onerror = null;
+  try {
+    m.pause();
+    m.removeAttribute("src");
+    m.load();
+  } catch {
+  }
+}
 
 // src/engine/more.ts
 init_i18n();
@@ -11772,7 +11790,7 @@ function videoDuration(url2) {
     v.preload = "metadata";
     v.muted = true;
     const done = (d = 0) => {
-      v.removeAttribute("src");
+      releaseMedia(v);
       resolve(Number.isFinite(d) ? d : 0);
     };
     v.onloadedmetadata = () => done(v.duration);
@@ -11791,6 +11809,7 @@ var sizeAndFps = async (url2) => {
     setTimeout(() => res({ w: 1280, h: 720 }), 6e3);
     v.src = url2;
   });
+  releaseMedia(v);
   const dur = await videoDuration(url2);
   return { ...wh, fps: 24, total: Math.floor(dur * 24) };
 };
@@ -11811,7 +11830,7 @@ async function grabFrame(url2, t2) {
     const end = (c) => {
       if (done) return;
       done = true;
-      v.removeAttribute("src");
+      releaseMedia(v);
       resolve(c);
     };
     v.onloadedmetadata = () => {
@@ -12139,7 +12158,7 @@ async function videoSize(url2) {
   return new Promise((resolve) => {
     const v = document.createElement("video");
     const done = (w = 1280, h = 720) => {
-      v.removeAttribute("src");
+      releaseMedia(v);
       resolve({ w: w || 1280, h: h || 720 });
     };
     v.preload = "metadata";
@@ -12159,8 +12178,7 @@ async function videoFps(url2) {
     const finish = () => {
       if (ended) return;
       ended = true;
-      v.pause();
-      v.removeAttribute("src");
+      releaseMedia(v);
       const d = times.slice(1).map((t2, i) => t2 - times[i]).filter((x) => x > 1e-3);
       if (d.length < 3) return resolve(null);
       d.sort((a, b) => a - b);

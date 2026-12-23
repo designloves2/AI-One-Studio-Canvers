@@ -30,6 +30,7 @@ import { loadTurboFromStudio } from './backend/turboMemory';
 import { loadIdeogramTurboSteps } from './backend/ideogram46';
 import { t as tr } from './i18n';
 import { SystemMonitor } from './ui/SystemMonitor';
+import { FreeMemory } from './ui/FreeMemory';
 import { LlmNotice } from './ui/LlmNotice';
 import { systemStats } from './backend/comfy';
 import { useCloud } from './backend/cloud';
@@ -120,7 +121,7 @@ function TopBar() {
           ))}
           <button className="ptab-add" title={T('New project')} onClick={() => void newProjectFlow()}>＋</button>
         </div>
-        <div className="topbar-right">{cloud ? rhLine ?? <span className="engine-dot on" title={T('Cloud backend: images, prompt AI and translation')}><i />☁ RunningHub{left}</span> : <>{rhDefault && (rhLine ?? <span className="engine-dot on"><i />☁ RunningHub{left}</span>)}<SystemMonitor /><span className={`engine-dot ${up ? 'on' : ''}`} title="ComfyUI + STUDIO_ONE"><i />{restarting ? T('Restarting…') : 'ComfyUI'}</span><button className={`restart-btn${restarting ? ' spin' : ''}`} disabled={restarting} onClick={() => void restart()} title={T('Restart ComfyUI')}>↻</button></>}</div>
+        <div className="topbar-right">{cloud ? rhLine ?? <span className="engine-dot on" title={T('Cloud backend: images, prompt AI and translation')}><i />☁ RunningHub{left}</span> : <>{rhDefault && (rhLine ?? <span className="engine-dot on"><i />☁ RunningHub{left}</span>)}<SystemMonitor /><FreeMemory up={!!up && !restarting} /><span className={`engine-dot ${up ? 'on' : ''}`} title="ComfyUI + STUDIO_ONE"><i />{restarting ? T('Restarting…') : 'ComfyUI'}</span><button className={`restart-btn${restarting ? ' spin' : ''}`} disabled={restarting} onClick={() => void restart()} title={T('Restart ComfyUI')}>↻</button></>}</div>
       </div>
       <div className="subbar">
         <div className="left">

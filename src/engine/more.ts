@@ -31,7 +31,7 @@ import { CHARSHEET_PROMPT, CHARSHEET_DEFAULT_FRAMES, buildSheetGridGraph, buildS
 import { libFile, listAssets, resolveRefs, type LibAsset } from '../backend/assetlib';
 import { useSettings } from '../store/settings';
 import { runH3Lat, runLtxUpscale } from './ppLat';
-import { need, noteSeed, num, str, textAsset } from './util';
+import { need, noteSeed, num, releaseMedia, str, textAsset } from './util';
 import { notify } from '../ui/dialog';
 import { uid } from '../backend/comfy';
 
@@ -121,7 +121,7 @@ async function asOutputClip(a: Asset, c: Ctx): Promise<{ filename: string; subfo
 async function videoSize(url: string): Promise<{ w: number; h: number }> {
   return new Promise((resolve) => {
     const v = document.createElement('video');
-    const done = (w = 1280, h = 720) => { v.removeAttribute('src'); resolve({ w: w || 1280, h: h || 720 }); };
+    const done = (w = 1280, h = 720) => { releaseMedia(v); resolve({ w: w || 1280, h: h || 720 }); };
     v.preload = 'metadata'; v.muted = true;
     v.onloadedmetadata = () => done(v.videoWidth, v.videoHeight);
     v.onerror = () => done();
@@ -137,7 +137,7 @@ async function videoFps(url: string): Promise<number | null> {
     if (!v.requestVideoFrameCallback) return resolve(null);
     const times: number[] = []; let ended = false;
     const finish = () => {
-      if (ended) return; ended = true; v.pause(); v.removeAttribute('src');
+      if (ended) return; ended = true; releaseMedia(v);
       const d = times.slice(1).map((t, i) => t - times[i]).filter((x) => x > 0.001);
       if (d.length < 3) return resolve(null);
       d.sort((a, b) => a - b); const med = d[Math.floor(d.length / 2)];
