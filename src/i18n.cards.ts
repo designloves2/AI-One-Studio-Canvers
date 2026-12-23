@@ -185,4 +185,7 @@ export const KO_CARDS: Record<string, string> = {
   'Load All': '모두 불러오기',
   'Loading…': '불러오는 중…',
   'CodecOPSD LoRA': 'CodecOPSD LoRA',
+  'Seed of this result': '이 결과의 시드',
+  'Use this seed again': '이 시드를 다시 쓰기',
+  'ComfyUI restarted or dropped this job, so it will not finish. Press Generate again.': 'ComfyUI가 다시 시작됐거나 작업이 사라져서 끝나지 않습니다. 생성을 다시 눌러 주세요.',
 };

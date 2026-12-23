@@ -3,7 +3,7 @@ import { BACKEND_PARAM } from '../backend/rh';
 // register the cast images as assets. Building never runs a card. A card only runs from runFromDirector / generateCast, after a button press and a "yes".
 import { useWorkspace } from '../store/workspace';
 import { useDirector } from '../store/director';
-import { useGraph } from '../store/graph';
+import { saveOpenCanvas, useGraph, withResultsOf } from '../store/graph';
 import type { BatchItemState } from '../store/director';
 import { askConfirm, notify } from '../ui/dialog';
 import { t as tr } from '../i18n';
@@ -79,6 +79,8 @@ export function sharedCanvasFile(p: DirectorProject, demo = false): string {
 export const isOwnCanvas = (p: DirectorProject, file: string): boolean => p.canvas_links.some((l) => l.canvas_file === file) || useWorkspace.getState().manifest?.canvas === file;
 
 export async function existingCanvas(file: string, known: boolean): Promise<Project | null> {
+  const open = useGraph.getState();
+  if (known && open.canvasFile === file && open.dirty) await saveOpenCanvas(file);   // the file is read next: what was edited on the open canvas has to be in it
   const saved = await listCanvases();
   if (!saved.some((c) => c.name === file)) return null;
   if (known) { try { return await loadCanvas(file); } catch { return null; } }
@@ -108,7 +110,7 @@ export async function makeEpisodeCanvas(no?: number): Promise<{ file: string; re
   res.report.warnings.push(...turbo.warnings);
   if (!demo) await saveCanvas(file, stampPair(res.project, res.link, file));
   setLink(res.link);
-  if (!demo) { await adoptIntoEmptyCanvas(file); canvasListChanged(); }   // an empty canvas left for the Director becomes this episode's canvas; the red buttons update
+  if (!demo) { await refreshOpenCanvas(file); await adoptIntoEmptyCanvas(file); canvasListChanged(); }   // the open canvas shows the new cards; an empty canvas left for the Director becomes this episode's canvas; the red buttons update
   return { file, report: res.report };
 }
 
@@ -164,7 +166,7 @@ export async function runFromDirector(plan: RunPlan, no?: number, opt: { skipCon
     collect: () => { const g = useGraph.getState(); useDirector.getState().edit((x) => { applyCanvasResults(x, link, g.nodes, g.runtime as Record<string, { status: string }>); }); },
   });
   if (sum.asked && (sum.ran.length || sum.failed || sum.cancelled)) {
-    try { const g = useGraph.getState(); await saveCanvas(link.canvas_file, g.toProject()); g.markSaved(link.canvas_file); } catch { /* shown by the unsaved mark */ }
+    try { await saveOpenCanvas(link.canvas_file); } catch { /* shown by the unsaved mark */ }
     try { await useDirector.getState().save(); } catch { /* stays marked unsaved */ }
   }
   return sum;
@@ -326,7 +328,7 @@ export async function removeCastingCanvas(): Promise<void> {
     if (g.canvasFile === link.canvas_file) {
       g.removeNodes(g.nodes.filter((n) => mine(n.id)).map((n) => n.id));
       const now = useGraph.getState();
-      if (now.nodes.length) { await saveCanvas(link.canvas_file, now.toProject()); now.markSaved(link.canvas_file); }
+      if (now.nodes.length) { await saveOpenCanvas(link.canvas_file); }
       else { now.newProject(); await deleteCanvas(link.canvas_file); }   // nothing else in it: the file is gone, do not leave it open (and saved again)
       return;
     }
@@ -385,17 +387,19 @@ export async function generateCast(opt: { refIds?: string[]; engine?: string; ne
   if (!todo.length) return { made: 0, cancelled: false };
   const model = engineLabel(p.settings.cast_engine ?? res.project.nodes.find((n) => n.id === refGenNodeId(todo[0].ref_id))?.engineId);
   if (!(await askConfirm(`${tr('Make the cast images now? Generating uses the GPU and takes time.')}\n\n${tr('Image model')}: ${model}\n${todo.map((r) => nameOf(r.ref_id)).join(', ')} (${todo.length})`))) return { made: 0, cancelled: true };
-  let made = 0, failed: string | undefined;
+  let made = 0, failed: string | undefined, cancelled = false;
+  stopRequested = false;
   for (const r of todo) {
+    if (stopRequested) { cancelled = true; break; }
     await runChosen(refGenNodeId(r.ref_id));
     const g = useGraph.getState();
     const rt = g.runtime[refGenNodeId(r.ref_id)];
     useDirector.getState().edit((x) => { applyReferenceResults(x, res.link, g.nodes); });
-    if (rt?.status === 'error') { failed = nameOf(r.ref_id); break; }
+    if (rt?.status === 'error') { if (rt.error === 'cancelled') cancelled = true; else failed = nameOf(r.ref_id); break; }   // Stop is not a failure
     made++;
   }
-  try { const g = useGraph.getState(); await saveCanvas(file, g.toProject()); g.markSaved(file); } catch { /* shown by the unsaved mark */ }
-  return { made, failed, cancelled: false };
+  try { await saveOpenCanvas(file); } catch { /* shown by the unsaved mark */ }
+  return { made, failed, cancelled };
 }
 
 /** Pull the cast images of the casting canvas into the cast entries. */
@@ -443,7 +447,13 @@ export async function registerCast(opt: { refIds?: string[] } = {}): Promise<num
 /** the canvas that is open in the app, when it is this file and nothing in it is unsaved, is read again (so it holds the latest prompts, seeds and images) */
 export async function refreshOpenCanvas(file: string) {
   const g = useGraph.getState();
-  if (g.canvasFile === file && !g.dirty) { try { g.loadProject(await loadCanvas(file), file, false); } catch { /* the run will say what is wrong */ } }
+  if (g.canvasFile !== file || g.dirty) return;
+  try {
+    const p = await loadCanvas(file); const now = useGraph.getState();
+    if (now.canvasFile !== file || now.dirty) return;
+    now.loadProject({ ...p, nodes: withResultsOf(p.nodes, now.nodes) }, file, false);
+    useGraph.setState({ runtime: now.runtime });   // a card that is running keeps showing it
+  } catch { /* the run will say what is wrong */ }
 }
 
 export interface BatchResult { items: { no: number; clips: number; state: BatchItemState; note?: string }[]; cancelled: boolean }

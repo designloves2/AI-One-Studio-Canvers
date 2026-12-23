@@ -100,6 +100,7 @@ kbd { background: var(--bg3); border: 1px solid var(--line2); border-radius: 4px
 .switch { width: 34px; height: 18px; border-radius: 9px; border: 0; background: var(--line2); position: relative; padding: 0; } .switch i { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: .15s; }
 .switch.on { background: var(--acc2); } .switch.on i { left: 18px; }
 .seed { display: flex; gap: 4px; } .seed button { background: var(--bg3); border: 1px solid var(--line2); border-radius: 6px; width: 28px; } .seed button.on { background: var(--acc); }
+.last-seed { display: block; margin: 2px 0 0 auto; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 11px; cursor: pointer; } .last-seed:hover { color: inherit; }
 .adv-toggle { background: transparent; border: 0; color: var(--muted); padding: 2px 10px 6px; font-size: 11px; }
 .open-painter, .import-body .btn { margin: 4px 10px; } .import-body { display: flex; flex-direction: column; align-items: flex-start; padding-bottom: 4px; } .import-body .muted { padding: 0 10px; font-size: 11px; }
 .bar { position: relative; margin: 6px 10px; height: 16px; border-radius: 8px; background: var(--bg); overflow: hidden; } .bar b { display: block; height: 100%; background: linear-gradient(90deg, var(--acc), var(--acc2)); transition: width .25s; }
@@ -833,12 +834,12 @@ button.save-state.dirty { cursor: pointer; } button.save-state.dirty:hover { bac
 .topbar { gap: 12px; }
 .ptabs { display: flex; align-items: flex-end; gap: 3px; flex: 1; min-width: 0; overflow-x: auto; height: 100%; padding-top: 8px; scrollbar-width: none; }
 .ptabs::-webkit-scrollbar { display: none; }
-.ptab { display: flex; align-items: center; gap: 8px; max-width: 220px; min-width: 90px; padding: 0 8px 0 12px; height: 100%; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--bg3); color: var(--muted); cursor: pointer; flex: none; }
+.ptab { display: flex; align-items: center; gap: 8px; max-width: 220px; min-width: 90px; padding: 0 8px 0 12px; overflow: hidden; height: 100%; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--bg3); color: var(--muted); cursor: pointer; flex: 0 1 auto; }
 .ptab:hover { color: inherit; }
 .ptab.active { background: var(--bg); color: inherit; border-color: var(--acc); font-weight: 600; margin-bottom: -1px; }
 .ptab-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
 .ptab-dirty { width: 7px; height: 7px; border-radius: 50%; background: #e0a030; flex: none; }
-.ptab-x { border: 0; background: transparent; color: inherit; opacity: .5; font-size: 11px; padding: 2px 4px; border-radius: 4px; cursor: pointer; } .ptab-x:hover { opacity: 1; background: #ffffff1a; }
+.ptab-x { flex: none; border: 0; background: transparent; color: inherit; opacity: .5; font-size: 11px; padding: 2px 4px; border-radius: 4px; cursor: pointer; } .ptab-x:hover { opacity: 1; background: #ffffff1a; }
 .ptab-add { align-self: center; flex: none; width: 26px; height: 26px; border: 1px dashed var(--line); border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; } .ptab-add:hover { color: inherit; border-color: var(--acc); }
 .subbar { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 14px; background: var(--bg); border-bottom: 1px solid var(--line); }
 .subbar .spacer { flex: 1; }

@@ -30,6 +30,13 @@ const sizeAndFps = async (url: string): Promise<{ w: number; h: number; fps: num
   return { ...wh, fps: 24, total: Math.floor(dur * 24) };
 };
 
+/** "Test on the first N frames": the clip counts as this long (`least` = the fewest frames the model takes); true when it is on */
+function capTotal(info: { total: number }, frames: unknown, least: number): boolean {
+  const n = Math.round(num(frames as number, 0)); if (n <= 0) return false;
+  const want = Math.max(least, n); info.total = info.total > 0 ? Math.min(info.total, want) : want;
+  return true;
+}
+
 /** a frame of a video at time t (s), as a data URL (long edge ≤ 640); null when the browser cannot read it */
 async function grabFrame(url: string, t: number): Promise<HTMLCanvasElement | null> {
   return new Promise((resolve) => {
@@ -87,7 +94,7 @@ async function runH3LatCore(c: Ctx): Promise<Asset[]> {
   if (!prompt) throw new Error("Latent Upscale (Use H3): connect the clip's H3 prompt to the Prompt input (this clip carries no usable prompt of its own).");
   c.progress(2, 'uploading video…');
   const file = await ensureInput(v);
-  const info = await sizeAndFps(v.url);
+  const info = await sizeAndFps(v.url); capTotal(info, p.preview_frames, 22);
   const kind = str(p.h3_kind, 'fl') === 'ref' ? 'ref' : 'fl';
   const cfg = await getJson<Record<string, any>>('/minimax_h3_one/config').catch(() => ({} as Record<string, any>));
   const turbo = str(p.h3_turbo, 'pdd') === 'none' ? 'none' : 'pdd';
@@ -113,7 +120,7 @@ async function runH3LatCore(c: Ctx): Promise<Asset[]> {
   // marked like a 7+1 clip (hires border / badge) and as a postprocess result; never hiresFinish (Reuse would switch 7+1 on)
   const runOne = async (frames: number, skip: number, suffix: string, label: string, pid?: { attach?: string; onQueued?: (id: string) => void }) => {
     const g = await buildH3LatGraph({ ...job, frames, skip, stem: `canvers${suffix}` });
-    const meta = { ...v.meta, postProcess: true, postUpscale: { method: 'h3lat', upscaler, finalMp }, postPrompt: prompt, hires: { startW: g.start.w, startH: g.start.h, scale: g.final.w / g.start.w } };
+    const meta = { ...v.meta, postProcess: true, postSeed: seed, postUpscale: { method: 'h3lat', upscaler, finalMp }, postPrompt: prompt, hires: { startW: g.start.w, startH: g.start.h, scale: g.final.w / g.start.w } };
     const res = await runPrompt(g.graph, { onProgress: (pct, l) => c.progress(pct, `${label}${l ?? ''}`), signal: c.signal, meta, ...pid });
     const f = (res.raw[g.save]?.gifs ?? res.raw[g.save]?.images ?? res.raw[g.save]?.videos ?? [])[0];
     if (!f) throw new Error('ComfyUI returned no video');
@@ -140,7 +147,7 @@ async function runH3LatCore(c: Ctx): Promise<Asset[]> {
       parts.push(r.file); m0 = r.meta; save();
       await freeModels();   // VRAM is freed between pieces
     }
-    if (!Object.keys(m0).length) m0 = { ...v.meta, postProcess: true, postUpscale: { method: 'h3lat', upscaler, finalMp }, postPrompt: prompt };
+    if (!Object.keys(m0).length) m0 = { ...v.meta, postProcess: true, postSeed: seed, postUpscale: { method: 'h3lat', upscaler, finalMp }, postPrompt: prompt };
     c.progress(98, `joining ${N} segments with ffmpeg…`);
     // the pieces are cut from the source, so its own soundtrack goes under the joined clip (joining the pieces' sound leaves AAC padding at every join)
     const st = await stitchClips(parts, `${s.saveSubfolder}/canvers_h3lat_full`, plan.overlap / info.fps, { filename: file, subfolder: '', type: 'input', start: 0 });
@@ -170,7 +177,7 @@ async function runLtxUpscaleCore(c: Ctx): Promise<Asset[]> {
   if (!prompt) throw new Error('LTX 2.5 Upscale: connect an LTX prompt to the Prompt input (this clip carries none).');
   c.progress(2, 'uploading video…');
   const file = await ensureInput(v);
-  const info = await sizeAndFps(v.url);
+  const info = await sizeAndFps(v.url); const test = capTotal(info, p.preview_frames, 9);
   const sv = num(p.seed, -1); const seed = typeof resume?.seed === 'number' ? resume.seed : sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv;
   const job = { prompt, negative: 'bad anatomy, inconsistent look, low resolution,', steps: num(p.ltx_steps, 4), denoise: num(p.ltx_denoise, 0.15), sampler: str(p.ltx_sampler, 'euler_ancestral'), scheduler: str(p.ltx_scheduler, 'simple'), seed, loras: cardLoras(c), models: s.video, saveSubfolder: s.saveSubfolder, stem: 'canvers' };
   const mode = str(p.split_mode, 'off'), value = Math.max(1, num(p.split_value, 5));
@@ -185,7 +192,7 @@ async function runLtxUpscaleCore(c: Ctx): Promise<Asset[]> {
     if (!f) throw new Error('ComfyUI returned no video');
     return { filename: f.filename as string, subfolder: (f.subfolder ?? '') as string };
   };
-  if (mode === 'off' || info.total <= 0 || pieces >= info.total) result = await runOne({}, '');
+  if (mode === 'off' || info.total <= 0 || pieces >= info.total) result = await runOne(test ? { cap: Math.floor((info.total - 1) / 8) * 8 + 1 } : {}, '');
   else {
     const outs: { filename: string; subfolder: string }[] = resume?.outs ?? []; let anchor: string | undefined = resume?.anchor ? String(resume.anchor) : undefined;
     const plan = (at: number, promptId?: string) => writePlan(c.node.id, { kind: 'ltxup', prompt, seed, outs, anchor, at, promptId });
@@ -214,6 +221,6 @@ async function runLtxUpscaleCore(c: Ctx): Promise<Asset[]> {
     if (f) result = { filename: f.filename, subfolder: f.subfolder ?? '' };
   }
   const out = assetFromFile({ filename: result.filename, subfolder: result.subfolder, type: 'output' }, 'video', 'video');
-  out.meta = { ...v.meta, postProcess: true, postUpscale: { method: 'ltx', split: mode }, postPrompt: prompt };
+  out.meta = { ...v.meta, postProcess: true, postSeed: seed, postUpscale: { method: 'ltx', split: mode }, postPrompt: prompt };
   return [out];
 }

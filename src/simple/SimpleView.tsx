@@ -12,7 +12,7 @@ import { Field } from '../ui/Controls';
 import { SwitchStrip, hasStrip, isStripParam } from '../ui/SwitchStrip';
 import { saveCodecPick } from '../backend/turboMemory';
 import { AssetView } from '../canvas/AssetView';
-import { runComposer, download, addImports } from '../engine/actions';
+import { runComposer, stopNode, download, addImports } from '../engine/actions';
 import { importFile } from '../engine/run';
 import type { Asset, Primitive } from '../types';
 import { runLlm } from '../backend/llm';
@@ -101,9 +101,9 @@ export function SimpleView() {
           <article key={r.id} className="sim-run">
             <div className="bubble user"><p className="run-prompt">{r.prompt}</p><time>{new Date(r.createdAt).toLocaleTimeString()}</time></div>
             <div className="bubble bot">
-              <header><b>{r.engineLabel}</b><span className="spacer" /><button className="x" title={T('Delete')} onClick={() => useGraph.getState().removeComposerRun(r.id)}>✕</button></header>
+              <header><b>{r.engineLabel}</b>{r.results[0]?.meta?.seed !== undefined && <span className="muted">{T('Seed')} {String(r.results[0].meta.seed)}</span>}<span className="spacer" />{r.status === 'running' && <button className="btn small" onClick={() => stopNode(r.id)}>■ {T('Stop')}</button>}<button className="x" title={T('Delete')} onClick={() => useGraph.getState().removeComposerRun(r.id)}>✕</button></header>
               {r.status === 'running' && <div className="bar big"><b style={{ width: `${Math.max(6, r.pct)}%` }} /><em>{r.pct}%</em></div>}
-              {r.status === 'error' && <div className="error">{r.error}</div>}
+              {r.status === 'error' && <div className="error">{T(r.error ?? "")}</div>}
               <div className="run-results">
                 {r.results.map((a) => (
                   <RunImg key={a.id} a={a} onRef={() => setRefs((p) => [...p, a])} />

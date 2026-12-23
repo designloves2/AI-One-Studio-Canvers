@@ -80,6 +80,15 @@ export async function ensureGraphEnglish(report?: (text: string) => void): Promi
   }
 }
 
+/** Simple mode: the same guard for a prompt that is on no card (its LoRAs are the ones picked in the options) */
+export async function promptInEnglish(prompt: string, params: Record<string, unknown>, report?: (text: string) => void): Promise<string> {
+  if (!getUseKo() || isCaption(prompt) || !fieldNeedsEnglish({ text: prompt.replace(/<d>[\s\S]*?<\/d>/g, '') }, 'text')) return prompt;
+  report?.('Translating Korean prompt 1/1 to English…');
+  const obj: Record<string, any> = { text: prompt };
+  await ensureEnglish(obj, 'text', translateLlm(), { protect: await protectWords([{ defId: '', params }]) });
+  return String(obj.text ?? '');
+}
+
 /** One card's field, before it is used: Korean typed or edited after the English is translated first. */
 export async function ensureCardEnglish(id: string, key: string): Promise<void> {
   const node = useGraph.getState().nodes.find((n) => n.id === id);
@@ -106,8 +115,9 @@ export const useTranslating = (id: string, key: string) => { useSyncExternalStor
 
 const triggerCache = new Map<string, Promise<string[]>>();
 /** Trigger words of the LoRAs on the canvas (the node's h3ProtectWords): a translation must keep them as they are. */
-export async function protectWords(): Promise<string[]> {
-  const names = [...new Set(useGraph.getState().nodes.filter((n) => n.defId === 'lora').map((n) => String(n.params.lora ?? '')).filter((x) => x && x !== 'none'))];
+export async function protectWords(nodes: { defId: string; params: Record<string, unknown> }[] = useGraph.getState().nodes): Promise<string[]> {
+  // the LoRA cards, and the LoRA rows on the generator cards themselves
+  const names = [...new Set(nodes.flatMap((n) => (n.defId === 'lora-card' ? ['lora'] : ['lora1', 'lora2', 'ig_lora1', 'ig_lora2', 'ig_lora3']).map((k) => String(n.params[k] ?? ''))).filter((x) => x && x !== 'none'))];
   const lists = await Promise.all(names.map((name) => {
     let r = triggerCache.get(name);
     if (!r) { r = getJson<{ triggers?: string[] }>(`/flux_klein/lora_triggers?name=${encodeURIComponent(name)}`).then((d) => d.triggers ?? []).catch(() => [] as string[]); triggerCache.set(name, r); }

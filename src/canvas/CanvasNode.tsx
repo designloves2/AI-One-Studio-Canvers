@@ -371,6 +371,15 @@ function DisplayBody({ id, defId }: { id: string; defId: string }) {
   );
 }
 
+/** the seed the shown result was made with (a random one too); a click puts it into the seed field */
+function LastSeed({ node, set }: { node: GraphNode; set: (n: number) => void }) {
+  const T = useT();
+  const m = node.results[Math.min(node.activeResult, node.results.length - 1)]?.meta as { seed?: number; postSeed?: number; postProcess?: boolean } | undefined;
+  const n = m?.postProcess ? m.postSeed : m?.seed;
+  if (typeof n !== 'number' || Number(node.params.seed) === n) return null;
+  return <button type="button" className="last-seed nodrag" title={T('Use this seed again')} onClick={() => set(n)}>{T('Seed of this result')}: {n}</button>;
+}
+
 export const CanvasNode = memo(function CanvasNode(props: NodeProps) {
   const isHost = useGraph((s) => s.nodes.find((n) => n.id === props.id)?.defId.startsWith('host:') ?? false);
   return isHost ? <HostCard id={props.id} selected={props.selected} /> : <PlainNode {...props} />;
@@ -484,7 +493,7 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
         <div className="params">
           {shown.map((p) => {
             const around = def.id === 'krea2-edit' ? krea2EditAround(id, p.id) : {};
-            return <Fragment key={p.id}>{around.before}{strip && p.id === 'seed' && <CardSwitches id={id} defId={def.id} params={params} />}<Field def={p} value={node.params[p.id] ?? p.default} onChange={(v) => setParam(id, p.id, v)} bil={{ id, params: node.params, set: (k, v) => setParam(id, k, v) }} />{around.after}</Fragment>;
+            return <Fragment key={p.id}>{around.before}{strip && p.id === 'seed' && <CardSwitches id={id} defId={def.id} params={params} />}<Field def={p} value={node.params[p.id] ?? p.default} onChange={(v) => setParam(id, p.id, v)} bil={{ id, params: node.params, set: (k, v) => setParam(id, k, v) }} />{p.id === 'seed' && <LastSeed node={node} set={(n) => setParam(id, 'seed', n)} />}{around.after}</Fragment>;
           })}
         </div>
       )}
@@ -506,7 +515,7 @@ const PlainNode = memo(function PlainNode({ id, selected }: NodeProps) {
 
       {running && rt?.preview && def.id !== 'video-preview' && <div className="live-own"><PreviewMedia src={rt.preview} className="vp-img nodrag" /></div>}
       {running && <div className="bar"><b style={{ width: `${Math.max(4, rt!.pct)}%` }} /><em>{rt!.label ?? `${rt!.pct}%`}</em></div>}
-      {rt?.status === 'error' && <div className="error">{rt.error}</div>}
+      {rt?.status === 'error' && <div className="error">{T(rt.error ?? "")}</div>}
 
       {def.kind !== 'output' && (def.kind !== 'source' || def.id === 'import' || def.id === 'import-audio' || def.id === 'import-video') && <Results id={id} />}
       <NodeResizer minWidth={viewerCard ? 120 : 240} maxWidth={viewerCard ? undefined : 720} isVisible={selected} handleStyle={{ width: 8, height: 8 }} lineStyle={{ opacity: 0 }} onResizeEnd={(_, p) => useGraph.getState().setSize(id, p.width, p.height)} keepAspectRatio={false} />

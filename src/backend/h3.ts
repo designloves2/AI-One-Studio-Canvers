@@ -46,7 +46,6 @@ export interface H3Job {
   opt: H3Options;
   models: Record<string, string>;
   saveSubfolder: string;
-  size?: { width: number; height: number };
   upscaleModel?: string;
   /** reference assets from the Asset Library card (TJ_H3Reference resolves @tokens in the prompt) */
   assetRef?: { project?: string; ids: string[] };
@@ -103,11 +102,9 @@ export async function resolveH3Models(user: Record<string, string>, mode: string
   };
 }
 
-/** H3 only takes frame counts n with n % 17 == 5 (trained range ~124-362) */
+/** H3 only takes frame counts 17k + 5 (124 to 362): the nearest one, like the node's clip length list */
 export function h3Frames(seconds: number): number {
-  let n = Math.min(362, Math.max(124, Math.round(seconds * FPS)));
-  while (n % 17 !== 5) n++;
-  return n;
+  return Math.min(362, Math.max(124, Math.round((seconds * FPS - 5) / 17) * 17 + 5));
 }
 
 export function h3Size(aspect: string, mp: number) {
@@ -221,7 +218,7 @@ export async function buildH3Graph(job: H3Job): Promise<H3Graph> {
   const turbo = effectiveTurbo(o, has);
   // Split Sigma also works with Turbo None (an 8-step checkpoint with the turbo baked in)
   const hires = o.hires && (isDistilled(turbo) || o.turbo === 'none');
-  const final = job.size ?? h3Size(job.aspect, hires ? o.hiresFinalMp : job.megapixels);
+  const final = h3Size(job.aspect, hires ? o.hiresFinalMp : job.megapixels);
   const start = hires ? h3Size(job.aspect, o.hiresStartMp) : final;
   const steps = hires ? hiresTotalSteps(o, o.turbo === 'none' ? 'none' : turbo) : turbo === 'none' ? Math.max(1, Math.round(job.steps)) : Math.max(1, Math.round(o.turboSteps));
 

@@ -2,10 +2,12 @@ import { migrateTiledParams } from '../backend/tiledMigrate';
 import { create } from 'zustand';
 import type { Asset, DirectorPair, GraphEdge, GraphNode, NodeRuntime, Primitive, Project } from '../types';
 import { byId, compatible, defaultParams, engineFor } from '../registry';
-import { uid } from '../backend/comfy';
+import { uid } from '../backend/uid';
 import { useSettings } from './settings';
 import { saveAnyflowPick, saveCodecPick, saveTurboPick } from '../backend/turboMemory';
 import { syncTurboSteps } from './turboSteps';
+import { saveCanvas } from '../backend/canvases';
+import { winKey } from '../backend/windowSlot';
 
 export type AppMode = 'director' | 'canvas' | 'simple';
 export type PanelId = null | 'projects' | 'director' | 'canvases' | 'nodes' | 'decks' | 'assets' | 'library' | 'live' | 'settings' | 'models';
@@ -35,7 +37,6 @@ interface State {
   canvasFile: string | null;
   /** edited since it was last saved / opened */
   dirty: boolean;
-  markSaved(file: string): void;
   /** the Director project / episode this canvas was made for (null = a free canvas) */
   directorPair: DirectorPair | null;
   setDirectorPair(p: DirectorPair | null): void;
@@ -115,6 +116,9 @@ interface State {
   removeComposerRun(id: string): void;
 }
 
+/** settings that belong to one model */
+const MODEL_PARAMS = ['steps', 'cfg', 'sampler', 'scheduler', 'turbo_mode', 'lora1', 'lora1_strength', 'lora2', 'lora2_strength'];
+
 const MODE_KEY = 'canvers.mode';
 /** size of a card on screen (CSS px) when it is drawn, else its stored / estimated size */
 function measure(n: GraphNode): { w: number; h: number } {
@@ -128,8 +132,14 @@ interface CardClip { nodes: GraphNode[]; edges: GraphEdge[] }
 let cardClip: CardClip | null = null;
 
 const readMode = (): AppMode => { try { const m = localStorage.getItem(MODE_KEY); return m === 'simple' || m === 'director' ? m : 'canvas'; } catch { return 'canvas'; } };
-const readRuns = (): ComposerRun[] => { try { return JSON.parse(localStorage.getItem(RUNS_KEY) ?? '[]'); } catch { return []; } };
-const writeRuns = (r: ComposerRun[]) => { try { localStorage.setItem(RUNS_KEY, JSON.stringify(r.slice(0, 150).map((x) => (x.status === 'running' ? { ...x, status: 'error', error: 'interrupted' } : x)))); } catch { /* full */ } };
+const readRuns = (): ComposerRun[] => { try { return JSON.parse(localStorage.getItem(winKey(RUNS_KEY)) ?? '[]'); } catch { return []; } };
+const writeRuns = (r: ComposerRun[]) => { try { localStorage.setItem(winKey(RUNS_KEY), JSON.stringify(r.slice(0, 150).map((x) => (x.status === 'running' ? { ...x, status: 'error', error: 'interrupted' } : x)))); } catch { /* full */ } };
+
+/** the cards of `nodes` with the results the same cards have in `now`: what was generated is never taken back (undo) or lost (a canvas read again) */
+export function withResultsOf(nodes: GraphNode[], now: GraphNode[]): GraphNode[] {
+  const cur = new Map(now.map((n) => [n.id, n]));
+  return nodes.map((n) => { const c = cur.get(n.id); return c && c.results !== n.results ? { ...n, results: c.results, activeResult: c.activeResult, pick: c.pick } : n; });
+}
 
 /** set by the host so ONE STUDIO nodes save their own panel state into the project */
 let hostSerializer: ((n: GraphNode) => GraphNode) | null = null;
@@ -152,11 +162,11 @@ export const useGraph = create<State>((set, get) => ({
   snapshot: () => { const { nodes, edges, past } = get(); set({ past: [...past.slice(-59), { nodes, edges }], future: [] }); },
   undo: () => {
     const { past, future, nodes, edges } = get(); const prev = past[past.length - 1]; if (!prev) return;
-    set({ ...prev, past: past.slice(0, -1), future: [{ nodes, edges }, ...future] });
+    set({ ...prev, nodes: withResultsOf(prev.nodes, nodes), past: past.slice(0, -1), future: [{ nodes, edges }, ...future] });
   },
   redo: () => {
     const { past, future, nodes, edges } = get(); const next = future[0]; if (!next) return;
-    set({ ...next, past: [...past, { nodes, edges }], future: future.slice(1) });
+    set({ ...next, nodes: withResultsOf(next.nodes, nodes), past: [...past, { nodes, edges }], future: future.slice(1) });
   },
 
   addNode: (defId, x, y, init) => {
@@ -240,6 +250,14 @@ export const useGraph = create<State>((set, get) => ({
         const def = byId.get(n.defId)!; const fresh = defaultParams(def, engineId);
         // keep values the new engine also has (prompt-ish settings carry over)
         const params = { ...fresh }; for (const k of Object.keys(fresh)) if (k in n.params && typeof n.params[k] === typeof fresh[k]) params[k] = n.params[k];
+        // another model has its own steps, guidance, sampler, LoRAs and Turbo (every model has its own state in the node): they start from its defaults
+        const was = engineFor(def, n.engineId), now = engineFor(def, engineId);
+        if (!was?.family || was.family !== now?.family) {
+          for (const k of MODEL_PARAMS) if (k in fresh) params[k] = fresh[k];
+          if ('negative' in fresh && n.params.negative === was?.params?.find((x) => x.id === 'negative')?.default) params.negative = fresh.negative;   // a text the user wrote stays
+        } else if (n.params._turbo_prev) {   // same model, other mode: Turbo stays on and still knows the counts to go back to
+          try { params._turbo_prev = JSON.stringify({ ...JSON.parse(String(n.params._turbo_prev)), e: engineId }); } catch { /* broken value = none saved */ }
+        }
         return { ...n, engineId, params };
       }),
     });
@@ -333,7 +351,6 @@ export const useGraph = create<State>((set, get) => ({
   openFacePicker: (nodeId) => set({ facePicker: nodeId }),
 
   toProject: () => ({ app: 'ai-one-studio-canvers', version: 1, id: get().projectId, name: get().projectName, nodes: hostSerializer ? get().nodes.map(hostSerializer) : get().nodes, edges: get().edges, updatedAt: new Date().toISOString(), ...(get().directorPair ? { director: get().directorPair! } : {}) }),
-  markSaved: (file) => set({ canvasFile: file, dirty: false }),
   setDirectorPair: (directorPair) => set({ directorPair }),
   loadProject: (p, file = null, dirty = false) => quietly(() => set({ canvasFile: file, dirty, directorPair: p.director ?? null, projectId: p.id ?? uid('p'), projectName: p.name || 'untitled', nodes: fillTurbo(p.nodes ?? []), edges: p.edges ?? [], runtime: {}, selected: [], past: [], future: [], fitTick: get().fitTick + 1 })),
   newProject: () => quietly(() => set({ canvasFile: null, dirty: false, directorPair: null, projectId: uid('p'), projectName: 'untitled', nodes: [], edges: [], runtime: {}, selected: [], past: [], future: [] })),
@@ -394,20 +411,30 @@ export function startAutosave() {
     if (!edited && s.canvasFile === prev.canvasFile && s.dirty === prev.dirty) return;
     if (edited && !quiet && !s.dirty) { useGraph.setState({ dirty: true }); return; } // the follow-up update below saves the autosave
     clearTimeout(timer);
-    timer = setTimeout(() => { try { const g = useGraph.getState(); localStorage.setItem(AUTO_KEY, JSON.stringify({ ...g.toProject(), savedAs: g.canvasFile, dirty: g.dirty })); } catch { /* quota */ } }, 600);
+    timer = setTimeout(writeAutosave, 600);
   });
+}
+export function writeAutosave() { try { const g = useGraph.getState(); localStorage.setItem(winKey(AUTO_KEY), JSON.stringify({ ...g.toProject(), savedAs: g.canvasFile, dirty: g.dirty })); } catch { /* quota */ } }
+
+/** Save the open canvas under `file`. What was edited while the file was being written stays marked unsaved; a canvas opened in the meantime is left alone. */
+export async function saveOpenCanvas(file: string): Promise<void> {
+  const a = useGraph.getState();
+  await saveCanvas(file, a.toProject());
+  const b = useGraph.getState();
+  if (b.projectId !== a.projectId || b.canvasFile !== a.canvasFile) return;
+  useGraph.setState({ canvasFile: file, dirty: b.nodes !== a.nodes || b.edges !== a.edges || b.projectName !== a.projectName });
 }
 /** The last autosave has cards that were never saved to the list (or were changed after the last save). */
 export function hasUnsavedAutosave(): boolean {
   try {
-    const p = JSON.parse(localStorage.getItem(AUTO_KEY) ?? 'null') as (Project & { savedAs?: string | null; dirty?: boolean }) | null;
+    const p = JSON.parse(localStorage.getItem(winKey(AUTO_KEY)) ?? 'null') as (Project & { savedAs?: string | null; dirty?: boolean }) | null;
     if (!p || p.app !== 'ai-one-studio-canvers' || !(p.nodes?.length)) return false;
     return p.dirty ?? !p.savedAs;
   } catch { return false; }
 }
 export function restoreAutosave(): boolean {
   try {
-    const raw = localStorage.getItem(AUTO_KEY); if (!raw) return false;
+    const raw = localStorage.getItem(winKey(AUTO_KEY)); if (!raw) return false;
     const p = JSON.parse(raw) as Project; if (p?.app !== 'ai-one-studio-canvers') return false;
     const x = p as Project & { savedAs?: string | null; dirty?: boolean };
     useGraph.getState().loadProject(p, x.savedAs ?? null, x.dirty ?? false); return true;

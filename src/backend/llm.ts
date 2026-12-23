@@ -42,25 +42,25 @@ const PREFIX = 'canvers_llm_';
 const VPREFIX = 'canvers_vision_';
 
 export async function loadServerSettings(): Promise<void> {
-  const was = { main: new Set(llmDirty.main), vision: new Set(llmDirty.vision), same: llmDirty.same };   // what the server sends is not a change of ours
   try {
     const { settings } = await getJson<{ settings: Record<string, any> }>('/tj_shared/llm_settings');
+    const was = { main: new Set(llmDirty.main), vision: new Set(llmDirty.vision), same: llmDirty.same };   // changed here and not saved yet: kept. What the server sends is not a change of ours
     const patch: Partial<LlmSettings> = {};
     for (const k of Object.keys(DEFAULT_LLM) as (keyof LlmSettings)[]) {
       const v = settings?.[PREFIX + k];
-      if (v !== undefined && typeof v === typeof DEFAULT_LLM[k]) (patch as any)[k] = v;
+      if (v !== undefined && typeof v === typeof DEFAULT_LLM[k] && !was.main.has(k)) (patch as any)[k] = v;
     }
     if (Object.keys(patch).length) useSettings.getState().setLlm(patch);
     // LLM (Vision): kept on the server too, so every browser / port of this canvas shares it
     const vp: Partial<LlmSettings> = {};
     for (const k of Object.keys(DEFAULT_LLM) as (keyof LlmSettings)[]) {
       const v = settings?.[VPREFIX + k];
-      if (v !== undefined && typeof v === typeof DEFAULT_LLM[k]) (vp as any)[k] = v;
+      if (v !== undefined && typeof v === typeof DEFAULT_LLM[k] && !was.vision.has(k)) (vp as any)[k] = v;
     }
     if (Object.keys(vp).length) useSettings.getState().setVisionLlm(vp);
-    if (typeof settings?.[VPREFIX + 'same'] === 'boolean') useSettings.getState().setVision({ same: settings[VPREFIX + 'same'] });
+    if (typeof settings?.[VPREFIX + 'same'] === 'boolean' && !was.same) useSettings.getState().setVision({ same: settings[VPREFIX + 'same'] });
+    llmDirty.main = was.main; llmDirty.vision = was.vision; llmDirty.same = was.same;
   } catch { /* backend without the route: browser copy is used */ }
-  llmDirty.main = was.main; llmDirty.vision = was.vision; llmDirty.same = was.same;
 }
 
 export async function saveServerSettings(): Promise<void> {
@@ -220,6 +220,12 @@ export async function runLlm(req: LlmRequest): Promise<string> {
 async function runLlmNow(req: LlmRequest, retried: boolean): Promise<string> {
   const l = req.llm ?? useSettings.getState().llm;
   const images = req.images ?? [];
+  // the vision route reads one picture per call: several pictures are asked one by one and the answers joined (One Studio does the same)
+  if (images.length > 1) {
+    const out: string[] = [];
+    for (const im of images) out.push(await runLlmNow({ ...req, images: [im] }, retried));
+    return out.filter(Boolean).join('\n');
+  }
   if (l.backend === 'comfy' && !l.text_encoder_name) {
     const vis = !!images.length && l === useSettings.getState().vision.llm;
     throw new Error(`ComfyUI TextGenerate has no text encoder: pick one in Settings → ${vis ? 'LLM (Vision)' : 'LLM (Brief)'} backend and save.`);

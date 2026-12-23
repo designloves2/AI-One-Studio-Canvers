@@ -35,8 +35,9 @@ const grainParams: ParamDef[] = [
   sel('grain_noise', 'Noise', ['smooth', 'grainy'], 'smooth', { when: (p) => !!p.grain_on }),
 ];
 
-const loras = (fam: string): ParamDef[] => [
-  ...grainParams,
+/** Film Grain is for finished pictures; a video gets it from the Film Grain card */
+const loras = (fam: string, grain = true): ParamDef[] => [
+  ...(grain ? grainParams : []),
   dyn('lora1', 'LoRA 1', `loras:${fam}`, 'none', { advanced: true }),
   slider('lora1_strength', 'LoRA 1 strength', 0, 2, 0.05, 1, { advanced: true, when: (p) => p.lora1 !== 'none' }),
   dyn('lora2', 'LoRA 2', `loras:${fam}`, 'none', { advanced: true }),
@@ -113,9 +114,13 @@ const moss = (id: string, label: string, extra: ParamDef[] = [], size = false): 
 });
 /** same engine with other defaults (id -> default) */
 const tune = (e: EngineDef, d: Record<string, unknown>, drop: string[] = []): EngineDef => ({ ...e, params: (e.params ?? []).filter((p) => !drop.includes(p.id)).map((p) => (p.id in d ? { ...p, default: d[p.id] } : p)) as ParamDef[] });
+/** cards whose graph makes exactly one picture from the source: no Batch; `more` = other fields that graph has no place for */
+const single = (e: EngineDef, ...more: string[]): EngineDef => tune(e, {}, ['batch', ...more]);
+/** Batch only where the graph starts from an empty picture */
+const batchWhen = (e: EngineDef, when: ParamDef['when']): EngineDef => ({ ...e, params: (e.params ?? []).map((p) => (p.id === 'batch' ? { ...p, when } : p)) });
 const sdxl = (id: string, label: string, extra: ParamDef[] = [], size = false): EngineDef => ({
   id, label, family: 'sdxl',
-  params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(20, 7, 'euler_ancestral', 'karras'), { ...negative, default: 'low quality, blurry, deformed, watermark' }, ...loras('sdxl'), num('batch', 'Batch', 1, { advanced: true }, 1, 4, 1), seed],
+  params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(20, 7, 'euler_ancestral', 'karras'), { ...negative, default: 'low quality, deformed, blurry, watermark, ugly, bad anatomy, disfigured, mutated, extra limbs, poorly drawn face, bad proportions, jpeg artifacts, overexposed, underexposed, nsfw' }, ...loras('sdxl'), num('batch', 'Batch', 1, { advanced: true }, 1, 4, 1), seed],
 });
 
 // The H3 node keeps only the basics. Turbo / 7+1 hi-res, speed & attention, Audio Lock and LoRAs are separate cards
@@ -133,7 +138,7 @@ const h3Params = (ref: boolean): ParamDef[] => [
 
 const klein = (id: string, label: string, extra: ParamDef[] = [], size = false): EngineDef => ({
   id, label, family: 'klein',
-  params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(4, 1, 'euler'), negative, ...loras('klein'), num('batch', 'Batch', 1, { advanced: true }, 1, 4, 1), seed],
+  params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(4, 1, 'euler'), { ...negative, default: 'low quality, deformed, blurry, watermark, ugly, bad anatomy, disfigured, mutated, extra limbs, poorly drawn face, bad proportions, gross proportions, jpeg artifacts, overexposed, underexposed' }, ...loras('klein'), num('batch', 'Batch', 1, { advanced: true }, 1, 4, 1), seed],
 });
 const zimage = (id: string, label: string, extra: ParamDef[] = [], size = false): EngineDef => ({
   id, label, family: 'zimage',
@@ -170,7 +175,7 @@ export const REGISTRY: NodeDef[] = [
     description: 'Ask any model. Backend (Local GGUF · ComfyUI TextGenerate · OpenRouter · Connect Custom) is chosen in Settings.' },
   { id: 'prompt-enhancer', title: 'Prompt Enhancer', category: 'Text / LLM', kind: 'llm',
     inputs: [P.textIn('text', 'Text'), P.imgIn('image', 'Reference images (optional)', true, true)], outputs: [P.textOut()],
-    params: [dyn('fmt', 'Write for', 'promptformats', 'auto'), dyn('aes', 'Aesthetic', 'promptaesthetics', 'None (no aesthetic injection)'), sel('purpose', 'For', ['Image', 'Video'], 'Image'), text('style', 'Guidelines', 'Rewrite as a rich, detailed generation prompt. Keep the core idea.', true), toggle('english', 'Write in English', true, { advanced: true })],
+    params: [dyn('fmt', 'Write for', 'promptformats', 'auto'), dyn('aes', 'Aesthetic', 'promptaesthetics', 'None (no aesthetic injection)'), sel('purpose', 'For', ['Image', 'Video'], 'Image'), text('style', 'Guidelines', 'Rewrite as a rich, detailed generation prompt. Keep the core idea.', true)],
     description: 'Rewrites a short idea into a detailed prompt.' },
   { id: 'music-writer', title: 'Music Writer (LLM)', category: 'Text / LLM', kind: 'llm',
     inputs: [P.textIn('text', 'Idea / theme / lyrics')], outputs: [P.textOut()],
@@ -199,16 +204,16 @@ export const REGISTRY: NodeDef[] = [
   { id: 'image-edit', title: 'Image Edit', category: 'Image', kind: 'generate',
     inputs: [P.textIn(), P.imgIn('image', 'Images', false, true), P.loraIn(), P.seedIn()], outputs: [P.imgOut()], params: [],
     engines: [
-      { ...klein('klein-edit', 'Flux.2 Klein — edit with references (local)'), default: true },
-      qwen21('qwen21-edit', 'Qwen Image 2.1 — up to 10 references (local)'),
+      { ...single(klein('klein-edit', 'Flux.2 Klein — edit with references (local)')), default: true },
+      single(qwen21('qwen21-edit', 'Qwen Image 2.1 — up to 10 references (local)')),
       ideogramEdit,
-      { ...qwen('qwen-edit', 'Qwen Image Edit 2511 — up to 3 references (local)') },
-      klein('klein-i2i', 'Flux.2 Klein — img2img (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.75)]),
-      zimage('zimage-i2i', 'Z-Image Turbo — img2img (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.75)]),
-      krea2('krea2-i2i', 'Krea 2 — img2img (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.75)]),
-      anima('anima-i2i', 'Anima — img2img (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.75)]),
-      sdxl('sdxl-i2i', 'SDXL — img2img (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.6)]),
-      moss('moss-i2i', 'Moss Image — I2I (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.6)]),
+      { ...single(qwen('qwen-edit', 'Qwen Image Edit 2511 — up to 3 references (local)')) },
+      single(klein('klein-i2i', 'Flux.2 Klein — img2img (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.75)])),
+      single(zimage('zimage-i2i', 'Z-Image Turbo — img2img (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.75)])),
+      single(krea2('krea2-i2i', 'Krea 2 — img2img (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.75)])),
+      single(anima('anima-i2i', 'Anima — img2img (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.75)])),
+      single(sdxl('sdxl-i2i', 'SDXL — img2img (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.6)])),
+      single(moss('moss-i2i', 'Moss Image — I2I (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.6)])),
       tune(moss('moss-depth', 'Moss Image — I2I Depth (local, MoGe + control LoRA)', [
         dyn('md_lora', 'Control LoRA (moss_image_color_depth_control)', 'loras:moss', 'none'), slider('md_lora_strength', 'Control LoRA strength', 0, 2, 0.05, 1),
         dyn('md_moge', 'MoGe model (geometry)', 'moge', 'none'), sel('md_output', 'Geometry used as control', ['mask', 'depth'], 'mask', { note: 'mask = silhouette (pose only) · depth = also face profile, shoulders, background' }),
@@ -226,7 +231,7 @@ export const REGISTRY: NodeDef[] = [
     description: 'Generate following the pose / depth / edges of a control image (preprocessor + Z-Image Fun ControlNet).' },
   { id: 'krea2-control', title: 'ControlNet Generate (Krea 2)', category: 'Image', kind: 'generate',
     inputs: [P.textIn(), P.imgIn('image', 'Control image'), P.loraIn(), P.seedIn()], outputs: [P.imgOut()], params: [],
-    engines: [{ ...krea2('krea2-ctrl', 'Krea 2 depth / canny control (local)', [sel('kc_type', 'Control type', ['depth', 'canny'], 'depth'), dyn('kc_lora', 'Control LoRA', 'loras:krea2', 'none'), slider('kc_strength', 'Control strength', 0, 2, 0.05, 1), num('kc_res', 'Preprocess resolution', 512, { advanced: true }, 256, 2048, 64), num('canny_low', 'Canny low', 100, { advanced: true, when: (p) => p.kc_type === 'canny' }, 0, 255, 1), num('canny_high', 'Canny high', 200, { advanced: true, when: (p) => p.kc_type === 'canny' }, 0, 255, 1)], true), default: true }],
+    engines: [{ ...batchWhen(krea2('krea2-ctrl', 'Krea 2 depth / canny control (local)', [sel('kc_type', 'Control type', ['depth', 'canny'], 'depth'), dyn('kc_lora', 'Control LoRA', 'loras:krea2', 'none'), slider('kc_strength', 'Control strength', 0, 2, 0.05, 1), num('kc_res', 'Preprocess resolution', 512, { advanced: true }, 256, 2048, 64), num('canny_low', 'Canny low', 100, { advanced: true, when: (p) => p.kc_type === 'canny' }, 0, 255, 1), num('canny_high', 'Canny high', 200, { advanced: true, when: (p) => p.kc_type === 'canny' }, 0, 255, 1)], true), (p) => p.kc_type !== 'canny'), default: true }],
     description: 'Krea 2 following a depth map or canny edges of a control image (Control LoRA).' },
   { id: 'krea2-edit', title: 'Region Edit (Krea 2)', category: 'Image', kind: 'generate',
     inputs: [P.textIn('prompt', 'Edit instruction'), P.imgIn('image', 'Source image'), P.imgIn('image_b', 'Reference (optional)', true), P.loraIn(), P.seedIn()], outputs: [P.imgOut()], params: [],
@@ -243,40 +248,40 @@ export const REGISTRY: NodeDef[] = [
     description: 'Redraws only the part the instruction changes and keeps the rest of the picture. A second image can be the subject or face (Krea 2 Identity Edit LoRA).' },
   { id: 'krea2-identity', title: 'Identity Edit (Krea 2)', category: 'Image', kind: 'generate',
     inputs: [P.textIn('prompt', 'Edit instruction'), P.imgIn('image', 'Image (+ optional 2nd)', false, true), P.loraIn(), P.seedIn()], outputs: [P.imgOut()], params: [],
-    engines: [{ ...krea2('krea2-id', 'Krea 2 identity edit (local)', [dyn('id_lora', 'Identity-edit LoRA', 'loras:krea2', 'none'), slider('id_strength', 'LoRA strength', 0, 2, 0.05, 1), sel('id_fit', 'Fit', ['fit', 'crop (legacy)'], 'fit', { advanced: true }), slider('id_boost', 'Reference boost', 0, 3, 0.05, 1, { advanced: true }), num('id_ground', 'Grounding px', 768, { advanced: true }, 256, 2048, 64)], true), default: true }],
+    engines: [{ ...single(krea2('krea2-id', 'Krea 2 identity edit (local)', [dyn('id_lora', 'Identity-edit LoRA', 'loras:krea2', 'none'), slider('id_strength', 'LoRA strength', 0, 2, 0.05, 1), sel('id_fit', 'Fit', ['fit', 'crop (legacy)'], 'fit', { advanced: true }), slider('id_boost', 'Reference boost', 0, 3, 0.05, 1, { advanced: true }), num('id_ground', 'Grounding px', 768, { advanced: true }, 256, 2048, 64)], true), 'negative'), default: true }],
     description: 'Edit an image by instruction while keeping the subject (Krea 2 identity-edit LoRA). A second image can be a reference.' },
   { id: 'anima-control', title: 'Control / Inpaint (Anima)', category: 'Image', kind: 'generate',
     inputs: [P.textIn(), P.imgIn('image', 'Image'), P.maskIn('mask', 'Mask (inpaint)', true), P.loraIn(), P.seedIn()], outputs: [P.imgOut()], params: [],
-    engines: [{ ...anima('anima-ctrl', 'Anima LLLite control (local)', [sel('an_type', 'Mode', ['anycontrol', 'depthcontrol', 'inpaint'], 'anycontrol'), dyn('an_patch', 'LLLite model', 'modelpatches', 'none'), slider('an_strength', 'Strength', 0, 2, 0.05, 1), slider('an_start', 'Start', 0, 1, 0.05, 0, { advanced: true }), slider('an_end', 'End', 0, 1, 0.05, 1, { advanced: true }), num('an_res', 'Depth preprocess resolution', 512, { advanced: true, when: (p) => p.an_type === 'depthcontrol' }, 256, 2048, 64)], true), default: true }],
+    engines: [{ ...single(anima('anima-ctrl', 'Anima LLLite control (local)', [sel('an_type', 'Mode', ['anycontrol', 'depthcontrol', 'inpaint'], 'anycontrol'), dyn('an_patch', 'LLLite model', 'modelpatches', 'none'), slider('an_strength', 'Strength', 0, 2, 0.05, 1), slider('an_start', 'Start', 0, 1, 0.05, 0, { advanced: true }), slider('an_end', 'End', 0, 1, 0.05, 1, { advanced: true }), num('an_res', 'Depth preprocess resolution', 512, { advanced: true, when: (p) => p.an_type === 'depthcontrol' }, 256, 2048, 64)], true)), default: true }],
     description: 'Anima with LLLite control: any-control, depth-control or inpainting.' },
   { id: 'face-redraw', title: 'Face Redraw (Z-Image)', category: 'Image', kind: 'generate',
     inputs: [P.textIn(), P.imgIn('image', 'Portrait'), P.loraIn(), P.seedIn()], outputs: [P.imgOut()], params: [],
-    engines: [{ ...zimage('zimage-fr', 'Z-Image Turbo — face redraw (local)', [dyn('fr_detector', 'Face detector', 'bboxdetectors', 'none'), dyn('cn_patch', 'ControlNet model', 'modelpatches', 'none'), dyn('cn_pre', 'Preprocessor', 'preprocessors', 'DepthAnythingPreprocessor'), slider('cn_strength', 'Control strength', 0, 2, 0.05, 1), slider('denoise', 'Redraw strength', 0.05, 1, 0.05, 0.55), slider('fr_threshold', 'Detect threshold', 0.1, 1, 0.05, 0.5, { advanced: true }), num('fr_dilation', 'Mask dilation', 4, { advanced: true }, 0, 64, 1), slider('fr_context', 'Context around the face', 1, 4, 0.1, 1.8, { advanced: true }), num('fr_size', 'Working size px', 1024, { advanced: true }, 512, 2048, 64), num('cn_res', 'Preprocess resolution', 1024, { advanced: true }, 256, 2048, 64)]), default: true }],
+    engines: [{ ...single(zimage('zimage-fr', 'Z-Image Turbo — face redraw (local)', [dyn('fr_detector', 'Face detector', 'bboxdetectors', 'none'), dyn('cn_patch', 'ControlNet model', 'modelpatches', 'none'), dyn('cn_pre', 'Preprocessor', 'preprocessors', 'DepthAnythingPreprocessor'), slider('cn_strength', 'Control strength', 0, 2, 0.05, 1), slider('denoise', 'Redraw strength', 0.05, 1, 0.05, 0.55), slider('fr_threshold', 'Detect threshold', 0.1, 1, 0.05, 0.5, { advanced: true }), num('fr_dilation', 'Mask dilation', 4, { advanced: true }, 0, 64, 1), slider('fr_context', 'Context around the face', 1, 4, 0.1, 1.8, { advanced: true }), num('fr_size', 'Working size px', 1024, { advanced: true }, 512, 2048, 64), num('cn_res', 'Preprocess resolution', 1024, { advanced: true }, 256, 2048, 64)])), default: true }],
     description: 'Detect the face in an image and redraw only that area (with your face LoRA) using ControlNet depth, then paste it back.' },
   // node Qwen 2511 / Qwen Image 2.1 ANGLE: the same panel, each engine has its own sentence and LoRA
   { id: 'camera-angle', title: 'Camera Angle (Qwen)', category: 'Image', kind: 'generate',
     inputs: [P.imgIn('image', 'Image'), P.textIn('prompt', 'Extra prompt (optional)', true), P.loraIn(), P.seedIn()], outputs: [P.imgOut()], params: [],
-    engines: [{ ...qwen('qwen-angle', 'Qwen Image Edit 2511 — multi-angle (local)', angleParams('qwen')), default: true }, qwen21('qwen21-angle', 'Qwen Image 2.1 — multi-angle (local)', angleParams('qwen21'))],
+    engines: [{ ...single(qwen('qwen-angle', 'Qwen Image Edit 2511 — multi-angle (local)', angleParams('qwen'))), default: true }, single(qwen21('qwen21-angle', 'Qwen Image 2.1 — multi-angle (local)', angleParams('qwen21')))],
     description: 'View the same subject from another camera angle (needs a multi-angle LoRA).' },
   { id: 'inpaint', title: 'Inpaint', category: 'Image', kind: 'generate',
     inputs: [P.textIn(), P.imgIn(), P.maskIn(), P.loraIn(), P.seedIn()], outputs: [P.imgOut()], params: [],
     engines: [
-      { ...zimage('zimage', 'Z-Image Turbo (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.85)]), default: true },
-      klein('klein', 'Flux.2 Klein (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 1)]),
-      sdxl('sdxl', 'SDXL (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.85)]),
-      qwen('qwen', 'Qwen Image Edit 2511 (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.85)]),
-      moss('moss', 'Moss Image (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 1)]),
+      { ...single(zimage('zimage', 'Z-Image Turbo (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.85)])), default: true },
+      single(klein('klein', 'Flux.2 Klein (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 1)]), 'negative'),
+      single(sdxl('sdxl', 'SDXL (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.85)])),
+      single(qwen('qwen', 'Qwen Image Edit 2511 (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 0.85)])),
+      single(moss('moss', 'Moss Image (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 1)])),
     ], description: 'Repaint the white area of a mask.' },
   { id: 'outpaint', title: 'Outpaint', category: 'Image', kind: 'generate',
     inputs: [P.textIn('prompt', 'Prompt', true), P.imgIn(), P.loraIn(), P.seedIn()], outputs: [P.imgOut()], params: [],
     engines: [
-      { ...zimage('zimage', 'Z-Image Turbo (local)', [num('left', 'Left px', 0, {}, 0, 2048, 64), num('top', 'Top px', 0, {}, 0, 2048, 64), num('right', 'Right px', 256, {}, 0, 2048, 64), num('bottom', 'Bottom px', 0, {}, 0, 2048, 64)]), default: true },
-      klein('klein', 'Flux.2 Klein (local, needs KJNodes)', [num('left', 'Left px', 0, {}, 0, 2048, 64), num('top', 'Top px', 0, {}, 0, 2048, 64), num('right', 'Right px', 256, {}, 0, 2048, 64), num('bottom', 'Bottom px', 0, {}, 0, 2048, 64)]),
-      sdxl('sdxl', 'SDXL (local)', [num('left', 'Left px', 0, {}, 0, 2048, 64), num('top', 'Top px', 0, {}, 0, 2048, 64), num('right', 'Right px', 256, {}, 0, 2048, 64), num('bottom', 'Bottom px', 0, {}, 0, 2048, 64)]),
+      { ...single(zimage('zimage', 'Z-Image Turbo (local)', [num('left', 'Left px', 0, {}, 0, 2048, 64), num('top', 'Top px', 0, {}, 0, 2048, 64), num('right', 'Right px', 256, {}, 0, 2048, 64), num('bottom', 'Bottom px', 0, {}, 0, 2048, 64)]), 'auto_enhance'), default: true },
+      single(klein('klein', 'Flux.2 Klein (local, needs KJNodes)', [num('left', 'Left px', 0, {}, 0, 2048, 64), num('top', 'Top px', 0, {}, 0, 2048, 64), num('right', 'Right px', 256, {}, 0, 2048, 64), num('bottom', 'Bottom px', 0, {}, 0, 2048, 64)]), 'auto_enhance'),
+      single(sdxl('sdxl', 'SDXL (local)', [num('left', 'Left px', 0, {}, 0, 2048, 64), num('top', 'Top px', 0, {}, 0, 2048, 64), num('right', 'Right px', 256, {}, 0, 2048, 64), num('bottom', 'Bottom px', 0, {}, 0, 2048, 64)]), 'auto_enhance'),
     ], description: 'Extend the canvas around an image.' },
   { id: 'face-swap', title: 'Face Swap', category: 'Image', kind: 'generate',
     inputs: [P.textIn('prompt', 'Prompt', true), P.imgIn('image', 'Target'), P.imgIn('face', 'Face source'), P.seedIn()], outputs: [P.imgOut()], params: [],
-    engines: [{ ...klein('klein', 'Flux.2 Klein (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 1)]), default: true }],
+    engines: [{ ...single(klein('klein', 'Flux.2 Klein (local)', [slider('denoise', 'Denoise', 0.05, 1, 0.05, 1)]), 'negative', 'lora2', 'lora2_strength', 'turbo_mode'), default: true }],
     description: 'Put the face/head of the second image on the first.' },
   { id: 'remove-bg', title: 'Remove Background', category: 'Image', kind: 'generate',
     inputs: [P.imgIn()], outputs: [P.imgOut()], params: [],
@@ -310,7 +315,7 @@ export const REGISTRY: NodeDef[] = [
     engines: [
       { id: 'h3', label: 'MiniMax H3 — text / first-last frame (local)', family: 'h3', default: true, params: h3Params(false) },
       { id: 'h3-ref', label: 'MiniMax H3 — multi-reference (local)', family: 'h3', params: h3Params(true) },
-      { id: 'ltx25', label: 'LTX 2.5 (local, with audio)', family: 'ltx25', params: [sel('aspect', 'Aspect ratio', [...ASPECTS, 'auto'], '16:9'), megapixels(1), slider('seconds', 'Length (s)', 2, 20, 1, 5), toggle('chain_last', 'Several clips', true, { note: 'separate prompts with ---: start each clip from the last frame of the one before' }), toggle('stitch', 'Stitch clips into one video', true, { note: 'Joins only the --- clips of this card. To join several cards, use Video Stitch.' }), slider('steps', 'Steps', 1, 40, 1, 12, { advanced: true }), slider('cfg', 'Guidance', 0, 10, 0.1, 1, { advanced: true }), dyn('sampler', 'Sampler', 'samplers', 'euler_ancestral', { advanced: true }), dyn('scheduler', 'Scheduler', 'schedulers', 'linear_quadratic', { advanced: true }), text('stage2', 'Stage-2 sigmas', '0.85, 0.7250, 0.4219, 0.0', false, { advanced: true }), ...loras('ltx25'), toggle('auto_prompt', 'Auto Prompt', false, { note: 'Write the prompt with the LLM before generating.' }), seed] }],
+      { id: 'ltx25', label: 'LTX 2.5 (local, with audio)', family: 'ltx25', params: [sel('aspect', 'Aspect ratio', [...ASPECTS, 'auto'], '16:9'), megapixels(1), slider('seconds', 'Length (s)', 2, 20, 1, 5), toggle('chain_last', 'Several clips', true, { note: 'separate prompts with ---: start each clip from the last frame of the one before' }), toggle('stitch', 'Stitch clips into one video', true, { note: 'Joins only the --- clips of this card. To join several cards, use Video Stitch.' }), slider('steps', 'Steps', 1, 40, 1, 12, { advanced: true }), slider('cfg', 'Guidance', 0, 10, 0.1, 1, { advanced: true }), dyn('sampler', 'Sampler', 'samplers', 'euler_ancestral', { advanced: true }), dyn('scheduler', 'Scheduler', 'schedulers', 'linear_quadratic', { advanced: true }), text('stage2', 'Stage-2 sigmas', '0.85, 0.7250, 0.4219, 0.0', false, { advanced: true }), ...loras('ltx25', false), toggle('auto_prompt', 'Auto Prompt', false, { note: 'Write the prompt with the LLM before generating.' }), seed] }],
     description: 'Text → video, or first/last frame → video (LTX 2.5). LTX 2.5 or MiniMax H3. Other models: ComfyUI Workflow node.' },
 
   // ============================================================ Edit (runs in the browser)
@@ -343,7 +348,7 @@ export const REGISTRY: NodeDef[] = [
   // ---------------------------------------------------------------- cards (small settings blocks you wire in)
   { id: 'lora-card', title: 'LoRA', category: 'Cards', kind: 'source',
     inputs: [{ id: 'lora_in', label: 'More LoRAs', type: 'lora', optional: true, multi: true }], outputs: [{ id: 'lora', label: 'LoRA', type: 'lora' }],
-    params: [dyn('lora', 'LoRA', 'loras:all', 'none'), slider('strength', 'Strength', -2, 2, 0.05, 1)],
+    params: [dyn('lora', 'LoRA', 'loras:all', 'none'), slider('strength', 'Strength', 0, 2, 0.05, 1)],
     description: 'One LoRA. Wire it into any image or video node — chain several cards to stack LoRAs.' },
   { id: 'h3-turbo', title: 'H3 Turbo · 7+1', category: 'Cards', kind: 'source', inputs: [], outputs: [{ id: 'card', label: 'Turbo', type: 'pipe' }],
     params: [
@@ -408,7 +413,7 @@ export const REGISTRY: NodeDef[] = [
     const vin = [{ id: 'video', label: 'Video', type: 'video' as const }], vout = [{ id: 'video', label: 'Video', type: 'video' as const }];
     const withPrompt = (n: NodeDef): NodeDef => ({ ...n, inputs: [...n.inputs, P.textIn('prompt', 'Prompt (Latent Upscale / LTX 2.5 Upscale)', true), P.loraIn()] });
     const pp = (id: string, title: string, params: ParamDef[], description: string, engines?: EngineDef[]): NodeDef =>
-      ({ id, title, category: 'Postprocess', kind: 'generate', inputs: vin, outputs: vout, params: engines ? params : [...params, fpsParam, previewParam], engines: engines?.map((e) => ({ ...e, params: [...(e.params ?? []), fpsParam, previewParam] })), description });
+      ({ id, title, category: 'Postprocess', kind: 'generate', inputs: vin, outputs: vout, params: engines ? params : [...params, fpsParam, previewParam], engines: engines?.map((e) => ({ ...e, params: [...(e.params ?? []), ...(e.id === 'h3lat' || e.id === 'ltx' ? [] : [fpsParam]), previewParam] })), description });
     const rtxP = (pre: string, whenOk: (p: Record<string, any>) => boolean = () => true): ParamDef[] => [
       sel(`${pre}mode`, 'Size by', ['scale', 'short', 'long', 'wh'], 'scale', { when: whenOk }),
       slider(`${pre}scale`, 'Scale', 1, 4, 0.25, 2, { when: (p) => whenOk(p) && p[`${pre}mode`] === 'scale' }),
@@ -436,15 +441,15 @@ export const REGISTRY: NodeDef[] = [
           num('h3_chunk_rows', 'Activation chunk rows', 2048, { advanced: true }, 256, 16384, 256), toggle('h3_split', 'Split mode (long clips)', false, { note: 'cut a long clip into pieces, upscale each on its own queue turn, then join them' }), { id: 'h3_split_mode', label: 'Split mode', control: { kind: 'select', options: ['seconds', 'count'], labels: { seconds: 'By seconds', count: 'By count' } }, default: 'seconds', when: (p) => !!p.h3_split }, num('h3_split_sec', 'Seconds per piece (0 = whole clip)', 5, { when: (p) => !!p.h3_split && p.h3_split_mode !== 'count' }, 0, 600, 1), num('h3_split_cnt', 'Piece count (1 = whole clip)', 2, { when: (p) => !!p.h3_split && p.h3_split_mode === 'count' }, 1, 40, 1), toggle('h3_audio', 'The clip has sound', true, { note: 'carry it into the result', advanced: true }), seed] },
         { id: 'flashvsr', label: 'FlashVSR', family: 'post', default: true, params: [
           sel('fv_model', 'Model', ['FlashVSR-v1.1', 'FlashVSR'], 'FlashVSR-v1.1'), sel('fv_mode', 'Mode', ['tiny', 'tiny-long', 'full'], 'tiny'), slider('fv_scale', 'Scale', 2, 4, 1, 2), toggle('fv_color', 'Colour fix', true),
-          num('fv_tile', 'Tile size', 384, { advanced: true }, 64, 2048, 32), num('fv_overlap', 'Tile overlap', 32, { advanced: true }, 0, 512, 8), num('fv_seed', 'Seed', 42, { advanced: true }),
+          num('fv_tile', 'Tile size', 384, { advanced: true }, 64, 2048, 32), num('fv_overlap', 'Tile overlap', 32, { advanced: true }, 0, 512, 8), num('fv_seed', 'Seed', 42, { advanced: true }, 0),
           toggle('two_pass', '2nd pass with RTX VSR', false), ...rtxP('p2_', (p) => !!p.two_pass)] },
         { id: 'recavsr', label: 'ReCaVSR', family: 'post', params: [
           dyn('rc_transformer', 'Transformer (models/recavsr; none = the first one found)', 'recavsr', 'none'), slider('rc_scale', 'Scale (×)', 0.5, 8, 0.25, 2), sel('rc_color', 'Color fix', ['none', 'adain', 'wavelet'], 'wavelet'),
           sel('rc_decoder', 'Decoder', ['flashdecoder', 'vae'], 'flashdecoder'), dyn('rc_vae', 'Wan 2.2 VAE (only for Decoder = vae)', 'vaes', 'none', { when: (p) => p.rc_decoder === 'vae' }),
           sel('rc_kernels', 'Kernels', ['fast', 'exact'], 'fast', { advanced: true }), sel('rc_encoder', 'Encoder', ['auto', 'hevc nvenc', 'h264 nvenc', 'h264'], 'auto', { advanced: true }),
-          toggle('rc_kv', 'KV offload', false, { advanced: true }), num('rc_seed', 'Seed', 42, { advanced: true }), toggle('two_pass', '2nd pass with RTX VSR', false), ...rtxP('p2_', (p) => !!p.two_pass)] },
+          toggle('rc_kv', 'KV offload', false, { advanced: true }), num('rc_seed', 'Seed', 42, { advanced: true }, 0), toggle('two_pass', '2nd pass with RTX VSR', false), ...rtxP('p2_', (p) => !!p.two_pass)] },
         { id: 'relayvsr', label: 'RelayVSR', family: 'post', params: [
-          dyn('rl_unet', 'RelayVSR UNET (none = the x2 model)', 'relayvsr_unets', 'none'), dyn('rl_vae', 'RelayVSR VAE (the same x as the UNET; none = the x2 VAE)', 'relayvsr_vaes', 'none'), num('rl_seed', 'Seed', 42, { advanced: true }),
+          dyn('rl_unet', 'RelayVSR UNET (none = the x2 model)', 'relayvsr_unets', 'none'), dyn('rl_vae', 'RelayVSR VAE (the same x as the UNET; none = the x2 VAE)', 'relayvsr_vaes', 'none'), num('rl_seed', 'Seed', 42, { advanced: true }, 0),
           toggle('two_pass', '2nd pass with RTX VSR', false), ...rtxP('p2_', (p) => !!p.two_pass)] },
         { id: 'taomate', label: 'TaoMate-RefVSR', family: 'post', params: [
           num('tao_scale', 'Scale (×)', 2, { help: 'Output size = input size × scale (2–4). 2× of a 0.5 MP clip is what a 16GB card can do for 10 seconds.' }, 2, 4, 1),

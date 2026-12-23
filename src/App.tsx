@@ -4,7 +4,7 @@ import { openKeyBox, RhKeyBox, useKeyWarning } from './ui/rhKey';
 import { useRh } from './backend/rh';
 import { tidyCanvas } from './backend/liveCanvas';
 import { useReactFlow, useViewport } from '@xyflow/react';
-import { useGraph, restoreAutosave, hasUnsavedAutosave, startAutosave, type PanelId } from './store/graph';
+import { useGraph, restoreAutosave, hasUnsavedAutosave, startAutosave, writeAutosave, type PanelId } from './store/graph';
 import { Flow } from './canvas/Flow';
 import { NodeMenu } from './canvas/NodeMenu';
 import { Viewer } from './canvas/Viewer';
@@ -244,7 +244,7 @@ export function App() {
       if (restored) void resumeInflight();
     });
     void loadServerSettings();
-    const t = setInterval(() => { const g = useGraph.getState(); if (g.nodes.some((n) => n.defId.startsWith('host:'))) { try { localStorage.setItem('canvers.autosave.v1', JSON.stringify(g.toProject())); } catch { /* quota */ } } }, 4000);
+    const t = setInterval(() => { const g = useGraph.getState(); if (g.nodes.some((n) => n.defId.startsWith('host:'))) { writeAutosave(); } }, 4000);
     return () => clearInterval(t);
   }, []);
 

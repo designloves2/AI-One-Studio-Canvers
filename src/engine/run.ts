@@ -29,10 +29,10 @@ import { buildMusicGraph } from '../backend/music';
 import { buildLtxGraph, ltxSize } from '../backend/ltx';
 import { applyGrain } from '../backend/grain';
 import { addImagePreview, previewFor, type PreviewCfg } from '../backend/preview';
-import { buildH3Graph, h3Size, h3Frames, pickChainFrame, copyToInput, clipLastFrame, stitchClips, ONE_TAKE_OVERLAP_FRAMES, ONE_TAKE_OVERLAP_SEC } from '../backend/h3';
+import { buildH3Graph, h3Frames, pickChainFrame, copyToInput, clipLastFrame, stitchClips, ONE_TAKE_OVERLAP_FRAMES, ONE_TAKE_OVERLAP_SEC } from '../backend/h3';
 import { parseWorkflow, setField, VIDEO_EXT } from '../backend/workflow';
 import { useSettings } from '../store/settings';
-import { textAsset, num, str, need } from './util';
+import { textAsset, num, str, need, noteSeed } from './util';
 import { EXTRA_RUNNERS, cardLoras, codecFor, h3Cards, h3Opt } from './more';
 import { downstreamImages, enhanceWithImages } from '../backend/refEnhance';
 import { styleOf, formatFor, NO_AESTHETIC } from '../backend/promptStyle';
@@ -63,6 +63,8 @@ export interface Ctx {
   progress(pct: number, label?: string): void;
   preview(dataUrl: string): void;
   signal?: AbortSignal;
+  /** the seed this run used (noteSeed) */
+  usedSeed?: number;
 }
 
 
@@ -151,6 +153,7 @@ export async function executeGraph(g: GraphLike, targetId: string, hooks: Hooks,
       if (def.kind === 'generate' && !isCloud() && backendOf(node.params[BACKEND_PARAM]) === 'rh' && !engineLocal(engineFor(def, node.engineId)?.id, true)) rhRuns.add(signal); else rhRuns.delete(signal);
       if (isH3Card(def.id, node.engineId) && node.params[GPU_PARAM] === 'plus' && backendOf(node.params[BACKEND_PARAM]) === 'rh') rhPlus.add(signal); else rhPlus.delete(signal);
       const assets = await RUNNERS[def.id]?.(ctx) ?? [];
+      if (ctx.usedSeed !== undefined) for (const a of assets) if (a.type !== 'text' && a.meta?.seed === undefined) a.meta = { ...a.meta, seed: ctx.usedSeed };
       local.set(node.id, assets.length || def.kind === 'generate' ? assets : node.results);
       if (cacheKey) editCache.set(node.id, { key: cacheKey, assets });
       if (heavy || def.kind === 'edit' || def.kind === 'source') hooks.done?.(node.id, assets, heavy ? 'append' : 'replace');
@@ -220,7 +223,8 @@ const KD_CLOUD_MODEL = 'kandinsky_image_sr_2.0_int8_convrot.safetensors', KD_VAE
 /** node v1.92.0 UPSCALE tab (web/upscale/studio_upscale.js): the same graphs, save prefix, saved settings and error texts */
 async function upscaleTab(c: Ctx, src: Asset): Promise<Asset[]> {
   const p = c.p; const method = c.engineId === 'vosr' || c.engineId === 'seedvr2' ? c.engineId : 'kandinsky';
-  const si = c.inputs('seed_in')[0]; const seed = (si ? num(si.text, 42) : num(p.seed, 42)) % 4294967295;
+  const si = c.inputs('seed_in')[0]; const sv = si ? num(si.text, 42) : num(p.seed, 42);
+  const seed = noteSeed(c, sv < 0 ? Math.floor(Math.random() * 4294967295) : sv % 4294967295);
   let graph: (file: string) => Record<string, any>; let set: Record<string, unknown>;
   const save = { class_type: 'SaveImage', inputs: { images: ['UP:run', 0], filename_prefix: 'one_upscale/UP' } };
   const load = (file: string) => ({ class_type: 'LoadImage', inputs: { image: file } });
@@ -287,7 +291,7 @@ async function ideogramRun(c: Ctx, mode: 't2i' | 'edit'): Promise<Asset[]> {
   const p = c.p;
   const seedIn = c.inputs('seed_in')[0];
   const seedParam = seedIn ? num(seedIn.text, -1) : num(p.seed, -1);
-  const seed = seedParam < 0 ? Math.floor(Math.random() * 1e15) : seedParam;
+  const seed = noteSeed(c, seedParam < 0 ? Math.floor(Math.random() * 1e15) : seedParam);
   const imgs = c.inputs('image');
   if (mode === 'edit' && !imgs.length) throw new Error('No source image uploaded for EDIT.');
   const files: string[] = [];
@@ -339,7 +343,7 @@ function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
     const settings = useSettings.getState();
     const seedIn = c.inputs('seed_in')[0];
     const seedParam = seedIn ? num(seedIn.text, -1) : num(p.seed, -1);
-    const seed = seedParam < 0 ? Math.floor(Math.random() * 2 ** 40) : seedParam;
+    const seed = m === 'removebg' ? 0 : noteSeed(c, seedParam < 0 ? Math.floor(Math.random() * 2 ** 40) : seedParam);
 
     const imgs = m === 'regionedit' ? [...c.inputs('image'), ...c.inputs('image_b')] : c.inputs('image');
     const refs = m === 'faceswap' ? [...imgs, ...c.inputs('face')] : imgs;
@@ -383,7 +387,7 @@ function imageRunner(mode: (c: Ctx) => ImageMode): Runner {
       seed, denoise: num(p.denoise, 1), batch: Math.max(1, num(p.batch, 1)),
       images: inputFiles, mask: maskFile,
       pad: { left: num(p.left), top: num(p.top), right: num(p.right), bottom: num(p.bottom) },
-      loras: [...(isAngle ? [angleLora] : []), ...turbo, lora('lora1', 'lora1_strength'), lora('lora2', 'lora2_strength'), ...cardLoras(c)],
+      loras: m === 'faceswap' ? [lora('lora1', 'lora1_strength')] : [...(isAngle ? [angleLora] : []), ...turbo, lora('lora1', 'lora1_strength'), lora('lora2', 'lora2_strength'), ...cardLoras(c)],
       models: settings.models[family], saveSubfolder: settings.saveSubfolder,
       bgModel: str(p.bg_model),
       control: { preprocessor: str(p.cn_pre, 'DepthAnythingPreprocessor'), resolution: num(p.cn_res, 1024), strength: num(p.cn_strength, 1), patch: str(p.cn_patch, 'none') },
@@ -464,8 +468,6 @@ export function enhanceInstruction(purpose: string, style: string, english = tru
   ].filter(Boolean).join('\n');
 }
 
-const enhanceSystem = (c: Ctx) => enhanceInstruction(str(c.p.purpose), str(c.p.style), !!c.p.english);
-
 const TASKS: Record<string, string> = {
   'Plain description': 'Describe the image plainly and accurately in a few sentences.',
   'Generation prompt': 'Write a detailed text-to-image prompt that would recreate this image.',
@@ -527,7 +529,7 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
   let assetRef = assetCard?.kind === 'assetlib' ? { project: assetCard.project as string | undefined, ids: (assetCard.ids ?? []) as string[] } : undefined;
   const ref = c.engineId === 'h3-ref' || !!assetRef;
   const si = c.inputs('seed_in')[0]; const sv = si ? num(si.text, -1) : num(p.seed, -1);
-  const seed0 = typeof resume?.seed0 === 'number' ? resume.seed0 : sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv;
+  const seed0 = noteSeed(c, typeof resume?.seed0 === 'number' ? resume.seed0 : sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv);
   const settings = useSettings.getState();
   let imgs = c.inputs('image'); const lastA = c.inputs('last')[0];
   const tempImages: Record<string, Asset> = {};   // temporary library id -> the plain image it stands for (described for the prompt writer)
@@ -573,8 +575,9 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
     if (cards.refmod) { cards.refmod = undefined; left.push('RefMod'); }
     if (cards.cont?.mode === 'latent') { cards.cont = { ...cards.cont, mode: 'lastframe' }; left.push('One-Take'); }
   }
-  let size: { width: number; height: number } | undefined;
-  if (str(p.aspect) === 'auto' && imgs[0]) { const bm = await loadBitmap(imgs[0]); size = h3Size(`${bm.width}:${bm.height}`, num(p.megapixels, 0.9)); }
+  // auto = the first picture's own ratio; the graph builder makes the size(s) from it (Split Sigma: start and final size from the same ratio)
+  let aspect = str(p.aspect, '16:9');
+  if (aspect === 'auto') { aspect = '16:9'; if (imgs[0]) { const bm = await loadBitmap(imgs[0]); aspect = `${bm.width}:${bm.height}`; } }
   const refFiles: string[] = []; if (ref) for (const a of imgs.slice(0, 9)) refFiles.push(await ensureInput(a));
   let first = !ref && imgs[0] ? await ensureInput(imgs[0]) : undefined;
   const lastFile = !ref && lastA ? await ensureInput(lastA) : undefined;
@@ -621,13 +624,13 @@ async function runH3Core(c: Ctx, temp: number[]): Promise<Asset[]> {
     const checkpoint = continuity === 'onetake' ? `canvers_${runId}_${i}` : undefined;
     const mode = ref ? 'reference' : (first || (i === prompts.length - 1 && lastFile) ? 'firstlast' : 't2v');
     const built = await buildH3Graph({
-      mode, prompt: prompts[i], seconds, aspect: str(p.aspect, '16:9'), megapixels: num(p.megapixels, 0.9),
+      mode, prompt: prompts[i], seconds, aspect, megapixels: num(p.megapixels, 0.9),
       first: first, last: i === prompts.length - 1 ? lastFile : undefined, refs: refFiles,
       seed: seed0 + i, steps: num(p.steps, 20), sampler: str(p.sampler, 'er_sde'), scheduler: str(p.scheduler, 'simple'),
       loras: [lora('lora1', 'lora1_strength'), lora('lora2', 'lora2_strength'), ...cardLoras(c)].filter((l) => l.name && l.name !== 'none'),
       assetRef,
       opt: { ...opt, audioLock: lockFile ? { file: lockFile, startSec: i * (h3Frames(seconds) / 24), mode: str(cards.lock.mode, 'lock'), strength: num(cards.lock.strength, 0.5), fit: str(cards.lock.fit, 'pad_silence') } : undefined },
-      models: settings.video, saveSubfolder: settings.saveSubfolder, size, upscaleModel: str(p.upscale_model, 'none'),
+      models: settings.video, saveSubfolder: settings.saveSubfolder, upscaleModel: str(p.upscale_model, 'none'),
       clipIndex: i + startAt, prevCheckpoint, checkpoint, saveLastFrame: continuity === 'lastframe' && i < prompts.length - 1, stem: 'MMH3', preview: pvCfg,
     });
     if (askPoints) {   // a job only this computer can run costs no points: ask only when it goes to RunningHub
@@ -684,7 +687,7 @@ async function runLtx(c: Ctx): Promise<Asset[]> {
 async function runLtxCore(c: Ctx): Promise<Asset[]> {
   const resume = takeResume(c.node.id) as Record<string, any> | undefined;   // set when the page was reloaded in the middle of this run
   const p = c.p; const si = c.inputs('seed_in')[0]; const sv = si ? num(si.text, -1) : num(p.seed, -1);
-  const seed0 = typeof resume?.seed0 === 'number' ? resume.seed0 : sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv;
+  const seed0 = noteSeed(c, typeof resume?.seed0 === 'number' ? resume.seed0 : sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv);
   const settings = useSettings.getState();
   const first = c.inputs('image')[0], last = c.inputs('last')[0];
   const seconds = num(p.seconds, 5);
@@ -852,7 +855,7 @@ const RUNNERS: Record<string, Runner> = {
     const graph = await buildMusicGraph({
       engine: (c.engineId === 'minimax' ? 'minimax' : c.engineId === 'yue2' ? 'yue2' : 'acestep') as 'minimax',
       melodyAbc: c.text('melody') || undefined, coverAudio: c.inputs('cover')[0] ? await ensureInput(c.inputs('cover')[0]) : undefined, temperature: num(p.temperature, 1), topP: num(p.top_p, 0.95), topK: num(p.top_k, 100), repetition: num(p.repetition, 1.2), caption: c.text('prompt'), lyrics: c.text('lyrics'),
-      seconds: num(p.seconds, 60), seed: sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv, bpm: num(p.bpm, 120), keyscale: str(p.keyscale, 'A minor'),
+      seconds: num(p.seconds, 60), seed: noteSeed(c, sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv), bpm: num(p.bpm, 120), keyscale: str(p.keyscale, 'A minor'),
       timesignature: str(p.timesignature, '4'), language: str(p.language, 'en'), format: str(p.format, 'flac') as 'flac', stageSteps: stages, cfg: num(p.cfg, 1),
       models: useSettings.getState().music, saveSubfolder: useSettings.getState().saveSubfolder,
     });
@@ -872,7 +875,7 @@ const RUNNERS: Record<string, Runner> = {
     if (vid && str(c.p.video_target)) setField(g, str(c.p.video_target), await ensureInput(vid));
     if (str(c.p.seed_target)) {
       const si = c.inputs('seed_in')[0]; const sv = si ? num(si.text, -1) : num(c.p.seed, -1);
-      setField(g, str(c.p.seed_target), sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv);
+      setField(g, str(c.p.seed_target), noteSeed(c, sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv));
     }
     return runGraph(c, g);
   },

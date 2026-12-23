@@ -8,7 +8,7 @@ import { withCamera } from '../backend/camera';
 import { migrateTiledParams } from '../backend/tiledMigrate';
 import type { Asset, Primitive } from '../types';
 import type { Ctx } from './run';
-import { assetFromFile, ensureInput, fetchBlob, runPrompt, uploadToInput, viewUrl } from '../backend/comfy';
+import { assetFromFile, clearPlan, ensureInput, fetchBlob, recoverPrompt, runPrompt, takeResume, uploadToInput, viewUrl, writePlan, type RunOptions } from '../backend/comfy';
 import { getJson } from '../backend/http';
 import { DEFAULT_OPT, ONE_TAKE_OVERLAP_SEC, copyToInput, type H3Options } from '../backend/h3';
 import { buildPostGraph, type PostStep, type RecaVsrParams, type RelayVsrParams, type RtxSize, type TaoMateParams } from '../backend/post';
@@ -31,7 +31,7 @@ import { CHARSHEET_PROMPT, CHARSHEET_DEFAULT_FRAMES, buildSheetGridGraph, buildS
 import { libFile, listAssets, resolveRefs, type LibAsset } from '../backend/assetlib';
 import { useSettings } from '../store/settings';
 import { runH3Lat, runLtxUpscale } from './ppLat';
-import { need, num, str, textAsset } from './util';
+import { need, noteSeed, num, str, textAsset } from './util';
 import { notify } from '../ui/dialog';
 import { uid } from '../backend/comfy';
 
@@ -161,18 +161,51 @@ const outFile = (raw: Record<string, any>, node: string) => {
   return { filename: f.filename as string, subfolder: (f.subfolder ?? '') as string, type: (f.type ?? 'output') as 'output' };
 };
 
+type OutFile = ReturnType<typeof outFile>;
+/**
+ * A card that sends several jobs one after another: after a reload the finished ones are not made again and the one in flight is followed
+ * (the same plan as the H3 clips). `jobs.run(i, …)` = job number i; the plan is removed when the card ends, also on Stop or an error.
+ */
+async function inJobs(c: Ctx, kind: string, body: (jobs: { seed?: number; keep(seed: number): void; run(i: number, g: { graph: Record<string, unknown>; save: string }, opts: RunOptions): Promise<OutFile> }) => Promise<Asset[]>): Promise<Asset[]> {
+  const r = takeResume(c.node.id); const old = r?.kind === kind ? r : undefined;
+  const done = (old?.done ?? []) as OutFile[]; let seed = old?.seed as number | undefined; let follow = old?.promptId ?? '';
+  const save = (promptId?: string) => writePlan(c.node.id, { kind, seed, done, promptId });
+  try {
+    return await body({
+      seed, keep: (s) => { seed = s; },
+      run: async (i, g, opts) => {
+        if (done[i]) return done[i];
+        if (c.signal?.aborted) throw new Error('cancelled');
+        let attach: string | undefined;
+        if (follow) { const p = await recoverPrompt(follow); if (p === 'failed') throw new Error(`step ${i + 1} failed while the page was closed`); attach = p === null ? undefined : follow; follow = ''; }
+        save(attach);
+        const res = await runPrompt(g.graph, { signal: c.signal, ...opts, attach, onQueued: (id) => save(id) });
+        done[i] = outFile(res.raw, g.save); save();
+        return done[i];
+      },
+    });
+  } finally { clearPlan(c.node.id); }
+}
+
+/** a finished clip that went through postprocessing keeps what the clip was made with; not the 7+1 switch or the latent of the clip before */
+function postMeta(v: Asset, seed?: number): Record<string, unknown> {
+  const { hiresFinish: _h, checkpoint: _c, postSeed: _s, ...own } = (v.meta ?? {}) as Record<string, unknown>;
+  return { ...own, postProcess: true, ...(seed === undefined ? {} : { postSeed: seed }) };
+}
+const videoOf = (f: OutFile, meta: Record<string, unknown>): Asset => ({ ...assetFromFile(f, 'video', 'video'), meta });
+
 const rtxOf = (p: Record<string, any>, pre: string): RtxSize => ({
   mode: str(p[`${pre}mode`], 'scale'), scale: num(p[`${pre}scale`], 2), short: num(p[`${pre}short`], 1080), long: num(p[`${pre}long`], 1920),
   w: num(p[`${pre}w`], 1920), h: num(p[`${pre}h`], 1080), anchor: str(p[`${pre}anchor`], 'center'), quality: str(p[`${pre}quality`], 'ULTRA'),
 });
 
-function post(stepOf: (c: Ctx, size: { w: number; h: number }) => PostStep): Runner {
+function post(stepOf: (c: Ctx, size: { w: number; h: number }) => PostStep, seed?: number): Runner {
   return async (c) => {
     const v = need(c.inputs('video')[0], 'Video');
     c.progress(2, 'uploading video…');
     const file = await ensureInput(v);
     const size = await videoSize(v.url);
-    const step = stepOf(c, size);
+    const step = stepOf(c, size); const meta = postMeta(v, seed);
     const tao = step.kind === 'upscale' && step.method === 'taomate' ? step.taomate : undefined;
     const info = isCloud() ? null : await videoInfo(file).catch(() => null);   // the file's own frame count, size and rate (the browser's guess of the rate can be wrong in a hidden page)
     const fps = num(c.p.fps, 0) > 0 ? num(c.p.fps, 24) : (Number(info?.fps) > 0 ? Number(info!.fps) : (await videoFps(v.url)) ?? 24);
@@ -204,27 +237,29 @@ function post(stepOf: (c: Ctx, size: { w: number; h: number }) => PostStep): Run
     }
     if (!pieces) {
       const g = await buildPostGraph({ fps, cap, file, step, folder, stem: 'canvers' });
-      const res = await runPrompt(g.graph, { onProgress: tao ? (pct, l) => c.progress(pct, l ? `TaoMate-RefVSR ${l}` : l) : c.progress, signal: c.signal });
-      return [assetFromFile(outFile(res.raw, g.save), 'video', 'video')];
+      const res = await runPrompt(g.graph, { onProgress: tao ? (pct, l) => c.progress(pct, l ? `TaoMate-RefVSR ${l}` : l) : c.progress, signal: c.signal, meta });
+      return [videoOf(outFile(res.raw, g.save), meta)];
     }
+    const list = pieces;
+    return inJobs(c, `post:${step.kind}:${list.length}`, async (jobs) => {
     const parts: { filename: string; subfolder: string }[] = [];
-    for (const [i, pc] of pieces.entries()) {
-      const label = `piece ${i + 1}/${pieces.length}`;
-      c.progress(Math.round((i / pieces.length) * 100), label);
+    for (const [i, pc] of list.entries()) {
+      const label = `piece ${i + 1}/${list.length}`;
+      c.progress(Math.round((i / list.length) * 100), label);
       const g = await buildPostGraph({ fps, skip: pc.skip, cap: pc.cap, file, step, folder, stem: `canvers_c${String(i).padStart(3, '0')}` });
-      const res = await runPrompt(g.graph, { onProgress: (pct, l) => c.progress(Math.round(((i + pct / 100) / pieces!.length) * 100), `${label}${l ? ` · ${l}` : ''}`), signal: c.signal });
-      const f = outFile(res.raw, g.save); parts.push({ filename: f.filename, subfolder: f.subfolder });
+      const f = await jobs.run(i, g, { onProgress: (pct, l) => c.progress(Math.round(((i + pct / 100) / list.length) * 100), `${label}${l ? ` · ${l}` : ''}`) }); parts.push({ filename: f.filename, subfolder: f.subfolder });
     }
     c.progress(99, 'joining the pieces…');
     // pieces keep their own sound and are stream-copied (the source sound would go through -shortest and lose the last frame or two); trim 0, no overlap
     const st = await stitchClips(parts, `${folder}/canvers_${step.kind}`, undefined, undefined, 0);
     if (!st.ok || !st.filename) throw new Error(`stitch failed: ${st.error ?? 'unknown'}`);
     for (const q of parts) { try { await deleteOutput(q.filename, q.subfolder); } catch { /* scratch */ } }
-    return [assetFromFile({ filename: st.filename, subfolder: st.subfolder ?? '', type: 'output' }, 'video', 'video')];
+    return [videoOf({ filename: st.filename, subfolder: st.subfolder ?? '', type: 'output' }, meta)];
+    });
   };
 }
 
-const withLegacySeed = (c: Ctx) => { const si = c.inputs('seed_in')[0]; const sv = si ? num(si.text, -1) : num(c.p.seed, -1); return sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv; };
+const withLegacySeed = (c: Ctx) => { const si = c.inputs('seed_in')[0]; const sv = si ? num(si.text, -1) : num(c.p.seed, -1); return noteSeed(c, sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv); };
 
 /** a ReCaVSR / RelayVSR file left on "none" uses the first one found (RelayVSR: the x2 pair - the x4 pair is too big for a 16GB card) */
 async function firstOf(source: string, now: Primitive | undefined, prefer?: RegExp): Promise<string> {
@@ -245,14 +280,16 @@ async function taoParams(c: Ctx): Promise<TaoMateParams> {
 }
 const ppUpscale: Runner = async (c) => {
   const p = c.p; const method = (c.engineId ?? 'flashvsr') as 'flashvsr' | 'recavsr' | 'relayvsr' | 'taomate' | 'rtx' | 'model';
+  const seedAt = (k: string) => Math.max(0, Math.round(num(p[k], 42)));   // One Studio: 42 by default, never below 0
+  const seedKey = ({ flashvsr: 'fv_seed', recavsr: 'rc_seed', relayvsr: 'rl_seed', taomate: 'tao_seed' } as Record<string, string>)[method];
   let recavsr: RecaVsrParams | undefined, relayvsr: RelayVsrParams | undefined;
   const taomate = method === 'taomate' ? await taoParams(c) : undefined;
-  if (method === 'recavsr') recavsr = { transformer: await firstOf('recavsr', p.rc_transformer, /int8/i), vae: str(p.rc_vae, 'none') === 'none' ? (await loadOptions('vaes')).find((x) => /wan2?\.?2.*vae/i.test(x)) : str(p.rc_vae), scale: num(p.rc_scale, 2), colorFix: str(p.rc_color, 'wavelet'), seed: num(p.rc_seed, 42), decoder: str(p.rc_decoder, 'flashdecoder'), kernels: str(p.rc_kernels, 'fast'), kvOffload: !!p.rc_kv, encoder: str(p.rc_encoder, 'auto') };
-  if (method === 'relayvsr') relayvsr = { unet: await firstOf('relayvsr_unets', p.rl_unet, /x2/i), vae: await firstOf('relayvsr_vaes', p.rl_vae, /x2/i), seed: Math.max(0, Math.round(num(p.rl_seed, 42))) };
+  if (method === 'recavsr') recavsr = { transformer: await firstOf('recavsr', p.rc_transformer, /int8/i), vae: str(p.rc_vae, 'none') === 'none' ? (await loadOptions('vaes')).find((x) => /wan2?\.?2.*vae/i.test(x)) : str(p.rc_vae), scale: num(p.rc_scale, 2), colorFix: str(p.rc_color, 'wavelet'), seed: seedAt('rc_seed'), decoder: str(p.rc_decoder, 'flashdecoder'), kernels: str(p.rc_kernels, 'fast'), kvOffload: !!p.rc_kv, encoder: str(p.rc_encoder, 'auto') };
+  if (method === 'relayvsr') relayvsr = { unet: await firstOf('relayvsr_unets', p.rl_unet, /x2/i), vae: await firstOf('relayvsr_vaes', p.rl_vae, /x2/i), seed: seedAt('rl_seed') };
   if (method === 'relayvsr' && /x4/i.test(relayvsr!.unet)) c.progress(1, 'RelayVSR x4 is very heavy — on a 16GB card use the x2 pair');
   return post((_cc, s) => ({ kind: 'upscale', method, srcW: s.w, srcH: s.h, recavsr, relayvsr, taomate,
-      flashvsr: { model: str(p.fv_model, 'FlashVSR-v1.1'), mode: str(p.fv_mode, 'tiny'), scale: num(p.fv_scale, 2), colorFix: p.fv_color !== false, tileSize: num(p.fv_tile, 384), tileOverlap: num(p.fv_overlap, 32), seed: num(p.fv_seed, 42) },
-      rtx: rtxOf(p, 'rtx_'), modelName: str(p.model_name, 'none'), twoPass: !!p.two_pass, pass2: rtxOf(p, 'p2_') }))(c);
+      flashvsr: { model: str(p.fv_model, 'FlashVSR-v1.1'), mode: str(p.fv_mode, 'tiny'), scale: num(p.fv_scale, 2), colorFix: p.fv_color !== false, tileSize: num(p.fv_tile, 384), tileOverlap: num(p.fv_overlap, 32), seed: seedAt('fv_seed') },
+      rtx: rtxOf(p, 'rtx_'), modelName: str(p.model_name, 'none'), twoPass: !!p.two_pass, pass2: rtxOf(p, 'p2_') }), seedKey ? seedAt(seedKey) : undefined)(c);
 };
 
 export const EXTRA_RUNNERS: Record<string, Runner> = {
@@ -446,13 +483,15 @@ export const EXTRA_RUNNERS: Record<string, Runner> = {
     const file = await ensureInput(v);
     const refs: string[] = []; for (const a of c.inputs('image').slice(0, 9)) refs.push(await ensureInput(a));
     const cards = h3Cards(c);
-    const seed = withLegacySeed(c);
     // several faces picked in one shot = refine them one after another, each pass on the previous result
     const picks = str(p.picks).split(',').map((x) => x.trim()).filter(Boolean);
     if (p.select === 'manual' && p.pick_mode === 'xy' && !parsePoint(p.picks)) throw new Error('Press "Pick faces" on the card and click the face first');
     const passes = p.select === 'manual' && p.pick_mode === 'chain' && picks.length > 1 ? picks : [str(p.picks)];
     const range = frRange(p);
-    let cur = file; let out: ReturnType<typeof outFile> | undefined;
+    return inJobs(c, `face:${passes.length}`, async (jobs) => {
+    const seed = jobs.seed === undefined ? withLegacySeed(c) : noteSeed(c, jobs.seed); jobs.keep(seed);
+    const meta = { ...postMeta(v, seed), seed };
+    let cur = file; let out: OutFile | undefined;
     for (let i = 0; i < passes.length; i++) {
       const g = await buildFaceRefineGraph({
         ...(i ? {} : range),   // later passes work on the already cut result
@@ -463,38 +502,38 @@ export const EXTRA_RUNNERS: Record<string, Runner> = {
         denoise: num(p.denoise, 0.3),
         steps: num(p.steps, 8), sampler: str(p.sampler, 'euler'), scheduler: str(p.scheduler, 'simple'),
         paste: str(p.paste, 'face_only'), blend: num(p.blend, 1), undetected: str(p.undetected, 'fade_out'),
-        opt: await h3Opt(cards), loras: cardLoras(c), models: s.video, seed: seed + i, saveSubfolder: s.saveSubfolder, stem: 'MMH3',
+        opt: await h3Opt(cards, true), loras: cardLoras(c), models: s.video, seed: seed + i, saveSubfolder: s.saveSubfolder, stem: 'MMH3',
       });
-      const res = await runPrompt(g.graph, { onProgress: (pct, l) => c.progress(Math.round((i + pct / 100) / passes.length * 100), `face ${i + 1}/${passes.length} ${l ?? ''}`), signal: c.signal });
-      out = outFile(res.raw, g.save);
+      out = await jobs.run(i, g, { onProgress: (pct, l) => c.progress(Math.round((i + pct / 100) / passes.length * 100), `face ${i + 1}/${passes.length} ${l ?? ''}`), meta });
       if (i < passes.length - 1) cur = (await copyToInput(out)).filename;
     }
     if (range.skip || range.cap) {
       c.progress(99, 'joining with the source…');
       const r = await spliceBack(file, { filename: out!.filename, subfolder: out!.subfolder }, range.skip, range.cap).catch((e) => ({ ok: false, error: (e as Error).message, skipped: false, filename: '', subfolder: '' }));
-      if (r.ok && r.filename) return [assetFromFile({ filename: r.filename, subfolder: r.subfolder ?? '', type: 'output' }, 'video', 'video')];
+      if (r.ok && r.filename) return [videoOf({ filename: r.filename, subfolder: r.subfolder ?? '', type: 'output' }, meta)];
       if (!r.ok) void notify(`${t('The refined part could not be joined back, so only that part is shown.')}\n${r.error ?? ''}`);
     }
-    return [assetFromFile(out!, 'video', 'video')];
+    return [videoOf(out!, meta)];
+    });
   },
 
   // ---------------- Character Sheet
-  'character-sheet': async (c) => {
+  'character-sheet': (c) => inJobs(c, 'sheet', async (jobs) => {
     const p = c.p; const s = useSettings.getState();
     const refs: string[] = []; for (const a of need(c.inputs('image'), 'Character reference').slice(0, 9)) refs.push(await ensureInput(a));
     const frames = str(p.frames).split(/[,\s]+/).map(Number).filter((n) => Number.isFinite(n) && n >= 0);
+    const seed = jobs.seed === undefined ? withLegacySeed(c) : noteSeed(c, jobs.seed); jobs.keep(seed);
     const v = await buildSheetVideoGraph({
       refs, refImageSize: str(p.ref_size, 'max'), prompt: c.text('prompt') || CHARSHEET_PROMPT, aspect: str(p.aspect, '3:4'), megapixels: num(p.megapixels, 0.9),
       firstPassMp: num(p.first_mp, 0.36), latentUpscale: !!p.latent_up, secondPassSteps: num(p.pass2, 3),
-      deblur: str(p.deblur, 'none'), rtx: !!p.rtx, rtxSupersample: !!p.supersample, loras: cardLoras(c), seed: withLegacySeed(c),
+      deblur: str(p.deblur, 'none'), rtx: !!p.rtx, rtxSupersample: !!p.supersample, loras: cardLoras(c), seed,
       models: s.video, saveSubfolder: s.saveSubfolder, stem: 'MMH3',
     });
-    const r1 = await runPrompt(v.graph, { onProgress: (pct, l) => c.progress(Math.round(pct * 0.85), l), signal: c.signal });
-    const vf = outFile(r1.raw, v.save);
+    const vf = await jobs.run(0, v, { onProgress: (pct, l) => c.progress(Math.round(pct * 0.85), l) });
     c.progress(88, 'assembling the sheet…');
     const inName = (await copyToInput(vf)).filename;
     const gg = await buildSheetGridGraph({ video: inName, ref: refs[0], frames: frames.length ? frames : CHARSHEET_DEFAULT_FRAMES, cellW: v.width, cellH: v.height, maxDim: num(p.max_dim, 2048), saveEach: !!p.save_frames, folder: s.saveSubfolder, stem: 'MMH3' });
-    const r2 = await runPrompt(gg.graph, { onProgress: (pct, l) => c.progress(88 + Math.round(pct * 0.12), l), signal: c.signal });
-    return [assetFromFile(outFile(r2.raw, gg.save), 'image', 'image'), assetFromFile(vf, 'video', 'video')];
-  },
+    const sheet = await jobs.run(1, gg, { onProgress: (pct, l) => c.progress(88 + Math.round(pct * 0.12), l) });
+    return [assetFromFile(sheet, 'image', 'image'), assetFromFile(vf, 'video', 'video')];
+  }),
 };

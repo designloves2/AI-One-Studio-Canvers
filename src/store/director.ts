@@ -188,7 +188,8 @@ export const useDirector = create<DirectorState>((set, get) => {
       const file = get().file ?? safeProjectName(project.name);
       if (!file) throw new Error('The project name cannot be used as a file name');
       await saveDirectorProject(file, project);
-      set({ file, dirty: false });
+      const now = get().project;
+      if (now?.project_id === project.project_id) set({ file, ...(now === project ? { dirty: false } : {}) });   // edited while it was being saved: still unsaved. Another project is open by now (tab switch): it keeps its own file
       void get().refreshList();
       return true;
     },

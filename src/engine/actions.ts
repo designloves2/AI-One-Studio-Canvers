@@ -2,13 +2,13 @@ import { isRhGone, isRhId, RH_ID, rhGone, rhLost } from '../backend/rh';
 import type { Asset, GraphEdge, GraphNode, Project } from '../types';
 import { askConfirm, askText, notify } from '../ui/dialog';
 import { t as tr } from '../i18n';
-import { canvasFileName, listCanvases, loadCanvas, saveCanvas } from '../backend/canvases';
-import { useGraph, type ComposerRun } from '../store/graph';
+import { canvasFileName, listCanvases, loadCanvas } from '../backend/canvases';
+import { saveOpenCanvas, useGraph, type ComposerRun } from '../store/graph';
 import { executeGraph, importFile, upstream } from './run';
 import { create } from 'zustand';
-import { ensureGraphEnglish } from '../backend/translate';
+import { ensureGraphEnglish, promptInEnglish } from '../backend/translate';
 import { byId, defaultParams, engineFor } from '../registry';
-import { cancelPrompt, interrupt, readInflight, recoverPrompt, runContext, forgetInflight, assetFromFile, uid, viewUrl, readPlans, clearPlan, markResume, rhRuns } from '../backend/comfy';
+import { cancelPrompt, LOST_MESSAGE, readInflight, recoverPrompt, runContext, forgetInflight, assetFromFile, uid, viewUrl, readPlans, clearPlan, markResume } from '../backend/comfy';
 
 const controllers = new Map<string, AbortController>();
 
@@ -28,6 +28,7 @@ export async function runNode(id: string, onCard?: (nid: string, ok: boolean) =>
       useGraph.getState().setRuntime(id, { status: 'error', label: undefined, error: ac.signal.aborted ? 'cancelled' : (e as Error).message });
       return;
     }
+    if (ac.signal.aborted) { useGraph.getState().setRuntime(id, { status: 'error', label: undefined, error: 'cancelled' }); return; }   // Stop while the prompt was being translated
     const s = useGraph.getState();
     await executeGraph({ nodes: s.nodes, edges: s.edges }, id, {
       start: (nid) => { runContext.set(ac.signal, { node: nid }); useGraph.getState().setRuntime(nid, { status: 'running', pct: 0, error: undefined }); },
@@ -51,7 +52,7 @@ export function stopNode(id: string): void {
   if (ac) { ac.abort(); return; }
   // a job resumed after a refresh has no controller here: cancel it by its queue id
   const j = readInflight()[id];
-  if (j) { void cancelPrompt(j.promptId); forgetInflight(j.promptId); useGraph.getState().setRuntime(id, { status: 'idle', pct: 0, error: 'cancelled' }); }
+  if (j) { void cancelPrompt(j.promptId); forgetInflight(j.promptId); clearPlan(id); useGraph.getState().setRuntime(id, { status: 'idle', pct: 0, error: 'cancelled' }); }
 }
 
 /** After a refresh: attach the results of jobs that finished while the page was away, and keep following the ones still running. */
@@ -76,13 +77,13 @@ export async function resumeInflight(): Promise<void> {
         if (r === 'pending') { await new Promise((res) => setTimeout(res, 3000)); if (!readInflight()[nodeId]) return; continue; }
         forgetInflight(j.promptId);
         const st = useGraph.getState();
-        if (r === null || r === 'failed') { st.setRuntime(nodeId, { status: r === 'failed' ? 'error' : 'idle', pct: 0, error: r === 'failed' ? (isRhId(j.promptId) && isRhGone(j.promptId) ? rhGone() : 'failed while the page was closed') : undefined, label: undefined }); return; }
+        if (r === null || r === 'failed') { st.setRuntime(nodeId, { status: 'error', pct: 0, error: r === null ? LOST_MESSAGE : isRhId(j.promptId) && isRhGone(j.promptId) ? rhGone() : 'failed while the page was closed', label: undefined }); return; }
         const kind = def.outputs[0]?.type;
         let files = kind === 'video' ? r.videos : kind === 'audio' ? r.audios : kind === 'text' ? [] : r.images;
         if (kind === 'video' && files.some((f) => /-audio\.\w+$/i.test(f.filename))) files = files.filter((f) => /-audio\.\w+$/i.test(f.filename));
         const assets = kind === 'text' ? r.texts.map((x) => ({ id: uid('a'), type: 'text' as const, url: '', text: x })) : files.map((f) => assetFromFile(f, (kind === 'video' || kind === 'audio' ? kind : 'image')));
         if (j.meta && assets[0]) (assets[0] as Asset).meta = { ...(assets[0] as Asset).meta, ...j.meta };
-        if (assets.length) st.setResults(nodeId, assets, 'replace');
+        if (assets.length) st.setResults(nodeId, assets, 'append');   // like a finished run: the earlier results stay
         st.setRuntime(nodeId, { status: 'idle', pct: 100, label: undefined });
         return;
       }
@@ -92,13 +93,9 @@ export async function resumeInflight(): Promise<void> {
 
 export function stopAll(): void {
   runAllId++; useRunCount.setState({ done: 0, total: 0, failed: 0 });
-  const runs = [...controllers.values()];
-  const waiting = Object.entries(readInflight());
-  // RunningHub jobs are cancelled one by one: the local queue (shared with other work) is left alone
-  const rhOnly = (runs.length || waiting.length) && runs.every((ac) => rhRuns.has(ac.signal)) && waiting.every(([, j]) => isRhId(j.promptId));
-  for (const ac of runs) ac.abort();
-  for (const [nodeId, j] of waiting) if (isRhId(j.promptId) && !controllers.has(nodeId)) stopNode(nodeId);
-  if (!rhOnly) void interrupt();
+  // only this app's own jobs, each by its id: ComfyUI (and its queue) is shared with other work
+  for (const ac of [...controllers.values()]) ac.abort();
+  for (const nodeId of Object.keys(readInflight())) if (!controllers.has(nodeId)) stopNode(nodeId);
 }
 
 /** Run every output node (Export / Preview / Compare / generators that nothing consumes). */
@@ -174,8 +171,7 @@ export async function saveCanvasToList(opts: { as?: boolean } = {}): Promise<boo
       if (exists && !(await askConfirm(`${file} — ${tr('Replace the saved canvas with this name?')}`))) return false;
     }
     if (opts.as || title !== g.projectName) g.setName(title);
-    await saveCanvas(file, useGraph.getState().toProject());
-    useGraph.getState().markSaved(file);
+    await saveOpenCanvas(file);
     return true;
   } catch (e) { void notify(`${tr('Could not save')}: ${(e as Error).message}`); return false; }
 }
@@ -217,6 +213,7 @@ export async function runComposer(input: ComposerInput): Promise<void> {
     params: input.params, refs: input.refs, status: 'running', pct: 0, results: [], active: 0, createdAt: new Date().toISOString(),
   };
   const g = useGraph.getState(); g.addComposerRun(run);
+  const ac = new AbortController(); controllers.set(id, ac);   // Stop (this run's button, or Stop all) reaches it like a card
 
   const target: GraphNode = { id: 'target', defId: input.defId, x: 0, y: 0, params: input.params, engineId: input.engineId, results: [] as Asset[], activeResult: 0 };
   const nodes: GraphNode[] = [target, { id: 'prompt', defId: 'prompt', x: 0, y: 0, params: { text: input.prompt }, results: [], activeResult: 0 }];
@@ -233,11 +230,14 @@ export async function runComposer(input: ComposerInput): Promise<void> {
     edges.push({ id: `ec${i}`, source: `card${i}`, sourceHandle: cdef.outputs[0].id, target: 'target', targetHandle: port });
   });
   try {
+    nodes[1].params.text = await promptInEnglish(input.prompt, input.params);
+    if (ac.signal.aborted) throw new Error('cancelled');
     await executeGraph({ nodes, edges }, 'target', {
+      start: () => { runContext.set(ac.signal, {}); },
       progress: (nid, pct) => { if (nid === 'target') useGraph.getState().patchComposerRun(id, { pct }); },
       done: (nid, assets) => { if (nid === 'target') useGraph.getState().patchComposerRun(id, { results: assets, status: 'done', pct: 100 }); },
-    });
+    }, ac.signal);
   } catch (e) {
-    useGraph.getState().patchComposerRun(id, { status: 'error', error: (e as Error).message });
-  }
+    useGraph.getState().patchComposerRun(id, { status: 'error', error: ac.signal.aborted ? 'cancelled' : (e as Error).message });
+  } finally { controllers.delete(id); }
 }

@@ -2,7 +2,9 @@
 // This store keeps the manifest of the open project in step with the three stores (director / graph) and holds every project-level action:
 // open, new, save, rename, copy, export / import, send a part to another project, clear a part, delete.
 import { create } from 'zustand';
-import { useGraph, type AppMode, type ComposerRun } from './graph';
+import { saveOpenCanvas, useGraph, type AppMode, type ComposerRun } from './graph';
+import { winKey } from '../backend/windowSlot';
+import { loadTabSnaps, saveTabSnaps } from '../backend/tabSnaps';
 import { useDirector } from './director';
 import { deleteCanvas, listCanvases, loadCanvas, saveCanvas } from '../backend/canvases';
 import { deleteDirectorProject, listDirectorProjects, openDirectorProject, saveDirectorProject } from '../backend/director';
@@ -26,7 +28,7 @@ export interface Tab { id: string; name: string; /** the mode this tab was in wh
 const TABS_KEY = 'canvers.tabs.v1';
 function readTabs(): { tabs: Tab[]; active: string } {
   try {
-    const v = JSON.parse(localStorage.getItem(TABS_KEY) ?? 'null') as { tabs?: Tab[]; active?: string } | null;
+    const v = JSON.parse(localStorage.getItem(winKey(TABS_KEY)) ?? 'null') as { tabs?: Tab[]; active?: string } | null;
     if (v?.tabs?.length) return { tabs: v.tabs.filter((t) => t && typeof t.id === 'string'), active: v.tabs.some((t) => t.id === v.active) ? v.active! : v.tabs[0].id };
   } catch { /* ignore */ }
   const id = uid('tab'); return { tabs: [{ id, name: '' }], active: id };
@@ -46,7 +48,7 @@ export const useWorkspace = create<WorkspaceState>((set) => ({
   refreshList: async () => { try { set({ list: await listProjects() }); } catch { /* a server without the route: the list stays as it was */ } },
 }));
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window as unknown as Record<string, unknown>, { __workspace: useWorkspace, __graph: useGraph, __director: useDirector });   // dev hook for the browser checks
-const saveTabs = () => { const { tabs, activeId } = useWorkspace.getState(); try { localStorage.setItem(TABS_KEY, JSON.stringify({ tabs, active: activeId })); } catch { /* ignore */ } };
+const saveTabs = () => { const { tabs, activeId } = useWorkspace.getState(); try { localStorage.setItem(winKey(TABS_KEY), JSON.stringify({ tabs, active: activeId })); } catch { /* ignore */ } };
 /** the active tab shows the open project's name */
 function nameActiveTab() {
   const { tabs, activeId, manifest } = useWorkspace.getState();
@@ -61,6 +63,14 @@ interface Snap {
   runs: ComposerRun[]; mode: AppMode;
 }
 const snaps = new Map<string, Snap>();
+const hasUnsaved = (sn: Snap): boolean => (!!sn.director.project && sn.director.dirty) || (sn.canvas.dirty && sn.canvas.project.nodes.length > 0);
+/** the background tabs with unsaved work are also kept in the browser's database, so a refresh gives them back (the others are read from their files) */
+const keepSnaps = () => { void saveTabSnaps(Object.fromEntries([...snaps].filter(([, sn]) => hasUnsaved(sn) || (!sn.manifest && sn.runs.length > 0)))); };
+/** after a refresh: the kept tabs are back in memory before a tab can be opened or closed */
+const snapsReady: Promise<void> = loadTabSnaps().then((kept) => {
+  const { tabs, activeId } = useWorkspace.getState();
+  for (const [id, sn] of Object.entries(kept)) if (id !== activeId && !snaps.has(id) && tabs.some((t) => t.id === id)) snaps.set(id, sn as Snap);
+});
 function capture(): Snap {
   const d = useDirector.getState(); const g = useGraph.getState();
   return { manifest: useWorkspace.getState().manifest, director: { project: d.project, file: d.file, dirty: d.dirty, readOnly: d.readOnly, notes: d.notes, view: d.view, focus: d.focus, selClips: d.selClips }, canvas: { project: g.toProject(), file: g.canvasFile, dirty: g.dirty }, runs: g.composerRuns, mode: g.mode };
@@ -74,6 +84,7 @@ function restore(sn: Snap) {
   useDirector.setState({ project: sn.director.project, file: sn.director.file, dirty: sn.director.dirty, readOnly: sn.director.readOnly, notes: sn.director.notes, view: sn.director.view, focus: sn.director.focus, selClips: sn.director.selClips, batch: null });
   g.loadProject(sn.canvas.project, sn.canvas.file, sn.canvas.dirty); g.setComposerRuns(sn.runs); g.setMode(sn.mode);
   useWorkspace.setState({ manifest: sn.manifest });
+  if (sn.director.dirty && sn.director.file && !sn.director.readOnly) void useDirector.getState().save().catch(() => undefined);   // edited just before the tab was left: its own save did not happen
 }
 const tabIsBlank = (): boolean => { const g = useGraph.getState(); return !useWorkspace.getState().manifest && !useDirector.getState().project && !g.nodes.length && !g.composerRuns.length; };
 
@@ -237,8 +248,7 @@ async function saveProjectCanvas(): Promise<boolean> {
   let file = g.canvasFile ?? m.canvas;
   if (!file) { if (dp) { const { sharedCanvasFile } = await import('../director/canvasAction'); file = sharedCanvasFile(dp); } else file = projectFileName(m.name); }
   g.setName(m.name);
-  await saveCanvas(file, useGraph.getState().toProject());
-  useGraph.getState().markSaved(file);
+  await saveOpenCanvas(file);
   patch({ canvases: [file], canvas: file });
   return true;
 }
@@ -273,6 +283,7 @@ async function loadInto(manifest: ProjectManifest): Promise<void> {
 
 /** make `id` the open tab: the one that was open keeps its state in memory, the new one gets its own back (or its files are read) */
 async function activateTab(id: string, fresh?: () => Promise<void>): Promise<boolean> {
+  await snapsReady;
   const cur = ws().activeId; if (id === cur) return true;
   const busy = unsavedWork(); if (busy) { void notify(busy); return false; }
   const target = ws().tabs.find((t) => t.id === id);   // read before anything changes: its own name tells which project to read
@@ -288,7 +299,7 @@ async function activateTab(id: string, fresh?: () => Promise<void>): Promise<boo
       if (target?.name) { try { await loadInto(await loadManifest(target.name)); } catch (e) { console.error('the project of this tab could not be opened', e); blankStores(); useWorkspace.setState({ manifest: null }); } }
       else { blankStores(); useWorkspace.setState({ manifest: null }); }
     }
-  } finally { applying = false; }
+  } finally { applying = false; keepSnaps(); }
   void ws().refreshList();
   return true;
 }
@@ -338,11 +349,12 @@ export async function newProjectFlow(): Promise<boolean> {
 
 /** close a tab; a tab with unsaved work asks first. The last tab is never removed: it becomes a blank one. */
 export async function closeTab(id: string): Promise<void> {
+  await snapsReady;
   const { tabs, activeId } = ws();
   const tab = tabs.find((t) => t.id === id); if (!tab) return;
   let unsaved = false;
   if (id === activeId) { const d = useDirector.getState(), g = useGraph.getState(); unsaved = (!!d.project && d.dirty) || (g.dirty && g.nodes.length > 0); }
-  else { const sn = snaps.get(id); unsaved = !!sn && ((!!sn.director.project && sn.director.dirty) || (sn.canvas.dirty && sn.canvas.project.nodes.length > 0)); }
+  else { const sn = snaps.get(id); unsaved = !!sn && hasUnsaved(sn); }
   if (unsaved && !(await askConfirm(`${tab.name || tr('New project')}: ${tr('has unsaved changes. Continue?')}`))) return;
   if (id === activeId) {
     const busy = unsavedWork(); if (busy) { void notify(busy); return; }
@@ -350,7 +362,7 @@ export async function closeTab(id: string): Promise<void> {
     snaps.delete(id);
     if (!rest.length) {
       const nid = uid('tab'); applying = true;
-      try { blankStores(); useWorkspace.setState({ manifest: null, tabs: [{ id: nid, name: '' }], activeId: nid }); } finally { applying = false; }
+      try { blankStores(); useWorkspace.setState({ manifest: null, tabs: [{ id: nid, name: '' }], activeId: nid }); } finally { applying = false; keepSnaps(); }
       saveTabs(); return;
     }
     const idx = tabs.findIndex((t) => t.id === id); const next = rest[Math.min(idx, rest.length - 1)];
@@ -358,7 +370,7 @@ export async function closeTab(id: string): Promise<void> {
     await activateTab(next.id);
     return;
   }
-  snaps.delete(id); useWorkspace.setState({ tabs: tabs.filter((t) => t.id !== id) }); saveTabs();
+  snaps.delete(id); keepSnaps(); useWorkspace.setState({ tabs: tabs.filter((t) => t.id !== id) }); saveTabs();
 }
 
 export async function renameProject(given?: string): Promise<void> {
@@ -534,7 +546,7 @@ export async function deleteProject(name: string): Promise<void> {
       if (cur) useWorkspace.setState({ manifest: null });
       // the tabs of the deleted project go with it (the open one stays as an empty tab)
       const { tabs, activeId } = ws();
-      for (const t of tabs) if (t.name === name && t.id !== activeId) snaps.delete(t.id);
+      for (const t of tabs) if (t.name === name && t.id !== activeId) { snaps.delete(t.id); keepSnaps(); }
       useWorkspace.setState({ tabs: tabs.filter((t) => t.name !== name || t.id === activeId) });
       nameActiveTab();
     } finally { applying = false; }

@@ -3,7 +3,7 @@ import { runChosen } from './canvasAction';
 // join the clips of an episode and lay the song on top. Same rules as the other actions: building never runs a card; a card only runs after a button
 // press and a "yes"; in the DEMO nothing is generated (a short tone and a labelled card stand in).
 import { useDirector } from '../store/director';
-import { useGraph } from '../store/graph';
+import { saveOpenCanvas, useGraph } from '../store/graph';
 import { askConfirm } from '../ui/dialog';
 import { t as tr } from '../i18n';
 import { canvasFileName, loadCanvas, saveCanvas } from '../backend/canvases';
@@ -90,7 +90,7 @@ export async function generateSong(opt: { newSeedNow?: boolean } = {}): Promise<
   const g = useGraph.getState();
   let added = 0;
   useDirector.getState().edit((x) => { added = applyMusicResult(x, res.link, g.nodes); });
-  try { await saveCanvas(file, g.toProject()); g.markSaved(file); } catch { /* shown by the unsaved mark */ }
+  try { await saveOpenCanvas(file); } catch { /* shown by the unsaved mark */ }
   if (g.runtime[MUSIC_GEN_ID]?.status === 'error') throw new Error(String(g.runtime[MUSIC_GEN_ID].error ?? 'the song failed'));
   return { made: added > 0, cancelled: false };
 }
@@ -127,7 +127,7 @@ export async function finishEpisode(no?: number): Promise<{ made: boolean; cance
   await runNode(link.final_node_id);
   const g = useGraph.getState(); let added = 0;
   useDirector.getState().edit((x) => { added = applyEpisodeFinal(x, link, g.nodes); });
-  try { await saveCanvas(link.canvas_file, g.toProject()); g.markSaved(link.canvas_file); } catch { /* shown by the unsaved mark */ }
+  try { await saveOpenCanvas(link.canvas_file); } catch { /* shown by the unsaved mark */ }
   if (g.runtime[link.final_node_id]?.status === 'error') throw new Error(String(g.runtime[link.final_node_id].error ?? 'joining failed'));
   return { made: added > 0, cancelled: false };
 }

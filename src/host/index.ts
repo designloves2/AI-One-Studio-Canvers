@@ -29,7 +29,8 @@ export const hostApi = {
   removeEventListener: (t: string, cb: any, o?: any) => events.removeEventListener(t, cb, o),
   dispatchEvent: (e: Event) => events.dispatchEvent(e),
   getSystemStats: () => getJson('/system_stats'),
-  interrupt: () => fetch(url('/interrupt'), { method: 'POST' }),
+  // only the given prompt: without an id nothing is stopped (ComfyUI is shared)
+  interrupt: (promptId?: string) => (promptId ? fetch(url('/interrupt'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt_id: promptId }) }) : Promise.resolve(new Response(null))),
 };
 
 let socketOn = false;

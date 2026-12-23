@@ -7,13 +7,15 @@ import { isCloud } from './cloud';
 import type { Asset, FileRef } from '../types';
 import { getJson, postJson, url, wsUrl } from './http';
 import { waitForLocalLlmIdle } from './llmGuard';
+import { winKey } from './windowSlot';
+import { uid } from './uid';
 
 export const clientId: string = (globalThis.crypto?.randomUUID?.() ?? String(Math.random()).slice(2));
 
 export const viewUrl = (f: FileRef) =>
   url(`/view?filename=${encodeURIComponent(f.filename)}&subfolder=${encodeURIComponent(f.subfolder)}&type=${f.type}`);
 
-export const uid = (p = 'a') => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+export { uid } from './uid';
 
 export async function systemStats(): Promise<any> {
   return getJson('/system_stats');
@@ -29,11 +31,11 @@ function friendlyError(m: string): string {
   return m;
 }
 
-export async function interrupt(promptId?: string): Promise<void> {
+/** Interrupt ONE prompt. ComfyUI is shared with other work: an interrupt without an id would stop whatever is running, so there is none. */
+export async function interrupt(promptId: string): Promise<void> {
+  if (!promptId) return;
   try {
-    const res = await fetch(url('/interrupt'), promptId
-      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt_id: promptId }) }
-      : { method: 'POST' });
+    const res = await fetch(url('/interrupt'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt_id: promptId }) });
     // the server's cloud mode answers when RunningHub refused the cancel (a local ComfyUI answers with no body)
     const d = await res.json().catch(() => null) as { error?: string; taskId?: string } | null;
     if (d?.taskId) void cancelRefused(d.error, d.taskId);
@@ -43,13 +45,19 @@ export async function interrupt(promptId?: string): Promise<void> {
 /** Cancel ONE job: stop it when it is running, take it out of the queue when it is still waiting. */
 export async function cancelPrompt(promptId: string): Promise<void> {
   if (isRhId(promptId)) return cancelRh(promptId);
+  // node shared/comfy_run.js stopPrompt: out of the queue first, then interrupt (does nothing when another prompt is running)
+  try { await fetch(url('/queue'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delete: [promptId] }) }); } catch { /* ignore */ }
+  await interrupt(promptId);
+}
+
+export const LOST_MESSAGE = 'ComfyUI restarted or dropped this job, so it will not finish. Press Generate again.';
+/** true when ComfyUI answers and knows nothing of this prompt any more (it restarted, or its queue was cleared); no answer = not known = false */
+export async function promptGone(promptId: string): Promise<boolean> {
   try {
     const q = await getJson<{ queue_running?: unknown[][]; queue_pending?: unknown[][] }>('/queue');
-    if ((q.queue_running ?? []).some((j) => j[1] === promptId)) { await interrupt(promptId); return; }
-    if ((q.queue_pending ?? []).some((j) => j[1] === promptId)) {
-      await fetch(url('/queue'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delete: [promptId] }) });
-    }
-  } catch { /* ignore */ }
+    if ([...(q.queue_running ?? []), ...(q.queue_pending ?? [])].some((j) => j[1] === promptId)) return false;
+    return !(await getJson<Record<string, unknown>>(`/history/${promptId}`))[promptId];   // after the queue: a job that ended in between is in the history
+  } catch { return false; }
 }
 
 /** Upload bytes into ComfyUI's input folder; returns the file reference. */
@@ -122,7 +130,8 @@ export function onSocket(l: Listener): () => void {
 export interface RunResult { promptId: string; images: FileRef[]; videos: FileRef[]; audios: FileRef[]; texts: string[]; raw: Record<string, any> }
 
 // ---- jobs that are running when the page is closed or refreshed: remembered per card, picked up again on the next start
-export const runContext = new WeakMap<AbortSignal, { node?: string }>();
+/** `seed` = the seed this run really uses (a random one is rolled by the runner) */
+export const runContext = new WeakMap<AbortSignal, { node?: string; seed?: number }>();
 /** set by the executor: this run's card generates on RunningHub */
 export const rhRuns = new WeakSet<AbortSignal>();
 /** set by the executor: an H3 card that asks for RunningHub's 48 GB GPU */
@@ -130,8 +139,8 @@ export const rhPlus = new WeakSet<AbortSignal>();
 const INFLIGHT_KEY = 'canvers.inflight.v1';
 /** `meta` = what the result must carry when it is picked up again after a reload (prompt, upscale marks) */
 export type Inflight = Record<string, { promptId: string; t: number; meta?: Record<string, unknown> }>;
-export function readInflight(): Inflight { try { return JSON.parse(localStorage.getItem(INFLIGHT_KEY) ?? '{}'); } catch { return {}; } }
-function writeInflight(v: Inflight) { try { localStorage.setItem(INFLIGHT_KEY, JSON.stringify(v)); } catch { /* quota */ } }
+export function readInflight(): Inflight { try { return JSON.parse(localStorage.getItem(winKey(INFLIGHT_KEY)) ?? '{}'); } catch { return {}; } }
+function writeInflight(v: Inflight) { try { localStorage.setItem(winKey(INFLIGHT_KEY), JSON.stringify(v)); } catch { /* quota */ } }
 export function forgetInflight(promptId: string) {
   const v = readInflight(); let changed = false;
   for (const [k, e] of Object.entries(v)) if (e.promptId === promptId) { delete v[k]; changed = true; }
@@ -140,14 +149,15 @@ export function forgetInflight(promptId: string) {
 // ---- run plans: a multi-clip run keeps what is done and what is left, so a reload continues it instead of re-attaching only the clip in flight
 const PLAN_KEY = 'canvers.runplan.v1';
 export type RunPlan = { kind: string; promptId?: string; [k: string]: unknown };
-export function readPlans(): Record<string, RunPlan> { try { return JSON.parse(localStorage.getItem(PLAN_KEY) ?? '{}'); } catch { return {}; } }
-export function writePlan(nodeId: string, plan: RunPlan) { const v = readPlans(); v[nodeId] = plan; try { localStorage.setItem(PLAN_KEY, JSON.stringify(v)); } catch { /* quota */ } }
-export function clearPlan(nodeId: string) { const v = readPlans(); if (nodeId in v) { delete v[nodeId]; try { localStorage.setItem(PLAN_KEY, JSON.stringify(v)); } catch { /* ignore */ } } }
+export function readPlans(): Record<string, RunPlan> { try { return JSON.parse(localStorage.getItem(winKey(PLAN_KEY)) ?? '{}'); } catch { return {}; } }
+export function writePlan(nodeId: string, plan: RunPlan) { const v = readPlans(); v[nodeId] = plan; try { localStorage.setItem(winKey(PLAN_KEY), JSON.stringify(v)); } catch { /* quota */ } }
+export function clearPlan(nodeId: string) { const v = readPlans(); if (nodeId in v) { delete v[nodeId]; try { localStorage.setItem(winKey(PLAN_KEY), JSON.stringify(v)); } catch { /* ignore */ } } }
 // a node run again by resumeInflight takes its plan once (each run is picked up one time)
 const resumeNodes = new Set<string>();
 export const markResume = (nodeId: string) => { resumeNodes.add(nodeId); };
 export function takeResume(nodeId: string): RunPlan | undefined { if (!resumeNodes.delete(nodeId)) return undefined; return readPlans()[nodeId]; }
-export function clearInflight() { try { localStorage.removeItem(INFLIGHT_KEY); } catch { /* ignore */ } }
+/** a fresh canvas: neither the jobs nor the run plans of the one before belong to it */
+export function clearInflight() { try { localStorage.removeItem(winKey(INFLIGHT_KEY)); localStorage.removeItem(winKey(PLAN_KEY)); } catch { /* ignore */ } }
 
 function collectOutput(out: RunResult, nodeId: string, output: any) {
   out.raw[nodeId] = output;
@@ -210,14 +220,18 @@ export async function runPrompt(graph: Record<string, unknown>, opts: RunOptions
 }
 async function queuePrompt(graph: Record<string, unknown>, opts: RunOptions): Promise<RunResult> {
   await waitForLocalLlmIdle();   // a generation never starts while a local LLM is running
-  const nodeOfRun = opts.signal ? runContext.get(opts.signal)?.node : undefined;
+  const stopped = () => { if (opts.signal?.aborted) throw new Error('cancelled'); };
+  stopped();   // Stop while the run was being prepared (upload, prompt writing, translation): nothing is sent
+  const ctx = opts.signal ? runContext.get(opts.signal) : undefined;
+  const nodeOfRun = ctx?.node;
+  const meta = opts.meta || ctx?.seed !== undefined ? { ...(ctx?.seed !== undefined ? { seed: ctx.seed } : {}), ...opts.meta } : undefined;
   const attached = !!opts.attach && isRhId(opts.attach);
   if (attached || (!opts.attach && opts.signal && rhRuns.has(opts.signal))) {
     // remembered like a queue id, so a reload follows the task instead of sending it again
     let id = attached ? opts.attach! : '';
     const remember = (next: string) => {
       id = next; opts.onQueued?.(next);
-      if (nodeOfRun) { const v = readInflight(); v[nodeOfRun] = { promptId: next, t: Date.now(), ...(opts.meta ? { meta: opts.meta } : {}) }; writeInflight(v); }
+      if (nodeOfRun) { const v = readInflight(); v[nodeOfRun] = { promptId: next, t: Date.now(), ...(meta ? { meta } : {}) }; writeInflight(v); }
     };
     const progress = (label: string) => opts.onProgress?.(50, label);
     if (attached && opts.signal) rhRuns.add(opts.signal);   // Stop must not reach the local queue
@@ -232,6 +246,7 @@ async function queuePrompt(graph: Record<string, unknown>, opts: RunOptions): Pr
   let promptId: string;
   if (opts.attach) promptId = opts.attach;
   else {
+  stopped();
   const res = await fetch(url('/prompt'), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     // VHS_VideoCombine reads these from the workflow extra: without them it leaves a silent video and a first-frame PNG next to the "-audio" file
@@ -244,9 +259,10 @@ async function queuePrompt(graph: Record<string, unknown>, opts: RunOptions): Pr
   }
   promptId = data.prompt_id as string;
   }
+  // Stop was pressed while the job was being sent: take it back at once
+  if (opts.signal?.aborted) { await cancelPrompt(promptId); throw new Error('cancelled'); }
   opts.onQueued?.(promptId);
-  const runNodeId = opts.signal ? runContext.get(opts.signal)?.node : undefined;
-  if (runNodeId) { const v = readInflight(); v[runNodeId] = { promptId, t: Date.now(), ...(opts.meta ? { meta: opts.meta } : {}) }; writeInflight(v); }
+  if (nodeOfRun) { const v = readInflight(); v[nodeOfRun] = { promptId, t: Date.now(), ...(meta ? { meta } : {}) }; writeInflight(v); }
 
   return new Promise<RunResult>((resolve, reject) => {
     const out: RunResult = { promptId, images: [], videos: [], audios: [], texts: [], raw: {} };
@@ -300,11 +316,13 @@ async function queuePrompt(graph: Record<string, unknown>, opts: RunOptions): Pr
     opts.signal?.addEventListener('abort', onAbort);
 
     // Safety net: if the socket is not delivering (proxy, CORS), poll the history instead.
+    let ticks = 0;
     poll = setInterval(async () => {
       try {
         const h = await getJson(`/history/${promptId}`);
         const e = h[promptId];
-        if (!e) return;
+        // about every 10 s: a job ComfyUI does not know any more (restart, cleared queue) would never end
+        if (!e) { if (++ticks % 6 === 0 && await promptGone(promptId)) finish(new Error(LOST_MESSAGE)); return; }
         if (e.status?.status_str === 'error') {
           // Stop (interrupt) also lands in the history as an "error": that one is a cancel, not a failure
           if ((e.status.messages ?? []).some((x: any) => x?.[0] === 'execution_interrupted')) return finish(new Error('cancelled'));

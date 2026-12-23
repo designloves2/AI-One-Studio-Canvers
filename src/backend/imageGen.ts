@@ -705,13 +705,12 @@ export async function buildImageGraph(job: ImageJob): Promise<Built> {
   if (isCloud()) requireChosen(job.family, job.models, picked.lists);
   if (!picked.model) throw new Error(`No ${job.family} diffusion model found. Pick one in Settings → Image models.`);
   const m = { model: picked.model, textEncoder: picked.textEncoder, vae: picked.vae };
-  const withDefaults = { ...job, negative: job.negative || picked.negative };
-  if (job.family === 'moss') return buildMoss(withDefaults, m);
-  if (job.family === 'klein') return buildKlein(withDefaults, m);
-  if (job.family === 'krea2') return buildKrea2(withDefaults, m);
-  if (job.family === 'qwen21') return buildQwen21(withDefaults, m);
-  if (job.family === 'qwen') return buildQwen(withDefaults, m);
-  if (job.family === 'anima') return buildKrea2(withDefaults, m, true);
-  if (job.family === 'sdxl') return buildSdxl(withDefaults, m);
-  return buildZImage(withDefaults, m);
+    if (job.family === 'moss') return buildMoss(job, m);
+  if (job.family === 'klein') return buildKlein(job, m);
+  if (job.family === 'krea2') return buildKrea2(job, m);
+  if (job.family === 'qwen21') return buildQwen21(job, m);
+  if (job.family === 'qwen') return buildQwen(job, m);
+  if (job.family === 'anima') return buildKrea2(job, m, true);
+  if (job.family === 'sdxl') return buildSdxl(job, m);
+  return buildZImage(job, m);
 }

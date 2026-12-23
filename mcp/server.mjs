@@ -2427,14 +2427,14 @@ function wsUrl(clientId2) {
   const proto = location.protocol === "https:" ? "wss" : "ws";
   return `${proto}://${location.host}/ws?clientId=${clientId2}`;
 }
-async function getJson(path2) {
-  const r = await fetch(url(path2));
-  if (!r.ok) throw new Error(`${path2}: HTTP ${r.status}`);
+async function getJson(path3) {
+  const r = await fetch(url(path3));
+  if (!r.ok) throw new Error(`${path3}: HTTP ${r.status}`);
   return r.json();
 }
-async function postJson(path2, body, signal) {
-  const r = await fetch(url(path2), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
-  if (!r.ok) throw new Error(`${path2}: HTTP ${r.status}`);
+async function postJson(path3, body, signal) {
+  const r = await fetch(url(path3), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  if (!r.ok) throw new Error(`${path3}: HTTP ${r.status}`);
   return r.json();
 }
 var base, url;
@@ -2442,7 +2442,7 @@ var init_http = __esm({
   "src/backend/http.ts"() {
     "use strict";
     base = () => "";
-    url = (path2) => base() + path2;
+    url = (path3) => base() + path3;
   }
 });
 
@@ -2464,7 +2464,7 @@ function compatible(a, b) {
   const imageLike = (t2) => t2 === "image" || t2 === "mask";
   return imageLike(a) && imageLike(b);
 }
-var sel, dyn, slider, num, text, toggle, ASPECTS, aspect, seed, megapixels, sampler, grainParams, loras, autoEnhance, negative, sizeParams, krea2, anima, qwen, angleParams, qwen21, IG_RES, igLora, igCommon, ideogramT2I, ideogramEdit, moss, tune, sdxl, h3Params, klein, zimage, P, edit, REGISTRY, byId;
+var sel, dyn, slider, num, text, toggle, ASPECTS, aspect, seed, megapixels, sampler, grainParams, loras, autoEnhance, negative, sizeParams, krea2, anima, qwen, angleParams, qwen21, IG_RES, igLora, igCommon, ideogramT2I, ideogramEdit, moss, tune, single, batchWhen, sdxl, h3Params, klein, zimage, P, edit, REGISTRY, byId;
 var init_registry = __esm({
   "src/registry/index.ts"() {
     "use strict";
@@ -2492,8 +2492,8 @@ var init_registry = __esm({
       slider("grain_lum", "Lum bias", 0, 1, 0.1, 0, { when: (p) => !!p.grain_on }),
       sel("grain_noise", "Noise", ["smooth", "grainy"], "smooth", { when: (p) => !!p.grain_on })
     ];
-    loras = (fam) => [
-      ...grainParams,
+    loras = (fam, grain = true) => [
+      ...grain ? grainParams : [],
       dyn("lora1", "LoRA 1", `loras:${fam}`, "none", { advanced: true }),
       slider("lora1_strength", "LoRA 1 strength", 0, 2, 0.05, 1, { advanced: true, when: (p) => p.lora1 !== "none" }),
       dyn("lora2", "LoRA 2", `loras:${fam}`, "none", { advanced: true }),
@@ -2581,11 +2581,13 @@ var init_registry = __esm({
       params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(25, 2.5, "er_sde"), { ...negative, default: "nsfw, worst quality, bad anatomy, watermark, jpeg artifact" }, toggle("slg", "Skip layer guidance", false, { note: "layer 22", advanced: true }), ...loras("moss"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
     });
     tune = (e, d, drop = []) => ({ ...e, params: (e.params ?? []).filter((p) => !drop.includes(p.id)).map((p) => p.id in d ? { ...p, default: d[p.id] } : p) });
+    single = (e, ...more) => tune(e, {}, ["batch", ...more]);
+    batchWhen = (e, when) => ({ ...e, params: (e.params ?? []).map((p) => p.id === "batch" ? { ...p, when } : p) });
     sdxl = (id, label, extra = [], size = false) => ({
       id,
       label,
       family: "sdxl",
-      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(20, 7, "euler_ancestral", "karras"), { ...negative, default: "low quality, blurry, deformed, watermark" }, ...loras("sdxl"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
+      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(20, 7, "euler_ancestral", "karras"), { ...negative, default: "low quality, deformed, blurry, watermark, ugly, bad anatomy, disfigured, mutated, extra limbs, poorly drawn face, bad proportions, jpeg artifacts, overexposed, underexposed, nsfw" }, ...loras("sdxl"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
     });
     h3Params = (ref) => [
       sel("aspect", "Aspect ratio", [...ASPECTS, "auto"], "16:9"),
@@ -2606,7 +2608,7 @@ var init_registry = __esm({
       id,
       label,
       family: "klein",
-      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(4, 1, "euler"), negative, ...loras("klein"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
+      params: [...sizeParams(size), ...extra, autoEnhance, ...sampler(4, 1, "euler"), { ...negative, default: "low quality, deformed, blurry, watermark, ugly, bad anatomy, disfigured, mutated, extra limbs, poorly drawn face, bad proportions, gross proportions, jpeg artifacts, overexposed, underexposed" }, ...loras("klein"), num("batch", "Batch", 1, { advanced: true }, 1, 4, 1), seed]
     });
     zimage = (id, label, extra = [], size = false) => ({
       id,
@@ -2675,7 +2677,7 @@ var init_registry = __esm({
         kind: "llm",
         inputs: [P.textIn("text", "Text"), P.imgIn("image", "Reference images (optional)", true, true)],
         outputs: [P.textOut()],
-        params: [dyn("fmt", "Write for", "promptformats", "auto"), dyn("aes", "Aesthetic", "promptaesthetics", "None (no aesthetic injection)"), sel("purpose", "For", ["Image", "Video"], "Image"), text("style", "Guidelines", "Rewrite as a rich, detailed generation prompt. Keep the core idea.", true), toggle("english", "Write in English", true, { advanced: true })],
+        params: [dyn("fmt", "Write for", "promptformats", "auto"), dyn("aes", "Aesthetic", "promptaesthetics", "None (no aesthetic injection)"), sel("purpose", "For", ["Image", "Video"], "Image"), text("style", "Guidelines", "Rewrite as a rich, detailed generation prompt. Keep the core idea.", true)],
         description: "Rewrites a short idea into a detailed prompt."
       },
       {
@@ -2730,16 +2732,16 @@ var init_registry = __esm({
         outputs: [P.imgOut()],
         params: [],
         engines: [
-          { ...klein("klein-edit", "Flux.2 Klein \u2014 edit with references (local)"), default: true },
-          qwen21("qwen21-edit", "Qwen Image 2.1 \u2014 up to 10 references (local)"),
+          { ...single(klein("klein-edit", "Flux.2 Klein \u2014 edit with references (local)")), default: true },
+          single(qwen21("qwen21-edit", "Qwen Image 2.1 \u2014 up to 10 references (local)")),
           ideogramEdit,
-          { ...qwen("qwen-edit", "Qwen Image Edit 2511 \u2014 up to 3 references (local)") },
-          klein("klein-i2i", "Flux.2 Klein \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)]),
-          zimage("zimage-i2i", "Z-Image Turbo \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)]),
-          krea2("krea2-i2i", "Krea 2 \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)]),
-          anima("anima-i2i", "Anima \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)]),
-          sdxl("sdxl-i2i", "SDXL \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.6)]),
-          moss("moss-i2i", "Moss Image \u2014 I2I (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.6)]),
+          { ...single(qwen("qwen-edit", "Qwen Image Edit 2511 \u2014 up to 3 references (local)")) },
+          single(klein("klein-i2i", "Flux.2 Klein \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)])),
+          single(zimage("zimage-i2i", "Z-Image Turbo \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)])),
+          single(krea2("krea2-i2i", "Krea 2 \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)])),
+          single(anima("anima-i2i", "Anima \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.75)])),
+          single(sdxl("sdxl-i2i", "SDXL \u2014 img2img (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.6)])),
+          single(moss("moss-i2i", "Moss Image \u2014 I2I (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.6)])),
           tune(moss("moss-depth", "Moss Image \u2014 I2I Depth (local, MoGe + control LoRA)", [
             dyn("md_lora", "Control LoRA (moss_image_color_depth_control)", "loras:moss", "none"),
             slider("md_lora_strength", "Control LoRA strength", 0, 2, 0.05, 1),
@@ -2778,7 +2780,7 @@ var init_registry = __esm({
         inputs: [P.textIn(), P.imgIn("image", "Control image"), P.loraIn(), P.seedIn()],
         outputs: [P.imgOut()],
         params: [],
-        engines: [{ ...krea2("krea2-ctrl", "Krea 2 depth / canny control (local)", [sel("kc_type", "Control type", ["depth", "canny"], "depth"), dyn("kc_lora", "Control LoRA", "loras:krea2", "none"), slider("kc_strength", "Control strength", 0, 2, 0.05, 1), num("kc_res", "Preprocess resolution", 512, { advanced: true }, 256, 2048, 64), num("canny_low", "Canny low", 100, { advanced: true, when: (p) => p.kc_type === "canny" }, 0, 255, 1), num("canny_high", "Canny high", 200, { advanced: true, when: (p) => p.kc_type === "canny" }, 0, 255, 1)], true), default: true }],
+        engines: [{ ...batchWhen(krea2("krea2-ctrl", "Krea 2 depth / canny control (local)", [sel("kc_type", "Control type", ["depth", "canny"], "depth"), dyn("kc_lora", "Control LoRA", "loras:krea2", "none"), slider("kc_strength", "Control strength", 0, 2, 0.05, 1), num("kc_res", "Preprocess resolution", 512, { advanced: true }, 256, 2048, 64), num("canny_low", "Canny low", 100, { advanced: true, when: (p) => p.kc_type === "canny" }, 0, 255, 1), num("canny_high", "Canny high", 200, { advanced: true, when: (p) => p.kc_type === "canny" }, 0, 255, 1)], true), (p) => p.kc_type !== "canny"), default: true }],
         description: "Krea 2 following a depth map or canny edges of a control image (Control LoRA)."
       },
       {
@@ -2826,7 +2828,7 @@ var init_registry = __esm({
         inputs: [P.textIn("prompt", "Edit instruction"), P.imgIn("image", "Image (+ optional 2nd)", false, true), P.loraIn(), P.seedIn()],
         outputs: [P.imgOut()],
         params: [],
-        engines: [{ ...krea2("krea2-id", "Krea 2 identity edit (local)", [dyn("id_lora", "Identity-edit LoRA", "loras:krea2", "none"), slider("id_strength", "LoRA strength", 0, 2, 0.05, 1), sel("id_fit", "Fit", ["fit", "crop (legacy)"], "fit", { advanced: true }), slider("id_boost", "Reference boost", 0, 3, 0.05, 1, { advanced: true }), num("id_ground", "Grounding px", 768, { advanced: true }, 256, 2048, 64)], true), default: true }],
+        engines: [{ ...single(krea2("krea2-id", "Krea 2 identity edit (local)", [dyn("id_lora", "Identity-edit LoRA", "loras:krea2", "none"), slider("id_strength", "LoRA strength", 0, 2, 0.05, 1), sel("id_fit", "Fit", ["fit", "crop (legacy)"], "fit", { advanced: true }), slider("id_boost", "Reference boost", 0, 3, 0.05, 1, { advanced: true }), num("id_ground", "Grounding px", 768, { advanced: true }, 256, 2048, 64)], true), "negative"), default: true }],
         description: "Edit an image by instruction while keeping the subject (Krea 2 identity-edit LoRA). A second image can be a reference."
       },
       {
@@ -2837,7 +2839,7 @@ var init_registry = __esm({
         inputs: [P.textIn(), P.imgIn("image", "Image"), P.maskIn("mask", "Mask (inpaint)", true), P.loraIn(), P.seedIn()],
         outputs: [P.imgOut()],
         params: [],
-        engines: [{ ...anima("anima-ctrl", "Anima LLLite control (local)", [sel("an_type", "Mode", ["anycontrol", "depthcontrol", "inpaint"], "anycontrol"), dyn("an_patch", "LLLite model", "modelpatches", "none"), slider("an_strength", "Strength", 0, 2, 0.05, 1), slider("an_start", "Start", 0, 1, 0.05, 0, { advanced: true }), slider("an_end", "End", 0, 1, 0.05, 1, { advanced: true }), num("an_res", "Depth preprocess resolution", 512, { advanced: true, when: (p) => p.an_type === "depthcontrol" }, 256, 2048, 64)], true), default: true }],
+        engines: [{ ...single(anima("anima-ctrl", "Anima LLLite control (local)", [sel("an_type", "Mode", ["anycontrol", "depthcontrol", "inpaint"], "anycontrol"), dyn("an_patch", "LLLite model", "modelpatches", "none"), slider("an_strength", "Strength", 0, 2, 0.05, 1), slider("an_start", "Start", 0, 1, 0.05, 0, { advanced: true }), slider("an_end", "End", 0, 1, 0.05, 1, { advanced: true }), num("an_res", "Depth preprocess resolution", 512, { advanced: true, when: (p) => p.an_type === "depthcontrol" }, 256, 2048, 64)], true)), default: true }],
         description: "Anima with LLLite control: any-control, depth-control or inpainting."
       },
       {
@@ -2848,7 +2850,7 @@ var init_registry = __esm({
         inputs: [P.textIn(), P.imgIn("image", "Portrait"), P.loraIn(), P.seedIn()],
         outputs: [P.imgOut()],
         params: [],
-        engines: [{ ...zimage("zimage-fr", "Z-Image Turbo \u2014 face redraw (local)", [dyn("fr_detector", "Face detector", "bboxdetectors", "none"), dyn("cn_patch", "ControlNet model", "modelpatches", "none"), dyn("cn_pre", "Preprocessor", "preprocessors", "DepthAnythingPreprocessor"), slider("cn_strength", "Control strength", 0, 2, 0.05, 1), slider("denoise", "Redraw strength", 0.05, 1, 0.05, 0.55), slider("fr_threshold", "Detect threshold", 0.1, 1, 0.05, 0.5, { advanced: true }), num("fr_dilation", "Mask dilation", 4, { advanced: true }, 0, 64, 1), slider("fr_context", "Context around the face", 1, 4, 0.1, 1.8, { advanced: true }), num("fr_size", "Working size px", 1024, { advanced: true }, 512, 2048, 64), num("cn_res", "Preprocess resolution", 1024, { advanced: true }, 256, 2048, 64)]), default: true }],
+        engines: [{ ...single(zimage("zimage-fr", "Z-Image Turbo \u2014 face redraw (local)", [dyn("fr_detector", "Face detector", "bboxdetectors", "none"), dyn("cn_patch", "ControlNet model", "modelpatches", "none"), dyn("cn_pre", "Preprocessor", "preprocessors", "DepthAnythingPreprocessor"), slider("cn_strength", "Control strength", 0, 2, 0.05, 1), slider("denoise", "Redraw strength", 0.05, 1, 0.05, 0.55), slider("fr_threshold", "Detect threshold", 0.1, 1, 0.05, 0.5, { advanced: true }), num("fr_dilation", "Mask dilation", 4, { advanced: true }, 0, 64, 1), slider("fr_context", "Context around the face", 1, 4, 0.1, 1.8, { advanced: true }), num("fr_size", "Working size px", 1024, { advanced: true }, 512, 2048, 64), num("cn_res", "Preprocess resolution", 1024, { advanced: true }, 256, 2048, 64)])), default: true }],
         description: "Detect the face in an image and redraw only that area (with your face LoRA) using ControlNet depth, then paste it back."
       },
       // node Qwen 2511 / Qwen Image 2.1 ANGLE: the same panel, each engine has its own sentence and LoRA
@@ -2860,7 +2862,7 @@ var init_registry = __esm({
         inputs: [P.imgIn("image", "Image"), P.textIn("prompt", "Extra prompt (optional)", true), P.loraIn(), P.seedIn()],
         outputs: [P.imgOut()],
         params: [],
-        engines: [{ ...qwen("qwen-angle", "Qwen Image Edit 2511 \u2014 multi-angle (local)", angleParams("qwen")), default: true }, qwen21("qwen21-angle", "Qwen Image 2.1 \u2014 multi-angle (local)", angleParams("qwen21"))],
+        engines: [{ ...single(qwen("qwen-angle", "Qwen Image Edit 2511 \u2014 multi-angle (local)", angleParams("qwen"))), default: true }, single(qwen21("qwen21-angle", "Qwen Image 2.1 \u2014 multi-angle (local)", angleParams("qwen21")))],
         description: "View the same subject from another camera angle (needs a multi-angle LoRA)."
       },
       {
@@ -2872,11 +2874,11 @@ var init_registry = __esm({
         outputs: [P.imgOut()],
         params: [],
         engines: [
-          { ...zimage("zimage", "Z-Image Turbo (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.85)]), default: true },
-          klein("klein", "Flux.2 Klein (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 1)]),
-          sdxl("sdxl", "SDXL (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.85)]),
-          qwen("qwen", "Qwen Image Edit 2511 (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.85)]),
-          moss("moss", "Moss Image (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 1)])
+          { ...single(zimage("zimage", "Z-Image Turbo (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.85)])), default: true },
+          single(klein("klein", "Flux.2 Klein (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 1)]), "negative"),
+          single(sdxl("sdxl", "SDXL (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.85)])),
+          single(qwen("qwen", "Qwen Image Edit 2511 (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 0.85)])),
+          single(moss("moss", "Moss Image (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 1)]))
         ],
         description: "Repaint the white area of a mask."
       },
@@ -2889,9 +2891,9 @@ var init_registry = __esm({
         outputs: [P.imgOut()],
         params: [],
         engines: [
-          { ...zimage("zimage", "Z-Image Turbo (local)", [num("left", "Left px", 0, {}, 0, 2048, 64), num("top", "Top px", 0, {}, 0, 2048, 64), num("right", "Right px", 256, {}, 0, 2048, 64), num("bottom", "Bottom px", 0, {}, 0, 2048, 64)]), default: true },
-          klein("klein", "Flux.2 Klein (local, needs KJNodes)", [num("left", "Left px", 0, {}, 0, 2048, 64), num("top", "Top px", 0, {}, 0, 2048, 64), num("right", "Right px", 256, {}, 0, 2048, 64), num("bottom", "Bottom px", 0, {}, 0, 2048, 64)]),
-          sdxl("sdxl", "SDXL (local)", [num("left", "Left px", 0, {}, 0, 2048, 64), num("top", "Top px", 0, {}, 0, 2048, 64), num("right", "Right px", 256, {}, 0, 2048, 64), num("bottom", "Bottom px", 0, {}, 0, 2048, 64)])
+          { ...single(zimage("zimage", "Z-Image Turbo (local)", [num("left", "Left px", 0, {}, 0, 2048, 64), num("top", "Top px", 0, {}, 0, 2048, 64), num("right", "Right px", 256, {}, 0, 2048, 64), num("bottom", "Bottom px", 0, {}, 0, 2048, 64)]), "auto_enhance"), default: true },
+          single(klein("klein", "Flux.2 Klein (local, needs KJNodes)", [num("left", "Left px", 0, {}, 0, 2048, 64), num("top", "Top px", 0, {}, 0, 2048, 64), num("right", "Right px", 256, {}, 0, 2048, 64), num("bottom", "Bottom px", 0, {}, 0, 2048, 64)]), "auto_enhance"),
+          single(sdxl("sdxl", "SDXL (local)", [num("left", "Left px", 0, {}, 0, 2048, 64), num("top", "Top px", 0, {}, 0, 2048, 64), num("right", "Right px", 256, {}, 0, 2048, 64), num("bottom", "Bottom px", 0, {}, 0, 2048, 64)]), "auto_enhance")
         ],
         description: "Extend the canvas around an image."
       },
@@ -2903,7 +2905,7 @@ var init_registry = __esm({
         inputs: [P.textIn("prompt", "Prompt", true), P.imgIn("image", "Target"), P.imgIn("face", "Face source"), P.seedIn()],
         outputs: [P.imgOut()],
         params: [],
-        engines: [{ ...klein("klein", "Flux.2 Klein (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 1)]), default: true }],
+        engines: [{ ...single(klein("klein", "Flux.2 Klein (local)", [slider("denoise", "Denoise", 0.05, 1, 0.05, 1)]), "negative", "lora2", "lora2_strength", "turbo_mode"), default: true }],
         description: "Put the face/head of the second image on the first."
       },
       {
@@ -2980,7 +2982,7 @@ var init_registry = __esm({
         engines: [
           { id: "h3", label: "MiniMax H3 \u2014 text / first-last frame (local)", family: "h3", default: true, params: h3Params(false) },
           { id: "h3-ref", label: "MiniMax H3 \u2014 multi-reference (local)", family: "h3", params: h3Params(true) },
-          { id: "ltx25", label: "LTX 2.5 (local, with audio)", family: "ltx25", params: [sel("aspect", "Aspect ratio", [...ASPECTS, "auto"], "16:9"), megapixels(1), slider("seconds", "Length (s)", 2, 20, 1, 5), toggle("chain_last", "Several clips", true, { note: "separate prompts with ---: start each clip from the last frame of the one before" }), toggle("stitch", "Stitch clips into one video", true, { note: "Joins only the --- clips of this card. To join several cards, use Video Stitch." }), slider("steps", "Steps", 1, 40, 1, 12, { advanced: true }), slider("cfg", "Guidance", 0, 10, 0.1, 1, { advanced: true }), dyn("sampler", "Sampler", "samplers", "euler_ancestral", { advanced: true }), dyn("scheduler", "Scheduler", "schedulers", "linear_quadratic", { advanced: true }), text("stage2", "Stage-2 sigmas", "0.85, 0.7250, 0.4219, 0.0", false, { advanced: true }), ...loras("ltx25"), toggle("auto_prompt", "Auto Prompt", false, { note: "Write the prompt with the LLM before generating." }), seed] }
+          { id: "ltx25", label: "LTX 2.5 (local, with audio)", family: "ltx25", params: [sel("aspect", "Aspect ratio", [...ASPECTS, "auto"], "16:9"), megapixels(1), slider("seconds", "Length (s)", 2, 20, 1, 5), toggle("chain_last", "Several clips", true, { note: "separate prompts with ---: start each clip from the last frame of the one before" }), toggle("stitch", "Stitch clips into one video", true, { note: "Joins only the --- clips of this card. To join several cards, use Video Stitch." }), slider("steps", "Steps", 1, 40, 1, 12, { advanced: true }), slider("cfg", "Guidance", 0, 10, 0.1, 1, { advanced: true }), dyn("sampler", "Sampler", "samplers", "euler_ancestral", { advanced: true }), dyn("scheduler", "Scheduler", "schedulers", "linear_quadratic", { advanced: true }), text("stage2", "Stage-2 sigmas", "0.85, 0.7250, 0.4219, 0.0", false, { advanced: true }), ...loras("ltx25", false), toggle("auto_prompt", "Auto Prompt", false, { note: "Write the prompt with the LLM before generating." }), seed] }
         ],
         description: "Text \u2192 video, or first/last frame \u2192 video (LTX 2.5). LTX 2.5 or MiniMax H3. Other models: ComfyUI Workflow node."
       },
@@ -3042,7 +3044,7 @@ var init_registry = __esm({
         kind: "source",
         inputs: [{ id: "lora_in", label: "More LoRAs", type: "lora", optional: true, multi: true }],
         outputs: [{ id: "lora", label: "LoRA", type: "lora" }],
-        params: [dyn("lora", "LoRA", "loras:all", "none"), slider("strength", "Strength", -2, 2, 0.05, 1)],
+        params: [dyn("lora", "LoRA", "loras:all", "none"), slider("strength", "Strength", 0, 2, 0.05, 1)],
         description: "One LoRA. Wire it into any image or video node \u2014 chain several cards to stack LoRAs."
       },
       {
@@ -3178,7 +3180,7 @@ var init_registry = __esm({
         const previewParam = num("preview_frames", "Test on the first N frames (0 = whole video)", 0, { advanced: true }, 0, 600, 1);
         const vin = [{ id: "video", label: "Video", type: "video" }], vout = [{ id: "video", label: "Video", type: "video" }];
         const withPrompt = (n4) => ({ ...n4, inputs: [...n4.inputs, P.textIn("prompt", "Prompt (Latent Upscale / LTX 2.5 Upscale)", true), P.loraIn()] });
-        const pp = (id, title, params, description, engines) => ({ id, title, category: "Postprocess", kind: "generate", inputs: vin, outputs: vout, params: engines ? params : [...params, fpsParam, previewParam], engines: engines?.map((e) => ({ ...e, params: [...e.params ?? [], fpsParam, previewParam] })), description });
+        const pp = (id, title, params, description, engines) => ({ id, title, category: "Postprocess", kind: "generate", inputs: vin, outputs: vout, params: engines ? params : [...params, fpsParam, previewParam], engines: engines?.map((e) => ({ ...e, params: [...e.params ?? [], ...e.id === "h3lat" || e.id === "ltx" ? [] : [fpsParam], previewParam] })), description });
         const rtxP = (pre, whenOk = () => true) => [
           sel(`${pre}mode`, "Size by", ["scale", "short", "long", "wh"], "scale", { when: whenOk }),
           slider(`${pre}scale`, "Scale", 1, 4, 0.25, 2, { when: (p) => whenOk(p) && p[`${pre}mode`] === "scale" }),
@@ -3223,7 +3225,7 @@ var init_registry = __esm({
               toggle("fv_color", "Colour fix", true),
               num("fv_tile", "Tile size", 384, { advanced: true }, 64, 2048, 32),
               num("fv_overlap", "Tile overlap", 32, { advanced: true }, 0, 512, 8),
-              num("fv_seed", "Seed", 42, { advanced: true }),
+              num("fv_seed", "Seed", 42, { advanced: true }, 0),
               toggle("two_pass", "2nd pass with RTX VSR", false),
               ...rtxP("p2_", (p) => !!p.two_pass)
             ] },
@@ -3236,14 +3238,14 @@ var init_registry = __esm({
               sel("rc_kernels", "Kernels", ["fast", "exact"], "fast", { advanced: true }),
               sel("rc_encoder", "Encoder", ["auto", "hevc nvenc", "h264 nvenc", "h264"], "auto", { advanced: true }),
               toggle("rc_kv", "KV offload", false, { advanced: true }),
-              num("rc_seed", "Seed", 42, { advanced: true }),
+              num("rc_seed", "Seed", 42, { advanced: true }, 0),
               toggle("two_pass", "2nd pass with RTX VSR", false),
               ...rtxP("p2_", (p) => !!p.two_pass)
             ] },
             { id: "relayvsr", label: "RelayVSR", family: "post", params: [
               dyn("rl_unet", "RelayVSR UNET (none = the x2 model)", "relayvsr_unets", "none"),
               dyn("rl_vae", "RelayVSR VAE (the same x as the UNET; none = the x2 VAE)", "relayvsr_vaes", "none"),
-              num("rl_seed", "Seed", 42, { advanced: true }),
+              num("rl_seed", "Seed", 42, { advanced: true }, 0),
               toggle("two_pass", "2nd pass with RTX VSR", false),
               ...rtxP("p2_", (p) => !!p.two_pass)
             ] },
@@ -3599,6 +3601,15 @@ var init_tiledMigrate = __esm({
   }
 });
 
+// src/backend/uid.ts
+var uid;
+var init_uid = __esm({
+  "src/backend/uid.ts"() {
+    "use strict";
+    uid = (p = "a") => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  }
+});
+
 // src/backend/turboMemory.ts
 function saveTurboPick(kind, lora) {
   if (!lora || lora === "none") return;
@@ -3672,18 +3683,61 @@ var init_turboSteps = __esm({
   }
 });
 
+// src/backend/canvases.ts
+async function ok(r) {
+  if (r.ok) return r;
+  let msg = `HTTP ${r.status}`;
+  try {
+    const j = await r.json();
+    if (j?.error) msg = j.error;
+  } catch {
+  }
+  throw new Error(msg);
+}
+var BASE, path, saveCanvas;
+var init_canvases = __esm({
+  "src/backend/canvases.ts"() {
+    "use strict";
+    BASE = "/canvers/canvases";
+    path = (name) => `${BASE}/${encodeURIComponent(name)}`;
+    saveCanvas = async (name, project) => {
+      await ok(await fetch(path(name), { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(project) }));
+    };
+  }
+});
+
+// src/backend/windowSlot.ts
+var slot, winKey;
+var init_windowSlot = __esm({
+  "src/backend/windowSlot.ts"() {
+    "use strict";
+    slot = 0;
+    winKey = (base2) => slot ? `${base2}.w${slot}` : base2;
+  }
+});
+
 // src/store/graph.ts
 var graph_exports = {};
 __export(graph_exports, {
   hasUnsavedAutosave: () => hasUnsavedAutosave,
   restoreAutosave: () => restoreAutosave,
+  saveOpenCanvas: () => saveOpenCanvas,
   setHostSerializer: () => setHostSerializer,
   startAutosave: () => startAutosave,
-  useGraph: () => useGraph
+  useGraph: () => useGraph,
+  withResultsOf: () => withResultsOf,
+  writeAutosave: () => writeAutosave
 });
 function measure(n4) {
   const el = typeof document !== "undefined" ? document.querySelector(`.react-flow__node[data-id="${n4.id}"]`) : null;
   return { w: n4.w ?? (el?.offsetWidth || 300), h: n4.h ?? (el?.offsetHeight || 260) };
+}
+function withResultsOf(nodes, now) {
+  const cur = new Map(now.map((n4) => [n4.id, n4]));
+  return nodes.map((n4) => {
+    const c = cur.get(n4.id);
+    return c && c.results !== n4.results ? { ...n4, results: c.results, activeResult: c.activeResult, pick: c.pick } : n4;
+  });
 }
 function fillTurbo(nodes) {
   const t2 = useSettings.getState().h3Turbo;
@@ -3737,18 +3791,26 @@ function startAutosave() {
       return;
     }
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      try {
-        const g = useGraph.getState();
-        localStorage.setItem(AUTO_KEY, JSON.stringify({ ...g.toProject(), savedAs: g.canvasFile, dirty: g.dirty }));
-      } catch {
-      }
-    }, 600);
+    timer = setTimeout(writeAutosave, 600);
   });
+}
+function writeAutosave() {
+  try {
+    const g = useGraph.getState();
+    localStorage.setItem(winKey(AUTO_KEY), JSON.stringify({ ...g.toProject(), savedAs: g.canvasFile, dirty: g.dirty }));
+  } catch {
+  }
+}
+async function saveOpenCanvas(file) {
+  const a = useGraph.getState();
+  await saveCanvas(file, a.toProject());
+  const b = useGraph.getState();
+  if (b.projectId !== a.projectId || b.canvasFile !== a.canvasFile) return;
+  useGraph.setState({ canvasFile: file, dirty: b.nodes !== a.nodes || b.edges !== a.edges || b.projectName !== a.projectName });
 }
 function hasUnsavedAutosave() {
   try {
-    const p = JSON.parse(localStorage.getItem(AUTO_KEY) ?? "null");
+    const p = JSON.parse(localStorage.getItem(winKey(AUTO_KEY)) ?? "null");
     if (!p || p.app !== "ai-one-studio-canvers" || !p.nodes?.length) return false;
     return p.dirty ?? !p.savedAs;
   } catch {
@@ -3757,7 +3819,7 @@ function hasUnsavedAutosave() {
 }
 function restoreAutosave() {
   try {
-    const raw = localStorage.getItem(AUTO_KEY);
+    const raw = localStorage.getItem(winKey(AUTO_KEY));
     if (!raw) return false;
     const p = JSON.parse(raw);
     if (p?.app !== "ai-one-studio-canvers") return false;
@@ -3768,17 +3830,20 @@ function restoreAutosave() {
     return false;
   }
 }
-var MODE_KEY, RUNS_KEY, CLIP_KEY, cardClip, readMode, readRuns, writeRuns, hostSerializer, setHostSerializer, useGraph, REMEMBER_ADVANCED, quiet, AUTO_KEY, timer;
+var MODEL_PARAMS, MODE_KEY, RUNS_KEY, CLIP_KEY, cardClip, readMode, readRuns, writeRuns, hostSerializer, setHostSerializer, useGraph, REMEMBER_ADVANCED, quiet, AUTO_KEY, timer;
 var init_graph = __esm({
   "src/store/graph.ts"() {
     "use strict";
     init_tiledMigrate();
     init_esm();
     init_registry();
-    init_comfy();
+    init_uid();
     init_settings();
     init_turboMemory();
     init_turboSteps();
+    init_canvases();
+    init_windowSlot();
+    MODEL_PARAMS = ["steps", "cfg", "sampler", "scheduler", "turbo_mode", "lora1", "lora1_strength", "lora2", "lora2_strength"];
     MODE_KEY = "canvers.mode";
     RUNS_KEY = "canvers.runs.v1";
     CLIP_KEY = "canvers.cards.clip";
@@ -3793,14 +3858,14 @@ var init_graph = __esm({
     };
     readRuns = () => {
       try {
-        return JSON.parse(localStorage.getItem(RUNS_KEY) ?? "[]");
+        return JSON.parse(localStorage.getItem(winKey(RUNS_KEY)) ?? "[]");
       } catch {
         return [];
       }
     };
     writeRuns = (r) => {
       try {
-        localStorage.setItem(RUNS_KEY, JSON.stringify(r.slice(0, 150).map((x) => x.status === "running" ? { ...x, status: "error", error: "interrupted" } : x)));
+        localStorage.setItem(winKey(RUNS_KEY), JSON.stringify(r.slice(0, 150).map((x) => x.status === "running" ? { ...x, status: "error", error: "interrupted" } : x)));
       } catch {
       }
     };
@@ -3849,13 +3914,13 @@ var init_graph = __esm({
         const { past, future, nodes, edges } = get();
         const prev = past[past.length - 1];
         if (!prev) return;
-        set2({ ...prev, past: past.slice(0, -1), future: [{ nodes, edges }, ...future] });
+        set2({ ...prev, nodes: withResultsOf(prev.nodes, nodes), past: past.slice(0, -1), future: [{ nodes, edges }, ...future] });
       },
       redo: () => {
         const { past, future, nodes, edges } = get();
         const next = future[0];
         if (!next) return;
-        set2({ ...next, past: [...past, { nodes, edges }], future: future.slice(1) });
+        set2({ ...next, nodes: withResultsOf(next.nodes, nodes), past: [...past, { nodes, edges }], future: future.slice(1) });
       },
       addNode: (defId, x, y, init) => {
         const def = byId.get(defId);
@@ -3972,6 +4037,16 @@ var init_graph = __esm({
             const fresh = defaultParams(def, engineId);
             const params = { ...fresh };
             for (const k of Object.keys(fresh)) if (k in n4.params && typeof n4.params[k] === typeof fresh[k]) params[k] = n4.params[k];
+            const was = engineFor(def, n4.engineId), now = engineFor(def, engineId);
+            if (!was?.family || was.family !== now?.family) {
+              for (const k of MODEL_PARAMS) if (k in fresh) params[k] = fresh[k];
+              if ("negative" in fresh && n4.params.negative === was?.params?.find((x) => x.id === "negative")?.default) params.negative = fresh.negative;
+            } else if (n4.params._turbo_prev) {
+              try {
+                params._turbo_prev = JSON.stringify({ ...JSON.parse(String(n4.params._turbo_prev)), e: engineId });
+              } catch {
+              }
+            }
             return { ...n4, engineId, params };
           })
         });
@@ -4081,7 +4156,6 @@ var init_graph = __esm({
       openAssetPicker: (nodeId) => set2({ assetPicker: nodeId }),
       openFacePicker: (nodeId) => set2({ facePicker: nodeId }),
       toProject: () => ({ app: "ai-one-studio-canvers", version: 1, id: get().projectId, name: get().projectName, nodes: hostSerializer ? get().nodes.map(hostSerializer) : get().nodes, edges: get().edges, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), ...get().directorPair ? { director: get().directorPair } : {} }),
-      markSaved: (file) => set2({ canvasFile: file, dirty: false }),
       setDirectorPair: (directorPair) => set2({ directorPair }),
       loadProject: (p, file = null, dirty = false) => quietly(() => set2({ canvasFile: file, dirty, directorPair: p.director ?? null, projectId: p.id ?? uid("p"), projectName: p.name || "untitled", nodes: fillTurbo(p.nodes ?? []), edges: p.edges ?? [], runtime: {}, selected: [], past: [], future: [], fitTick: get().fitTick + 1 })),
       newProject: () => quietly(() => set2({ canvasFile: null, dirty: false, directorPair: null, projectId: uid("p"), projectName: "untitled", nodes: [], edges: [], runtime: {}, selected: [], past: [], future: [] })),
@@ -6187,7 +6261,10 @@ var init_i18n_cards = __esm({
       "Needs the pack": "\uD544\uC694\uD55C \uB178\uB4DC \uD329:",
       "Load All": "\uBAA8\uB450 \uBD88\uB7EC\uC624\uAE30",
       "Loading\u2026": "\uBD88\uB7EC\uC624\uB294 \uC911\u2026",
-      "CodecOPSD LoRA": "CodecOPSD LoRA"
+      "CodecOPSD LoRA": "CodecOPSD LoRA",
+      "Seed of this result": "\uC774 \uACB0\uACFC\uC758 \uC2DC\uB4DC",
+      "Use this seed again": "\uC774 \uC2DC\uB4DC\uB97C \uB2E4\uC2DC \uC4F0\uAE30",
+      "ComfyUI restarted or dropped this job, so it will not finish. Press Generate again.": "ComfyUI\uAC00 \uB2E4\uC2DC \uC2DC\uC791\uB410\uAC70\uB098 \uC791\uC5C5\uC774 \uC0AC\uB77C\uC838\uC11C \uB05D\uB098\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC0DD\uC131\uC744 \uB2E4\uC2DC \uB20C\uB7EC \uC8FC\uC138\uC694."
     };
   }
 });
@@ -7265,7 +7342,7 @@ async function loadComfy() {
 async function pollRh(task) {
   const have = finished.get(String(task.taskId));
   if (have) return { ok: true, state: "SUCCESS", byNode: have };
-  const r = await postJson(`${BASE}poll`, task).catch((e) => ({ ok: false, error: e.message }));
+  const r = await postJson(`${BASE2}poll`, task).catch((e) => ({ ok: false, error: e.message }));
   if (r.ok) {
     const n4 = r.code === 807 ? (notFound.get(String(task.taskId)) ?? 0) + 1 : 0;
     notFound.set(String(task.taskId), n4);
@@ -7288,7 +7365,7 @@ async function cancelRh(id) {
   const taskId = rhTaskOf(id)?.taskId;
   if (!taskId || cancelled.has(taskId)) return;
   cancelled.add(taskId);
-  const r = await postJson(`${BASE}cancel`, { taskId }).catch((e) => ({ ok: false, error: e.message }));
+  const r = await postJson(`${BASE2}cancel`, { taskId }).catch((e) => ({ ok: false, error: e.message }));
   if (!r.ok && !String(r.error).includes("NOT_FOUND")) {
     cancelled.delete(taskId);
     void cancelRefused(r.error, taskId);
@@ -7331,7 +7408,7 @@ async function followRh(id, signal, progress) {
 }
 async function runOnRunningHub(graph, signal, progress, remember, plus = false) {
   if (Object.values(graph).some((n4) => n4.class_type === "TextGenerate")) return null;
-  const check = await postJson(`${BASE}check`, { graph }).catch(() => null);
+  const check = await postJson(`${BASE2}check`, { graph }).catch(() => null);
   if (!check) throw new Error(t("RunningHub needs the STUDIO ONE node pack v1.76 or newer."));
   if (check.local) return null;
   const g = structuredClone(graph);
@@ -7352,13 +7429,13 @@ async function runOnRunningHub(graph, signal, progress, remember, plus = false) 
   progress(t("RunningHub: uploading"));
   remember(RH_ID);
   const send2 = { graph: g, ...plus ? { instanceType: "plus" } : {} };
-  let task = await postJson(`${BASE}submit`, send2);
+  let task = await postJson(`${BASE2}submit`, send2);
   while (!task.ok && String(task.error).includes("TASK_QUEUE_MAXED")) {
     stop();
     progress(`${t("RunningHub: waiting for a free slot")} ${clock()}`);
     await pause(1e4, signal);
     stop();
-    task = await postJson(`${BASE}submit`, send2);
+    task = await postJson(`${BASE2}submit`, send2);
   }
   if (!task.ok) {
     const missing = String(task.error).match(/_name\d?: '([^']+\.(?:safetensors|ckpt|gguf|pt|pth))' not in|Model not found in [^:]+: ([^"\\]+?\.(?:safetensors|ckpt|gguf|pt|pth))|with filename '([^']+)' not found/)?.slice(1).find(Boolean);
@@ -7369,7 +7446,7 @@ async function runOnRunningHub(graph, signal, progress, remember, plus = false) 
   remember(id);
   return followRh(id, signal, progress);
 }
-var import_react6, BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, rhActive, lastActive, backendOf, BASE, rhConfig, KNOWN_NAMES, useMissing, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, warned2, cancelRefused, pause, clockSince;
+var import_react6, BACKEND_PARAM, DEFAULT_KEY, readDefault, useRh, rhActive, lastActive, backendOf, BASE2, rhConfig, KNOWN_NAMES, useMissing, GPU_PARAM, isH3Card, baseName, RH_ID, isRhId, rhTaskId, rhTaskOf, notFound, rhGone, finished, rhLost, cancelled, warned2, cancelRefused, pause, clockSince;
 var init_rh = __esm({
   "src/backend/rh.ts"() {
     "use strict";
@@ -7408,8 +7485,8 @@ var init_rh = __esm({
         void loadComfy();
       }, 8e3);
     }
-    BASE = "/tj_studio_one/runninghub/";
-    rhConfig = () => getJson(`${BASE}config`);
+    BASE2 = "/tj_studio_one/runninghub/";
+    rhConfig = () => getJson(`${BASE2}config`);
     KNOWN_NAMES = { "z-Image-Vae.safetensors": "ae.safetensors" };
     useMissing = create(() => ({ set: /* @__PURE__ */ new Set(), asked: false }));
     GPU_PARAM = "__gpu";
@@ -7544,6 +7621,7 @@ var init_llmGuard = __esm({
 // src/backend/comfy.ts
 var comfy_exports = {};
 __export(comfy_exports, {
+  LOST_MESSAGE: () => LOST_MESSAGE,
   assetFromFile: () => assetFromFile,
   cancelPrompt: () => cancelPrompt,
   clearInflight: () => clearInflight,
@@ -7557,6 +7635,7 @@ __export(comfy_exports, {
   markResume: () => markResume,
   objectInfo: () => objectInfo,
   onSocket: () => onSocket,
+  promptGone: () => promptGone,
   readInflight: () => readInflight,
   readPlans: () => readPlans,
   recoverPrompt: () => recoverPrompt,
@@ -7582,8 +7661,9 @@ function friendlyError(m) {
   return m;
 }
 async function interrupt(promptId) {
+  if (!promptId) return;
   try {
-    const res = await fetch(url("/interrupt"), promptId ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt_id: promptId }) } : { method: "POST" });
+    const res = await fetch(url("/interrupt"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt_id: promptId }) });
     const d = await res.json().catch(() => null);
     if (d?.taskId) void cancelRefused(d.error, d.taskId);
   } catch {
@@ -7592,15 +7672,18 @@ async function interrupt(promptId) {
 async function cancelPrompt(promptId) {
   if (isRhId(promptId)) return cancelRh(promptId);
   try {
-    const q = await getJson("/queue");
-    if ((q.queue_running ?? []).some((j) => j[1] === promptId)) {
-      await interrupt(promptId);
-      return;
-    }
-    if ((q.queue_pending ?? []).some((j) => j[1] === promptId)) {
-      await fetch(url("/queue"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ delete: [promptId] }) });
-    }
+    await fetch(url("/queue"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ delete: [promptId] }) });
   } catch {
+  }
+  await interrupt(promptId);
+}
+async function promptGone(promptId) {
+  try {
+    const q = await getJson("/queue");
+    if ([...q.queue_running ?? [], ...q.queue_pending ?? []].some((j) => j[1] === promptId)) return false;
+    return !(await getJson(`/history/${promptId}`))[promptId];
+  } catch {
+    return false;
   }
 }
 async function uploadToInput(blob, name) {
@@ -7676,14 +7759,14 @@ function onSocket(l) {
 }
 function readInflight() {
   try {
-    return JSON.parse(localStorage.getItem(INFLIGHT_KEY) ?? "{}");
+    return JSON.parse(localStorage.getItem(winKey(INFLIGHT_KEY)) ?? "{}");
   } catch {
     return {};
   }
 }
 function writeInflight(v) {
   try {
-    localStorage.setItem(INFLIGHT_KEY, JSON.stringify(v));
+    localStorage.setItem(winKey(INFLIGHT_KEY), JSON.stringify(v));
   } catch {
   }
 }
@@ -7698,7 +7781,7 @@ function forgetInflight(promptId) {
 }
 function readPlans() {
   try {
-    return JSON.parse(localStorage.getItem(PLAN_KEY) ?? "{}");
+    return JSON.parse(localStorage.getItem(winKey(PLAN_KEY)) ?? "{}");
   } catch {
     return {};
   }
@@ -7707,7 +7790,7 @@ function writePlan(nodeId, plan) {
   const v = readPlans();
   v[nodeId] = plan;
   try {
-    localStorage.setItem(PLAN_KEY, JSON.stringify(v));
+    localStorage.setItem(winKey(PLAN_KEY), JSON.stringify(v));
   } catch {
   }
 }
@@ -7716,7 +7799,7 @@ function clearPlan(nodeId) {
   if (nodeId in v) {
     delete v[nodeId];
     try {
-      localStorage.setItem(PLAN_KEY, JSON.stringify(v));
+      localStorage.setItem(winKey(PLAN_KEY), JSON.stringify(v));
     } catch {
     }
   }
@@ -7727,7 +7810,8 @@ function takeResume(nodeId) {
 }
 function clearInflight() {
   try {
-    localStorage.removeItem(INFLIGHT_KEY);
+    localStorage.removeItem(winKey(INFLIGHT_KEY));
+    localStorage.removeItem(winKey(PLAN_KEY));
   } catch {
   }
 }
@@ -7780,7 +7864,13 @@ async function runPrompt(graph, opts = {}) {
 }
 async function queuePrompt(graph, opts) {
   await waitForLocalLlmIdle();
-  const nodeOfRun = opts.signal ? runContext.get(opts.signal)?.node : void 0;
+  const stopped = () => {
+    if (opts.signal?.aborted) throw new Error("cancelled");
+  };
+  stopped();
+  const ctx = opts.signal ? runContext.get(opts.signal) : void 0;
+  const nodeOfRun = ctx?.node;
+  const meta = opts.meta || ctx?.seed !== void 0 ? { ...ctx?.seed !== void 0 ? { seed: ctx.seed } : {}, ...opts.meta } : void 0;
   const attached = !!opts.attach && isRhId(opts.attach);
   if (attached || !opts.attach && opts.signal && rhRuns.has(opts.signal)) {
     let id = attached ? opts.attach : "";
@@ -7789,7 +7879,7 @@ async function queuePrompt(graph, opts) {
       opts.onQueued?.(next);
       if (nodeOfRun) {
         const v = readInflight();
-        v[nodeOfRun] = { promptId: next, t: Date.now(), ...opts.meta ? { meta: opts.meta } : {} };
+        v[nodeOfRun] = { promptId: next, t: Date.now(), ...meta ? { meta } : {} };
         writeInflight(v);
       }
     };
@@ -7806,6 +7896,7 @@ async function queuePrompt(graph, opts) {
   let promptId;
   if (opts.attach) promptId = opts.attach;
   else {
+    stopped();
     const res = await fetch(url("/prompt"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -7819,11 +7910,14 @@ async function queuePrompt(graph, opts) {
     }
     promptId = data.prompt_id;
   }
+  if (opts.signal?.aborted) {
+    await cancelPrompt(promptId);
+    throw new Error("cancelled");
+  }
   opts.onQueued?.(promptId);
-  const runNodeId = opts.signal ? runContext.get(opts.signal)?.node : void 0;
-  if (runNodeId) {
+  if (nodeOfRun) {
     const v = readInflight();
-    v[runNodeId] = { promptId, t: Date.now(), ...opts.meta ? { meta: opts.meta } : {} };
+    v[nodeOfRun] = { promptId, t: Date.now(), ...meta ? { meta } : {} };
     writeInflight(v);
   }
   return new Promise((resolve, reject) => {
@@ -7882,11 +7976,15 @@ async function queuePrompt(graph, opts) {
       finish(new Error("cancelled"));
     };
     opts.signal?.addEventListener("abort", onAbort);
+    let ticks = 0;
     poll = setInterval(async () => {
       try {
         const h = await getJson(`/history/${promptId}`);
         const e = h[promptId];
-        if (!e) return;
+        if (!e) {
+          if (++ticks % 6 === 0 && await promptGone(promptId)) finish(new Error(LOST_MESSAGE));
+          return;
+        }
         if (e.status?.status_str === "error") {
           if ((e.status.messages ?? []).some((x) => x?.[0] === "execution_interrupted")) return finish(new Error("cancelled"));
           const msg = (e.status.messages ?? []).find((x) => x[0] === "execution_error")?.[1]?.exception_message;
@@ -7911,7 +8009,7 @@ async function freeModels() {
   } catch {
   }
 }
-var clientId, viewUrl, uid, ws, listeners2, opening, runContext, rhRuns, rhPlus, INFLIGHT_KEY, PLAN_KEY, resumeNodes, markResume;
+var clientId, viewUrl, LOST_MESSAGE, ws, listeners2, opening, runContext, rhRuns, rhPlus, INFLIGHT_KEY, PLAN_KEY, resumeNodes, markResume;
 var init_comfy = __esm({
   "src/backend/comfy.ts"() {
     "use strict";
@@ -7921,9 +8019,12 @@ var init_comfy = __esm({
     init_cloud();
     init_http();
     init_llmGuard();
+    init_windowSlot();
+    init_uid();
+    init_uid();
     clientId = globalThis.crypto?.randomUUID?.() ?? String(Math.random()).slice(2);
     viewUrl = (f) => url(`/view?filename=${encodeURIComponent(f.filename)}&subfolder=${encodeURIComponent(f.subfolder)}&type=${f.type}`);
-    uid = (p = "a") => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+    LOST_MESSAGE = "ComfyUI restarted or dropped this job, so it will not finish. Press Generate again.";
     ws = null;
     listeners2 = /* @__PURE__ */ new Set();
     opening = null;
@@ -7942,7 +8043,7 @@ var init_comfy = __esm({
 // mcp/server.ts
 init_settings();
 import fs from "node:fs";
-import path from "node:path";
+import path2 from "node:path";
 
 // src/engine/run.ts
 init_comfy();
@@ -8673,9 +8774,7 @@ async function resolveH3Models(user, mode) {
   };
 }
 function h3Frames(seconds) {
-  let n4 = Math.min(362, Math.max(124, Math.round(seconds * FPS)));
-  while (n4 % 17 !== 5) n4++;
-  return n4;
+  return Math.min(362, Math.max(124, Math.round((seconds * FPS - 5) / 17) * 17 + 5));
 }
 function h3Size(aspect2, mp) {
   const [a, b] = aspect2.split(":").map(Number);
@@ -8790,7 +8889,7 @@ async function buildH3Graph(job) {
   const frames = h3Frames(job.seconds);
   const turbo = effectiveTurbo(o, has);
   const hires = o.hires && (isDistilled(turbo) || o.turbo === "none");
-  const final = job.size ?? h3Size(job.aspect, hires ? o.hiresFinalMp : job.megapixels);
+  const final = h3Size(job.aspect, hires ? o.hiresFinalMp : job.megapixels);
   const start = hires ? h3Size(job.aspect, o.hiresStartMp) : final;
   const steps = hires ? hiresTotalSteps(o, o.turbo === "none" ? "none" : turbo) : turbo === "none" ? Math.max(1, Math.round(job.steps)) : Math.max(1, Math.round(o.turboSteps));
   const g = {};
@@ -9534,27 +9633,27 @@ init_settings();
 var PREFIX = "canvers_llm_";
 var VPREFIX = "canvers_vision_";
 async function loadServerSettings() {
-  const was = { main: new Set(llmDirty.main), vision: new Set(llmDirty.vision), same: llmDirty.same };
   try {
     const { settings } = await getJson("/tj_shared/llm_settings");
+    const was = { main: new Set(llmDirty.main), vision: new Set(llmDirty.vision), same: llmDirty.same };
     const patch = {};
     for (const k of Object.keys(DEFAULT_LLM)) {
       const v = settings?.[PREFIX + k];
-      if (v !== void 0 && typeof v === typeof DEFAULT_LLM[k]) patch[k] = v;
+      if (v !== void 0 && typeof v === typeof DEFAULT_LLM[k] && !was.main.has(k)) patch[k] = v;
     }
     if (Object.keys(patch).length) useSettings.getState().setLlm(patch);
     const vp = {};
     for (const k of Object.keys(DEFAULT_LLM)) {
       const v = settings?.[VPREFIX + k];
-      if (v !== void 0 && typeof v === typeof DEFAULT_LLM[k]) vp[k] = v;
+      if (v !== void 0 && typeof v === typeof DEFAULT_LLM[k] && !was.vision.has(k)) vp[k] = v;
     }
     if (Object.keys(vp).length) useSettings.getState().setVisionLlm(vp);
-    if (typeof settings?.[VPREFIX + "same"] === "boolean") useSettings.getState().setVision({ same: settings[VPREFIX + "same"] });
+    if (typeof settings?.[VPREFIX + "same"] === "boolean" && !was.same) useSettings.getState().setVision({ same: settings[VPREFIX + "same"] });
+    llmDirty.main = was.main;
+    llmDirty.vision = was.vision;
+    llmDirty.same = was.same;
   } catch {
   }
-  llmDirty.main = was.main;
-  llmDirty.vision = was.vision;
-  llmDirty.same = was.same;
 }
 var sentKeys = /* @__PURE__ */ new Map();
 var ROLES = { text: "img_enhance", vision: "img_i2p" };
@@ -9667,6 +9766,11 @@ async function runLlm(req) {
 async function runLlmNow(req, retried) {
   const l = req.llm ?? useSettings.getState().llm;
   const images = req.images ?? [];
+  if (images.length > 1) {
+    const out = [];
+    for (const im of images) out.push(await runLlmNow({ ...req, images: [im] }, retried));
+    return out.filter(Boolean).join("\n");
+  }
   if (l.backend === "comfy" && !l.text_encoder_name) {
     const vis = !!images.length && l === useSettings.getState().vision.llm;
     throw new Error(`ComfyUI TextGenerate has no text encoder: pick one in Settings \u2192 ${vis ? "LLM (Vision)" : "LLM (Brief)"} backend and save.`);
@@ -10461,15 +10565,14 @@ async function buildImageGraph(job) {
   if (isCloud()) requireChosen(job.family, job.models, picked.lists);
   if (!picked.model) throw new Error(`No ${job.family} diffusion model found. Pick one in Settings \u2192 Image models.`);
   const m = { model: picked.model, textEncoder: picked.textEncoder, vae: picked.vae };
-  const withDefaults = { ...job, negative: job.negative || picked.negative };
-  if (job.family === "moss") return buildMoss(withDefaults, m);
-  if (job.family === "klein") return buildKlein(withDefaults, m);
-  if (job.family === "krea2") return buildKrea2(withDefaults, m);
-  if (job.family === "qwen21") return buildQwen21(withDefaults, m);
-  if (job.family === "qwen") return buildQwen(withDefaults, m);
-  if (job.family === "anima") return buildKrea2(withDefaults, m, true);
-  if (job.family === "sdxl") return buildSdxl(withDefaults, m);
-  return buildZImage(withDefaults, m);
+  if (job.family === "moss") return buildMoss(job, m);
+  if (job.family === "klein") return buildKlein(job, m);
+  if (job.family === "krea2") return buildKrea2(job, m);
+  if (job.family === "qwen21") return buildQwen21(job, m);
+  if (job.family === "qwen") return buildQwen(job, m);
+  if (job.family === "anima") return buildKrea2(job, m, true);
+  if (job.family === "sdxl") return buildSdxl(job, m);
+  return buildZImage(job, m);
 }
 
 // src/engine/run.ts
@@ -10663,6 +10766,12 @@ function need2(v, what) {
   if (v === void 0 || Array.isArray(v) && !v.length) throw new Error(`${what} is not connected`);
   return v;
 }
+function noteSeed(c, seed2) {
+  c.usedSeed = seed2;
+  const r = c.signal && runContext.get(c.signal);
+  if (r) r.seed = seed2;
+  return seed2;
+}
 
 // src/engine/more.ts
 init_i18n();
@@ -10810,16 +10919,16 @@ async function enhanceWithImages(o) {
 
 // src/backend/assetlib.ts
 init_http();
-var BASE2 = "/tj_node/reflib";
-var libFile = (id) => url(`${BASE2}/file/${id}`);
+var BASE3 = "/tj_node/reflib";
+var libFile = (id) => url(`${BASE3}/file/${id}`);
 async function listAssets(q = {}) {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(q)) if (v) p.set(k, v);
   p.set("limit", "500");
-  const r = await getJson(`${BASE2}/assets?${p}`);
+  const r = await getJson(`${BASE3}/assets?${p}`);
   return r.assets ?? [];
 }
-var resolveRefs = (mode, project, assets, prompt = "") => postJson(`${BASE2}/resolve`, { mode, project: project ? Number(project) : void 0, assets: assets.map(Number), prompt });
+var resolveRefs = (mode, project, assets, prompt = "") => postJson(`${BASE3}/resolve`, { mode, project: project ? Number(project) : void 0, assets: assets.map(Number), prompt });
 var safeAssetName = (n4) => n4.replace(/[^\wㄱ-힝]+/g, "_").replace(/^_+|_+$/g, "");
 async function registerAsset(file, category, name, subcategory) {
   const fd = new FormData();
@@ -10827,14 +10936,14 @@ async function registerAsset(file, category, name, subcategory) {
   fd.append("file", file, file.name);
   fd.append("category", category);
   fd.append("name", safeAssetName(name || file.name.replace(/\.[^.]+$/, "")) || "asset");
-  const r = await fetch(url(`${BASE2}/assets`), { method: "POST", body: fd });
+  const r = await fetch(url(`${BASE3}/assets`), { method: "POST", body: fd });
   const j = await r.json();
   if (!j.ok) throw new Error(j.detail ?? j.code ?? j.error ?? "register failed");
   return j.asset;
 }
 var FALLBACK_CATS = ["character", "background", "prop", "etc"];
 var catList = FALLBACK_CATS.map((name) => ({ name, count: 0 }));
-var deleteAsset = (id) => postJson(`${BASE2}/assets/${id}/delete`, { force: false });
+var deleteAsset = (id) => postJson(`${BASE3}/assets/${id}/delete`, { force: false });
 
 // src/backend/camera.ts
 var parse = (s) => {
@@ -11269,10 +11378,10 @@ async function itdaUpload(a) {
   if (!r.ok || !p) throw new Error("ITDA could not take the file (is ITDA ONE STUDIO installed?)");
   return p;
 }
-var sceneDetect = (path2, threshold, fps = 24) => postJson("/itda_studio_one/api/scene_detect", { project: PROJECT, path: path2, fps, threshold });
-var beatDetect = (path2, fps = 24) => postJson("/itda_studio_one/api/beat_detect", { project: PROJECT, path: path2, fps });
-var itdaProbe = (path2) => postJson("/itda_studio_one/api/probe", { project: PROJECT, path: path2 });
-var itdaFileUrl = (path2) => url(`/itda_studio_one/api/file?project=${PROJECT}&path=${encodeURIComponent(path2)}`);
+var sceneDetect = (path3, threshold, fps = 24) => postJson("/itda_studio_one/api/scene_detect", { project: PROJECT, path: path3, fps, threshold });
+var beatDetect = (path3, fps = 24) => postJson("/itda_studio_one/api/beat_detect", { project: PROJECT, path: path3, fps });
+var itdaProbe = (path3) => postJson("/itda_studio_one/api/probe", { project: PROJECT, path: path3 });
+var itdaFileUrl = (path3) => url(`/itda_studio_one/api/file?project=${PROJECT}&path=${encodeURIComponent(path3)}`);
 async function bridgeClip(pathA, pathB, mode, numFrames) {
   const meta = (await itdaProbe(pathA)).meta;
   const frameA = Math.max(0, (meta?.total_frames ?? 1) - 1);
@@ -11685,6 +11794,13 @@ var sizeAndFps = async (url2) => {
   const dur = await videoDuration(url2);
   return { ...wh, fps: 24, total: Math.floor(dur * 24) };
 };
+function capTotal(info, frames, least) {
+  const n4 = Math.round(num2(frames, 0));
+  if (n4 <= 0) return false;
+  const want = Math.max(least, n4);
+  info.total = info.total > 0 ? Math.min(info.total, want) : want;
+  return true;
+}
 async function grabFrame(url2, t2) {
   return new Promise((resolve) => {
     const v = document.createElement("video");
@@ -11770,6 +11886,7 @@ async function runH3LatCore(c) {
   c.progress(2, "uploading video\u2026");
   const file = await ensureInput(v);
   const info = await sizeAndFps(v.url);
+  capTotal(info, p.preview_frames, 22);
   const kind = str(p.h3_kind, "fl") === "ref" ? "ref" : "fl";
   const cfg2 = await getJson("/minimax_h3_one/config").catch(() => ({}));
   const turbo = str(p.h3_turbo, "pdd") === "none" ? "none" : "pdd";
@@ -11811,7 +11928,7 @@ async function runH3LatCore(c) {
   const plan = p.h3_split && info.total > 0 ? h3SegmentPlan(str(p.h3_split_mode, "seconds") === "count" ? "count" : "seconds", num2(p.h3_split_sec, 5), num2(p.h3_split_cnt, 2), info.total, info.fps) : { passes: [], overlap: 0 };
   const runOne = async (frames, skip, suffix, label, pid) => {
     const g = await buildH3LatGraph({ ...job, frames, skip, stem: `canvers${suffix}` });
-    const meta2 = { ...v.meta, postProcess: true, postUpscale: { method: "h3lat", upscaler, finalMp }, postPrompt: prompt, hires: { startW: g.start.w, startH: g.start.h, scale: g.final.w / g.start.w } };
+    const meta2 = { ...v.meta, postProcess: true, postSeed: seed2, postUpscale: { method: "h3lat", upscaler, finalMp }, postPrompt: prompt, hires: { startW: g.start.w, startH: g.start.h, scale: g.final.w / g.start.w } };
     const res = await runPrompt(g.graph, { onProgress: (pct, l) => c.progress(pct, `${label}${l ?? ""}`), signal: c.signal, meta: meta2, ...pid });
     const f = (res.raw[g.save]?.gifs ?? res.raw[g.save]?.images ?? res.raw[g.save]?.videos ?? [])[0];
     if (!f) throw new Error("ComfyUI returned no video");
@@ -11846,7 +11963,7 @@ async function runH3LatCore(c) {
       save2();
       await freeModels();
     }
-    if (!Object.keys(m0).length) m0 = { ...v.meta, postProcess: true, postUpscale: { method: "h3lat", upscaler, finalMp }, postPrompt: prompt };
+    if (!Object.keys(m0).length) m0 = { ...v.meta, postProcess: true, postSeed: seed2, postUpscale: { method: "h3lat", upscaler, finalMp }, postPrompt: prompt };
     c.progress(98, `joining ${N} segments with ffmpeg\u2026`);
     const st = await stitchClips(parts, `${s.saveSubfolder}/canvers_h3lat_full`, plan.overlap / info.fps, { filename: file, subfolder: "", type: "input", start: 0 });
     if (!st.ok || !st.filename) throw new Error(`stitch failed: ${st.error ?? "unknown"}`);
@@ -11882,6 +11999,7 @@ async function runLtxUpscaleCore(c) {
   c.progress(2, "uploading video\u2026");
   const file = await ensureInput(v);
   const info = await sizeAndFps(v.url);
+  const test = capTotal(info, p.preview_frames, 9);
   const sv = num2(p.seed, -1);
   const seed2 = typeof resume?.seed === "number" ? resume.seed : sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv;
   const job = { prompt, negative: "bad anatomy, inconsistent look, low resolution,", steps: num2(p.ltx_steps, 4), denoise: num2(p.ltx_denoise, 0.15), sampler: str(p.ltx_sampler, "euler_ancestral"), scheduler: str(p.ltx_scheduler, "simple"), seed: seed2, loras: cardLoras(c), models: s.video, saveSubfolder: s.saveSubfolder, stem: "canvers" };
@@ -11900,7 +12018,7 @@ async function runLtxUpscaleCore(c) {
     if (!f) throw new Error("ComfyUI returned no video");
     return { filename: f.filename, subfolder: f.subfolder ?? "" };
   };
-  if (mode === "off" || info.total <= 0 || pieces >= info.total) result = await runOne({}, "");
+  if (mode === "off" || info.total <= 0 || pieces >= info.total) result = await runOne(test ? { cap: Math.floor((info.total - 1) / 8) * 8 + 1 } : {}, "");
   else {
     const outs = resume?.outs ?? [];
     let anchor = resume?.anchor ? String(resume.anchor) : void 0;
@@ -11933,7 +12051,7 @@ async function runLtxUpscaleCore(c) {
     if (f) result = { filename: f.filename, subfolder: f.subfolder ?? "" };
   }
   const out = assetFromFile({ filename: result.filename, subfolder: result.subfolder, type: "output" }, "video", "video");
-  out.meta = { ...v.meta, postProcess: true, postUpscale: { method: "ltx", split: mode }, postPrompt: prompt };
+  out.meta = { ...v.meta, postProcess: true, postSeed: seed2, postUpscale: { method: "ltx", split: mode }, postPrompt: prompt };
   return [out];
 }
 
@@ -11982,8 +12100,8 @@ async function h3Opt(cards, ref = false) {
     if (o.turbo === "none") return { ...o, hires: false };
     if (o.turbo === "anyflow2") throw new Error(t("AnyFlow2 is local only. Change Turbo or switch the backend to Local."));
     const picked = String((ref ? cards.turbo.turbo_lora_ref : cards.turbo.turbo_lora) ?? "");
-    const ok = CLOUD_TURBO_LORAS[ref ? "ref" : "fl"];
-    if (o.turbo !== "pdd" || !ok.includes(picked)) throw new Error(`${t(ref ? "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)" : "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, first/last)")}: ${ok.join(" / ")}`);
+    const ok2 = CLOUD_TURBO_LORAS[ref ? "ref" : "fl"];
+    if (o.turbo !== "pdd" || !ok2.includes(picked)) throw new Error(`${t(ref ? "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)" : "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, first/last)")}: ${ok2.join(" / ")}`);
     return { ...o, turboLora: picked };
   }
   const cfg2 = await getJson("/minimax_h3_one/config").catch(() => ({}));
@@ -12075,6 +12193,45 @@ var outFile = (raw, node) => {
   if (!f) throw new Error("ComfyUI returned no file");
   return { filename: f.filename, subfolder: f.subfolder ?? "", type: f.type ?? "output" };
 };
+async function inJobs(c, kind, body) {
+  const r = takeResume(c.node.id);
+  const old = r?.kind === kind ? r : void 0;
+  const done = old?.done ?? [];
+  let seed2 = old?.seed;
+  let follow = old?.promptId ?? "";
+  const save2 = (promptId) => writePlan(c.node.id, { kind, seed: seed2, done, promptId });
+  try {
+    return await body({
+      seed: seed2,
+      keep: (s) => {
+        seed2 = s;
+      },
+      run: async (i, g, opts) => {
+        if (done[i]) return done[i];
+        if (c.signal?.aborted) throw new Error("cancelled");
+        let attach;
+        if (follow) {
+          const p = await recoverPrompt(follow);
+          if (p === "failed") throw new Error(`step ${i + 1} failed while the page was closed`);
+          attach = p === null ? void 0 : follow;
+          follow = "";
+        }
+        save2(attach);
+        const res = await runPrompt(g.graph, { signal: c.signal, ...opts, attach, onQueued: (id) => save2(id) });
+        done[i] = outFile(res.raw, g.save);
+        save2();
+        return done[i];
+      }
+    });
+  } finally {
+    clearPlan(c.node.id);
+  }
+}
+function postMeta(v, seed2) {
+  const { hiresFinish: _h, checkpoint: _c, postSeed: _s, ...own } = v.meta ?? {};
+  return { ...own, postProcess: true, ...seed2 === void 0 ? {} : { postSeed: seed2 } };
+}
+var videoOf = (f, meta) => ({ ...assetFromFile(f, "video", "video"), meta });
 var rtxOf = (p, pre) => ({
   mode: str(p[`${pre}mode`], "scale"),
   scale: num2(p[`${pre}scale`], 2),
@@ -12085,13 +12242,14 @@ var rtxOf = (p, pre) => ({
   anchor: str(p[`${pre}anchor`], "center"),
   quality: str(p[`${pre}quality`], "ULTRA")
 });
-function post(stepOf) {
+function post(stepOf, seed2) {
   return async (c) => {
     const v = need2(c.inputs("video")[0], "Video");
     c.progress(2, "uploading video\u2026");
     const file = await ensureInput(v);
     const size = await videoSize(v.url);
     const step = stepOf(c, size);
+    const meta = postMeta(v, seed2);
     const tao = step.kind === "upscale" && step.method === "taomate" ? step.taomate : void 0;
     const info = isCloud() ? null : await videoInfo(file).catch(() => null);
     const fps = num2(c.p.fps, 0) > 0 ? num2(c.p.fps, 24) : Number(info?.fps) > 0 ? Number(info.fps) : await videoFps(v.url) ?? 24;
@@ -12125,34 +12283,36 @@ function post(stepOf) {
     }
     if (!pieces) {
       const g = await buildPostGraph({ fps, cap, file, step, folder, stem: "canvers" });
-      const res = await runPrompt(g.graph, { onProgress: tao ? (pct, l) => c.progress(pct, l ? `TaoMate-RefVSR ${l}` : l) : c.progress, signal: c.signal });
-      return [assetFromFile(outFile(res.raw, g.save), "video", "video")];
+      const res = await runPrompt(g.graph, { onProgress: tao ? (pct, l) => c.progress(pct, l ? `TaoMate-RefVSR ${l}` : l) : c.progress, signal: c.signal, meta });
+      return [videoOf(outFile(res.raw, g.save), meta)];
     }
-    const parts = [];
-    for (const [i, pc] of pieces.entries()) {
-      const label = `piece ${i + 1}/${pieces.length}`;
-      c.progress(Math.round(i / pieces.length * 100), label);
-      const g = await buildPostGraph({ fps, skip: pc.skip, cap: pc.cap, file, step, folder, stem: `canvers_c${String(i).padStart(3, "0")}` });
-      const res = await runPrompt(g.graph, { onProgress: (pct, l) => c.progress(Math.round((i + pct / 100) / pieces.length * 100), `${label}${l ? ` \xB7 ${l}` : ""}`), signal: c.signal });
-      const f = outFile(res.raw, g.save);
-      parts.push({ filename: f.filename, subfolder: f.subfolder });
-    }
-    c.progress(99, "joining the pieces\u2026");
-    const st = await stitchClips(parts, `${folder}/canvers_${step.kind}`, void 0, void 0, 0);
-    if (!st.ok || !st.filename) throw new Error(`stitch failed: ${st.error ?? "unknown"}`);
-    for (const q of parts) {
-      try {
-        await deleteOutput(q.filename, q.subfolder);
-      } catch {
+    const list = pieces;
+    return inJobs(c, `post:${step.kind}:${list.length}`, async (jobs) => {
+      const parts = [];
+      for (const [i, pc] of list.entries()) {
+        const label = `piece ${i + 1}/${list.length}`;
+        c.progress(Math.round(i / list.length * 100), label);
+        const g = await buildPostGraph({ fps, skip: pc.skip, cap: pc.cap, file, step, folder, stem: `canvers_c${String(i).padStart(3, "0")}` });
+        const f = await jobs.run(i, g, { onProgress: (pct, l) => c.progress(Math.round((i + pct / 100) / list.length * 100), `${label}${l ? ` \xB7 ${l}` : ""}`) });
+        parts.push({ filename: f.filename, subfolder: f.subfolder });
       }
-    }
-    return [assetFromFile({ filename: st.filename, subfolder: st.subfolder ?? "", type: "output" }, "video", "video")];
+      c.progress(99, "joining the pieces\u2026");
+      const st = await stitchClips(parts, `${folder}/canvers_${step.kind}`, void 0, void 0, 0);
+      if (!st.ok || !st.filename) throw new Error(`stitch failed: ${st.error ?? "unknown"}`);
+      for (const q of parts) {
+        try {
+          await deleteOutput(q.filename, q.subfolder);
+        } catch {
+        }
+      }
+      return [videoOf({ filename: st.filename, subfolder: st.subfolder ?? "", type: "output" }, meta)];
+    });
   };
 }
 var withLegacySeed = (c) => {
   const si = c.inputs("seed_in")[0];
   const sv = si ? num2(si.text, -1) : num2(c.p.seed, -1);
-  return sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv;
+  return noteSeed(c, sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv);
 };
 async function firstOf(source, now, prefer) {
   const v = str(now, "none");
@@ -12190,10 +12350,12 @@ async function taoParams(c) {
 var ppUpscale = async (c) => {
   const p = c.p;
   const method = c.engineId ?? "flashvsr";
+  const seedAt = (k) => Math.max(0, Math.round(num2(p[k], 42)));
+  const seedKey = { flashvsr: "fv_seed", recavsr: "rc_seed", relayvsr: "rl_seed", taomate: "tao_seed" }[method];
   let recavsr, relayvsr;
   const taomate = method === "taomate" ? await taoParams(c) : void 0;
-  if (method === "recavsr") recavsr = { transformer: await firstOf("recavsr", p.rc_transformer, /int8/i), vae: str(p.rc_vae, "none") === "none" ? (await loadOptions("vaes")).find((x) => /wan2?\.?2.*vae/i.test(x)) : str(p.rc_vae), scale: num2(p.rc_scale, 2), colorFix: str(p.rc_color, "wavelet"), seed: num2(p.rc_seed, 42), decoder: str(p.rc_decoder, "flashdecoder"), kernels: str(p.rc_kernels, "fast"), kvOffload: !!p.rc_kv, encoder: str(p.rc_encoder, "auto") };
-  if (method === "relayvsr") relayvsr = { unet: await firstOf("relayvsr_unets", p.rl_unet, /x2/i), vae: await firstOf("relayvsr_vaes", p.rl_vae, /x2/i), seed: Math.max(0, Math.round(num2(p.rl_seed, 42))) };
+  if (method === "recavsr") recavsr = { transformer: await firstOf("recavsr", p.rc_transformer, /int8/i), vae: str(p.rc_vae, "none") === "none" ? (await loadOptions("vaes")).find((x) => /wan2?\.?2.*vae/i.test(x)) : str(p.rc_vae), scale: num2(p.rc_scale, 2), colorFix: str(p.rc_color, "wavelet"), seed: seedAt("rc_seed"), decoder: str(p.rc_decoder, "flashdecoder"), kernels: str(p.rc_kernels, "fast"), kvOffload: !!p.rc_kv, encoder: str(p.rc_encoder, "auto") };
+  if (method === "relayvsr") relayvsr = { unet: await firstOf("relayvsr_unets", p.rl_unet, /x2/i), vae: await firstOf("relayvsr_vaes", p.rl_vae, /x2/i), seed: seedAt("rl_seed") };
   if (method === "relayvsr" && /x4/i.test(relayvsr.unet)) c.progress(1, "RelayVSR x4 is very heavy \u2014 on a 16GB card use the x2 pair");
   return post((_cc, s) => ({
     kind: "upscale",
@@ -12203,12 +12365,12 @@ var ppUpscale = async (c) => {
     recavsr,
     relayvsr,
     taomate,
-    flashvsr: { model: str(p.fv_model, "FlashVSR-v1.1"), mode: str(p.fv_mode, "tiny"), scale: num2(p.fv_scale, 2), colorFix: p.fv_color !== false, tileSize: num2(p.fv_tile, 384), tileOverlap: num2(p.fv_overlap, 32), seed: num2(p.fv_seed, 42) },
+    flashvsr: { model: str(p.fv_model, "FlashVSR-v1.1"), mode: str(p.fv_mode, "tiny"), scale: num2(p.fv_scale, 2), colorFix: p.fv_color !== false, tileSize: num2(p.fv_tile, 384), tileOverlap: num2(p.fv_overlap, 32), seed: seedAt("fv_seed") },
     rtx: rtxOf(p, "rtx_"),
     modelName: str(p.model_name, "none"),
     twoPass: !!p.two_pass,
     pass2: rtxOf(p, "p2_")
-  }))(c);
+  }), seedKey ? seedAt(seedKey) : void 0)(c);
 };
 var EXTRA_RUNNERS = {
   // ---------------- cards
@@ -12453,70 +12615,75 @@ beats at (s): ${secs.join(", ")}`)];
     const refs = [];
     for (const a of c.inputs("image").slice(0, 9)) refs.push(await ensureInput(a));
     const cards = h3Cards(c);
-    const seed2 = withLegacySeed(c);
     const picks = str(p.picks).split(",").map((x) => x.trim()).filter(Boolean);
     if (p.select === "manual" && p.pick_mode === "xy" && !parsePoint(p.picks)) throw new Error('Press "Pick faces" on the card and click the face first');
     const passes = p.select === "manual" && p.pick_mode === "chain" && picks.length > 1 ? picks : [str(p.picks)];
     const range = frRange(p);
-    let cur = file;
-    let out;
-    for (let i = 0; i < passes.length; i++) {
-      const g = await buildFaceRefineGraph({
-        ...i ? {} : range,
-        // later passes work on the already cut result
-        file: cur,
-        prompt: c.text("prompt"),
-        refs,
-        detector: str(p.detector, "none"),
-        fallback: str(p.fallback, "none"),
-        confidence: num2(p.confidence, 0.35),
-        select: str(p.select, "largest_face"),
-        confirmedPick: passes[i],
-        point: p.pick_mode === "xy" ? parsePoint(p.picks) : void 0,
-        cutDetection: !!p.cuts,
-        cutThreshold: num2(p.cut_threshold, 3),
-        identityTrack: p.identity !== false,
-        identityThreshold: num2(p.identity_threshold, 0.45),
-        identityModel: str(p.identity_model, "insightface"),
-        cropFactor: num2(p.crop_factor, 2.5),
-        canvasMode: str(p.canvas_mode, "auto_capped_768"),
-        canvasW: num2(p.canvas_w, 768),
-        canvasH: num2(p.canvas_h, 768),
-        smooth: num2(p.smooth, 21),
-        denoise: num2(p.denoise, 0.3),
-        steps: num2(p.steps, 8),
-        sampler: str(p.sampler, "euler"),
-        scheduler: str(p.scheduler, "simple"),
-        paste: str(p.paste, "face_only"),
-        blend: num2(p.blend, 1),
-        undetected: str(p.undetected, "fade_out"),
-        opt: await h3Opt(cards),
-        loras: cardLoras(c),
-        models: s.video,
-        seed: seed2 + i,
-        saveSubfolder: s.saveSubfolder,
-        stem: "MMH3"
-      });
-      const res = await runPrompt(g.graph, { onProgress: (pct, l) => c.progress(Math.round((i + pct / 100) / passes.length * 100), `face ${i + 1}/${passes.length} ${l ?? ""}`), signal: c.signal });
-      out = outFile(res.raw, g.save);
-      if (i < passes.length - 1) cur = (await copyToInput(out)).filename;
-    }
-    if (range.skip || range.cap) {
-      c.progress(99, "joining with the source\u2026");
-      const r = await spliceBack(file, { filename: out.filename, subfolder: out.subfolder }, range.skip, range.cap).catch((e) => ({ ok: false, error: e.message, skipped: false, filename: "", subfolder: "" }));
-      if (r.ok && r.filename) return [assetFromFile({ filename: r.filename, subfolder: r.subfolder ?? "", type: "output" }, "video", "video")];
-      if (!r.ok) void notify(`${t("The refined part could not be joined back, so only that part is shown.")}
+    return inJobs(c, `face:${passes.length}`, async (jobs) => {
+      const seed2 = jobs.seed === void 0 ? withLegacySeed(c) : noteSeed(c, jobs.seed);
+      jobs.keep(seed2);
+      const meta = { ...postMeta(v, seed2), seed: seed2 };
+      let cur = file;
+      let out;
+      for (let i = 0; i < passes.length; i++) {
+        const g = await buildFaceRefineGraph({
+          ...i ? {} : range,
+          // later passes work on the already cut result
+          file: cur,
+          prompt: c.text("prompt"),
+          refs,
+          detector: str(p.detector, "none"),
+          fallback: str(p.fallback, "none"),
+          confidence: num2(p.confidence, 0.35),
+          select: str(p.select, "largest_face"),
+          confirmedPick: passes[i],
+          point: p.pick_mode === "xy" ? parsePoint(p.picks) : void 0,
+          cutDetection: !!p.cuts,
+          cutThreshold: num2(p.cut_threshold, 3),
+          identityTrack: p.identity !== false,
+          identityThreshold: num2(p.identity_threshold, 0.45),
+          identityModel: str(p.identity_model, "insightface"),
+          cropFactor: num2(p.crop_factor, 2.5),
+          canvasMode: str(p.canvas_mode, "auto_capped_768"),
+          canvasW: num2(p.canvas_w, 768),
+          canvasH: num2(p.canvas_h, 768),
+          smooth: num2(p.smooth, 21),
+          denoise: num2(p.denoise, 0.3),
+          steps: num2(p.steps, 8),
+          sampler: str(p.sampler, "euler"),
+          scheduler: str(p.scheduler, "simple"),
+          paste: str(p.paste, "face_only"),
+          blend: num2(p.blend, 1),
+          undetected: str(p.undetected, "fade_out"),
+          opt: await h3Opt(cards, true),
+          loras: cardLoras(c),
+          models: s.video,
+          seed: seed2 + i,
+          saveSubfolder: s.saveSubfolder,
+          stem: "MMH3"
+        });
+        out = await jobs.run(i, g, { onProgress: (pct, l) => c.progress(Math.round((i + pct / 100) / passes.length * 100), `face ${i + 1}/${passes.length} ${l ?? ""}`), meta });
+        if (i < passes.length - 1) cur = (await copyToInput(out)).filename;
+      }
+      if (range.skip || range.cap) {
+        c.progress(99, "joining with the source\u2026");
+        const r = await spliceBack(file, { filename: out.filename, subfolder: out.subfolder }, range.skip, range.cap).catch((e) => ({ ok: false, error: e.message, skipped: false, filename: "", subfolder: "" }));
+        if (r.ok && r.filename) return [videoOf({ filename: r.filename, subfolder: r.subfolder ?? "", type: "output" }, meta)];
+        if (!r.ok) void notify(`${t("The refined part could not be joined back, so only that part is shown.")}
 ${r.error ?? ""}`);
-    }
-    return [assetFromFile(out, "video", "video")];
+      }
+      return [videoOf(out, meta)];
+    });
   },
   // ---------------- Character Sheet
-  "character-sheet": async (c) => {
+  "character-sheet": (c) => inJobs(c, "sheet", async (jobs) => {
     const p = c.p;
     const s = useSettings.getState();
     const refs = [];
     for (const a of need2(c.inputs("image"), "Character reference").slice(0, 9)) refs.push(await ensureInput(a));
     const frames = str(p.frames).split(/[,\s]+/).map(Number).filter((n4) => Number.isFinite(n4) && n4 >= 0);
+    const seed2 = jobs.seed === void 0 ? withLegacySeed(c) : noteSeed(c, jobs.seed);
+    jobs.keep(seed2);
     const v = await buildSheetVideoGraph({
       refs,
       refImageSize: str(p.ref_size, "max"),
@@ -12530,19 +12697,18 @@ ${r.error ?? ""}`);
       rtx: !!p.rtx,
       rtxSupersample: !!p.supersample,
       loras: cardLoras(c),
-      seed: withLegacySeed(c),
+      seed: seed2,
       models: s.video,
       saveSubfolder: s.saveSubfolder,
       stem: "MMH3"
     });
-    const r1 = await runPrompt(v.graph, { onProgress: (pct, l) => c.progress(Math.round(pct * 0.85), l), signal: c.signal });
-    const vf = outFile(r1.raw, v.save);
+    const vf = await jobs.run(0, v, { onProgress: (pct, l) => c.progress(Math.round(pct * 0.85), l) });
     c.progress(88, "assembling the sheet\u2026");
     const inName = (await copyToInput(vf)).filename;
     const gg = await buildSheetGridGraph({ video: inName, ref: refs[0], frames: frames.length ? frames : CHARSHEET_DEFAULT_FRAMES, cellW: v.width, cellH: v.height, maxDim: num2(p.max_dim, 2048), saveEach: !!p.save_frames, folder: s.saveSubfolder, stem: "MMH3" });
-    const r2 = await runPrompt(gg.graph, { onProgress: (pct, l) => c.progress(88 + Math.round(pct * 0.12), l), signal: c.signal });
-    return [assetFromFile(outFile(r2.raw, gg.save), "image", "image"), assetFromFile(vf, "video", "video")];
-  }
+    const sheet = await jobs.run(1, gg, { onProgress: (pct, l) => c.progress(88 + Math.round(pct * 0.12), l) });
+    return [assetFromFile(sheet, "image", "image"), assetFromFile(vf, "video", "video")];
+  })
 };
 
 // src/engine/run.ts
@@ -12785,6 +12951,9 @@ async function executeGraph(g, targetId, hooks, runSignal) {
       if (isH3Card(def.id, node.engineId) && node.params[GPU_PARAM] === "plus" && backendOf(node.params[BACKEND_PARAM]) === "rh") rhPlus.add(signal);
       else rhPlus.delete(signal);
       const assets = await RUNNERS[def.id]?.(ctx) ?? [];
+      if (ctx.usedSeed !== void 0) {
+        for (const a of assets) if (a.type !== "text" && a.meta?.seed === void 0) a.meta = { ...a.meta, seed: ctx.usedSeed };
+      }
       local2.set(node.id, assets.length || def.kind === "generate" ? assets : node.results);
       if (cacheKey) editCache.set(node.id, { key: cacheKey, assets });
       if (heavy || def.kind === "edit" || def.kind === "source") hooks.done?.(node.id, assets, heavy ? "append" : "replace");
@@ -12850,7 +13019,8 @@ async function upscaleTab(c, src) {
   const p = c.p;
   const method = c.engineId === "vosr" || c.engineId === "seedvr2" ? c.engineId : "kandinsky";
   const si = c.inputs("seed_in")[0];
-  const seed2 = (si ? num2(si.text, 42) : num2(p.seed, 42)) % 4294967295;
+  const sv = si ? num2(si.text, 42) : num2(p.seed, 42);
+  const seed2 = noteSeed(c, sv < 0 ? Math.floor(Math.random() * 4294967295) : sv % 4294967295);
   let graph;
   let set2;
   const save2 = { class_type: "SaveImage", inputs: { images: ["UP:run", 0], filename_prefix: "one_upscale/UP" } };
@@ -12888,8 +13058,8 @@ async function upscaleTab(c, src) {
     if (!str(p.sv_dit) || p.sv_dit === "none") throw new Error("SeedVR2 DiT \uBAA8\uB378\uC744 \uC120\uD0DD\uD558\uC138\uC694.");
     if (!str(p.sv_vae) || p.sv_vae === "none") throw new Error("SeedVR2 VAE \uBAA8\uB378\uC744 \uC120\uD0DD\uD558\uC138\uC694.");
     if (isCloud() || c.signal && rhRuns.has(c.signal)) {
-      const ok = await rhSeedvr2();
-      const bad = ok ? [str(p.sv_dit), str(p.sv_vae)].filter((n4) => !ok.dit.includes(n4) && !ok.vae.includes(n4)) : [];
+      const ok2 = await rhSeedvr2();
+      const bad = ok2 ? [str(p.sv_dit), str(p.sv_vae)].filter((n4) => !ok2.dit.includes(n4) && !ok2.vae.includes(n4)) : [];
       if (bad.length) throw new Error(`RunningHub\uC5D0 \uC5C6\uB294 \uBAA8\uB378\uC785\uB2C8\uB2E4: ${bad.join(", ")}. \uCE74\uB4DC\uC5D0\uC11C RunningHub\uAC00 \uBC1B\uB294 SeedVR2 \uBAA8\uB378\uC744 \uACE8\uB77C \uC8FC\uC138\uC694.`);
     }
     const off = str(p.sv_offload, "cpu");
@@ -12928,7 +13098,7 @@ async function ideogramRun(c, mode) {
   const p = c.p;
   const seedIn = c.inputs("seed_in")[0];
   const seedParam = seedIn ? num2(seedIn.text, -1) : num2(p.seed, -1);
-  const seed2 = seedParam < 0 ? Math.floor(Math.random() * 1e15) : seedParam;
+  const seed2 = noteSeed(c, seedParam < 0 ? Math.floor(Math.random() * 1e15) : seedParam);
   const imgs = c.inputs("image");
   if (mode === "edit" && !imgs.length) throw new Error("No source image uploaded for EDIT.");
   const files = [];
@@ -12983,7 +13153,7 @@ function imageRunner(mode) {
     const settings = useSettings.getState();
     const seedIn = c.inputs("seed_in")[0];
     const seedParam = seedIn ? num2(seedIn.text, -1) : num2(p.seed, -1);
-    const seed2 = seedParam < 0 ? Math.floor(Math.random() * 2 ** 40) : seedParam;
+    const seed2 = m === "removebg" ? 0 : noteSeed(c, seedParam < 0 ? Math.floor(Math.random() * 2 ** 40) : seedParam);
     const imgs = m === "regionedit" ? [...c.inputs("image"), ...c.inputs("image_b")] : c.inputs("image");
     const refs = m === "faceswap" ? [...imgs, ...c.inputs("face")] : imgs;
     const inputFiles = [];
@@ -13044,7 +13214,7 @@ function imageRunner(mode) {
       images: inputFiles,
       mask: maskFile,
       pad: { left: num2(p.left), top: num2(p.top), right: num2(p.right), bottom: num2(p.bottom) },
-      loras: [...isAngle ? [angleLora] : [], ...turbo, lora("lora1", "lora1_strength"), lora("lora2", "lora2_strength"), ...cardLoras(c)],
+      loras: m === "faceswap" ? [lora("lora1", "lora1_strength")] : [...isAngle ? [angleLora] : [], ...turbo, lora("lora1", "lora1_strength"), lora("lora2", "lora2_strength"), ...cardLoras(c)],
       models: settings.models[family],
       saveSubfolder: settings.saveSubfolder,
       bgModel: str(p.bg_model),
@@ -13223,7 +13393,7 @@ async function runH3Core(c, temp) {
   const ref = c.engineId === "h3-ref" || !!assetRef;
   const si = c.inputs("seed_in")[0];
   const sv = si ? num2(si.text, -1) : num2(p.seed, -1);
-  const seed0 = typeof resume?.seed0 === "number" ? resume.seed0 : sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv;
+  const seed0 = noteSeed(c, typeof resume?.seed0 === "number" ? resume.seed0 : sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv);
   const settings = useSettings.getState();
   let imgs = c.inputs("image");
   const lastA = c.inputs("last")[0];
@@ -13291,10 +13461,13 @@ async function runH3Core(c, temp) {
       left.push("One-Take");
     }
   }
-  let size;
-  if (str(p.aspect) === "auto" && imgs[0]) {
-    const bm = await loadBitmap(imgs[0]);
-    size = h3Size(`${bm.width}:${bm.height}`, num2(p.megapixels, 0.9));
+  let aspect2 = str(p.aspect, "16:9");
+  if (aspect2 === "auto") {
+    aspect2 = "16:9";
+    if (imgs[0]) {
+      const bm = await loadBitmap(imgs[0]);
+      aspect2 = `${bm.width}:${bm.height}`;
+    }
   }
   const refFiles = [];
   if (ref) for (const a of imgs.slice(0, 9)) refFiles.push(await ensureInput(a));
@@ -13367,7 +13540,7 @@ async function runH3Core(c, temp) {
       mode,
       prompt: prompts[i],
       seconds,
-      aspect: str(p.aspect, "16:9"),
+      aspect: aspect2,
       megapixels: num2(p.megapixels, 0.9),
       first,
       last: i === prompts.length - 1 ? lastFile : void 0,
@@ -13381,7 +13554,6 @@ async function runH3Core(c, temp) {
       opt: { ...opt, audioLock: lockFile ? { file: lockFile, startSec: i * (h3Frames(seconds) / 24), mode: str(cards.lock.mode, "lock"), strength: num2(cards.lock.strength, 0.5), fit: str(cards.lock.fit, "pad_silence") } : void 0 },
       models: settings.video,
       saveSubfolder: settings.saveSubfolder,
-      size,
       upscaleModel: str(p.upscale_model, "none"),
       clipIndex: i + startAt,
       prevCheckpoint,
@@ -13450,7 +13622,7 @@ async function runLtxCore(c) {
   const p = c.p;
   const si = c.inputs("seed_in")[0];
   const sv = si ? num2(si.text, -1) : num2(p.seed, -1);
-  const seed0 = typeof resume?.seed0 === "number" ? resume.seed0 : sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv;
+  const seed0 = noteSeed(c, typeof resume?.seed0 === "number" ? resume.seed0 : sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv);
   const settings = useSettings.getState();
   const first = c.inputs("image")[0], last = c.inputs("last")[0];
   const seconds = num2(p.seconds, 5);
@@ -13651,7 +13823,7 @@ var RUNNERS = {
       caption: c.text("prompt"),
       lyrics: c.text("lyrics"),
       seconds: num2(p.seconds, 60),
-      seed: sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv,
+      seed: noteSeed(c, sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv),
       bpm: num2(p.bpm, 120),
       keyscale: str(p.keyscale, "A minor"),
       timesignature: str(p.timesignature, "4"),
@@ -13679,7 +13851,7 @@ var RUNNERS = {
     if (str(c.p.seed_target)) {
       const si = c.inputs("seed_in")[0];
       const sv = si ? num2(si.text, -1) : num2(c.p.seed, -1);
-      setField(g, str(c.p.seed_target), sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv);
+      setField(g, str(c.p.seed_target), noteSeed(c, sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv));
     }
     return runGraph(c, g);
   },
@@ -13757,8 +13929,8 @@ async function saveAssets(assets, dir, stem) {
   let i = 0;
   for (const a of assets) {
     if (a.type === "text") continue;
-    const ext = path.extname(a.file?.filename ?? "") || (a.type === "video" ? ".mp4" : a.type === "audio" ? ".flac" : ".png");
-    const p = path.resolve(dir, `${stem}_${String(++i).padStart(2, "0")}${ext}`);
+    const ext = path2.extname(a.file?.filename ?? "") || (a.type === "video" ? ".mp4" : a.type === "audio" ? ".flac" : ".png");
+    const p = path2.resolve(dir, `${stem}_${String(++i).padStart(2, "0")}${ext}`);
     fs.writeFileSync(p, Buffer.from(await (await fetchBlob(a)).arrayBuffer()));
     out.push(p);
   }
@@ -13803,7 +13975,7 @@ async function runCanvas(a) {
     await executeGraph({ nodes: p.nodes, edges: p.edges }, t2, { done: (id, assets) => {
       if (id === t2) res = assets;
     } });
-    const files = await saveAssets(res, String(a.output_dir ?? path.dirname(String(a.path))), `${path.basename(String(a.path), ".json")}_${t2}`);
+    const files = await saveAssets(res, String(a.output_dir ?? path2.dirname(String(a.path))), `${path2.basename(String(a.path), ".json")}_${t2}`);
     lines.push(`${t2}: ${files.join(", ") || res.map((r) => r.text).join(" ")}`);
   }
   return text2(lines.join("\n"));
@@ -13821,7 +13993,7 @@ function buildCanvas(a) {
     edges.push({ id: `e${i}`, source: `p${i}`, sourceHandle: "text", target: `g${i}`, targetHandle: "prompt" });
   });
   const project = { app: "ai-one-studio-canvers", version: 1, id: `mcp${Date.now()}`, name: String(a.name ?? "mcp canvas"), nodes, edges, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
-  const out = path.resolve(String(a.path ?? `${project.name.replace(/\W+/g, "_")}.canvers.json`));
+  const out = path2.resolve(String(a.path ?? `${project.name.replace(/\W+/g, "_")}.canvers.json`));
   fs.writeFileSync(out, JSON.stringify(project, null, 1));
   return text2(`Canvas written: ${out} (${items.length} prompt \u2192 generate pairs). Open it in the app, or run it with canvers_run_canvas.`);
 }

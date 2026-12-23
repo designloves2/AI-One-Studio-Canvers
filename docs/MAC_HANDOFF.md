@@ -52,6 +52,12 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
 
+### 2026-12-23 · 버그 24건 수정 (미릴리즈) · 태그 없음 · 분류 A
+- 요약: 중지·이어받기·시드·실행 취소·탭·창 두 개·효과 없는 칸 정리. 버전은 2.66.1 그대로.
+- 변경 파일: src/(engine·backend·store·canvas·simple·director·registry), src/main.tsx → src/boot.tsx, mcp/server.mjs
+- 맥 할 일: 없음(원격 화면만 쓰므로 서버가 새로워지면 자동 반영)
+- 주의: 실제 생성은 시험 안 함. 창마다 따로 저장하는 기능(Web Locks)은 https 또는 localhost 에서만 켜짐.
+
 ### 2026-12-23 · 태그 v2.66.1 · 분류 A·C
 - 요약: 좁은 창에서 맨 위 줄 겹침과 디렉터 첫 화면 넘침 수정.
 - 변경 파일: src/App.tsx, src/styles.css
