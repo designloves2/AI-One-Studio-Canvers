@@ -95,7 +95,7 @@ const KO: Record<string, string> = {
   'Not available on RunningHub': 'RunningHub에서는 사용할 수 없습니다',
   'Backend': '백엔드', 'In use': '사용 중', 'Local ComfyUI': '로컬 ComfyUI', 'Cloud (RunningHub)': '클라우드 (RunningHub)', 'Needs your own ComfyUI': '내 ComfyUI 가 필요합니다',
   'Never switches by itself. It can only be changed on the computer running Canvers.': '자동으로 바뀌지 않습니다. Canvers 를 실행하는 컴퓨터에서만 바꿀 수 있습니다.',
-  'Switch to the cloud backend? Every image you generate there costs RunningHub points. Prompt AI and translation use OpenRouter / Connect Custom. Video and music are not connected yet.': '클라우드 백엔드로 바꿀까요? 거기서 이미지를 만들 때마다 RunningHub 포인트가 차감됩니다. 프롬프트 AI·번역은 OpenRouter / Connect Custom 을 씁니다. 영상·음악은 아직 연결 전입니다.',
+  'Switch to the cloud backend? Everything you generate there costs RunningHub points. Images, MiniMax H3 video and music can be made there; LTX 2.5 video and YuE2 cover music cannot. Prompt AI and translation use OpenRouter / Connect Custom.': '클라우드 백엔드로 바꿀까요? 거기서 생성할 때마다 RunningHub 포인트가 차감됩니다. 이미지, MiniMax H3 영상, 음악을 만들 수 있고, LTX 2.5 영상과 YuE2 커버 음악은 안 됩니다. 프롬프트 AI·번역은 OpenRouter / Connect Custom 을 씁니다.',
   'This backend needs your own ComfyUI. Choose OpenRouter or Connect Custom.': '이 방식은 내 ComfyUI 가 필요합니다. OpenRouter 나 Connect Custom 을 고르세요.',
   'Cloud backend: images, prompt AI and translation': '클라우드 백엔드: 이미지·프롬프트 AI·번역',
   'ComfyUI connection': 'ComfyUI 연결', 'Server address': '서버 주소', 'Same origin (proxy)': '동일 출처(프록시)',

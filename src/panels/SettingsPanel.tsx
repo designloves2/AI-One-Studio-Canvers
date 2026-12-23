@@ -105,7 +105,7 @@ function Connection() {
     // no ComfyUI to be found: RunningHub is the only choice
     if (cloud && !comfy) { await notify(T('There is no ComfyUI on this computer, so only RunningHub can be used.')); return; }
     if (cloud && comfy) { if (await chooseBackend('local')) setDefaultBackend('local'); resetSentKeys(); resetOptions(); return; }
-    if (!cloud && !(await askConfirm(T('Switch to the cloud backend? Every image you generate there costs RunningHub points. Prompt AI and translation use OpenRouter / Connect Custom. Video and music are not connected yet.')))) return;
+    if (!cloud && !(await askConfirm(T('Switch to the cloud backend? Everything you generate there costs RunningHub points. Images, MiniMax H3 video and music can be made there; LTX 2.5 video and YuE2 cover music cannot. Prompt AI and translation use OpenRouter / Connect Custom.')))) return;
     try { await setCloudMode(!cloud); resetSentKeys(); resetOptions(); } catch (e) { await notify((e as Error).message); }
   };
   return (

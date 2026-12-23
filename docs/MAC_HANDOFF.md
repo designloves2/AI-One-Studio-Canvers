@@ -52,6 +52,11 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
 
+### 2026-12-23 · 클라우드 전환 확인창 문구 수정 (미릴리즈) · 분류 A
+- 요약: 영상·음악이 연결 안 됐다는 옛 안내를 고침.
+- 변경 파일: src/panels/SettingsPanel.tsx, src/i18n.ts
+- 맥 할 일: 없음
+
 ### 2026-12-23 · 문서 정리 (버전 그대로 2.67.0) · 분류 D
 - 요약: README 지원 현황·기능 설명과 안내 문서를 v2.67.0 기준으로 갱신. 2절의 맥 앱 버전을 1.0.2 로 고침.
 - 변경 파일: README.md, NOTICE.md, CLAUDE.md, docs/(ARCHITECTURE·HANDOFF·DESKTOP_APP·DESKTOP_APP_MACOS·MAC_HANDOFF).md
