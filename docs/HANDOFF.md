@@ -1,14 +1,15 @@
-# HANDOFF — AI ONE Studio Canvers (v2.67.0, 카드 덱 방식)
+# HANDOFF — AI ONE Studio Canvers (v2.68.0, 카드 덱 방식)
 
 이어서 작업하는 쪽은 먼저 `CLAUDE.md`(규칙·현재 상태)와 `CHANGELOG.md`(최신 동작)를 읽으세요. 아래 "완료" 목록은 초기 버전 기록입니다.
 
-## 최신 상태 (v2.67.0, 2026-12-23)
+## 최신 상태 (v2.68.0, 2026-12-30)
+- Basalt 가 GPU 를 비켜 주는 설정(원노드 v1.102.3 이상 필요), 설정의 LLM 모델 목록·번역 설정 저장 수정, 클라우드 전환 안내 문구 수정. 실제 Basalt·Krea 2 로 확인, 영상·음악과 RunningHub 에서는 미확인.
 - 메모리 비우기 버튼(🗑), 중지·이어받기·시드·실행 취소·창 두 개 등 버그 24건과 영상 전송 멈춤 수정.
 - 좁은 창에서 맨 위 줄과 디렉터 첫 화면이 겹치거나 넘치던 것 수정.
 - 생각 모드(Thinking) 스위치 하나로 모든 LLM 호출 제어(원노드 v1.101.0, 기본 꺼짐).
 - 원노드 v1.100.0 까지 이식 + v1.96.9 Motion Smooth. 스위치 아이콘 줄(Grain · Camera · Turbo · CodecOPSD), TaoMate-RefVSR, Face Refine Plus 붙이기, 카메라 앵글 3D 패널(Qwen 2511 / Qwen Image 2.1), Motion Smooth 카드.
 - 실제 생성 확인(로컬, 2.67.0): Krea 2·Klein·얼굴 교체·VOSR, H3 영상(Split Sigma·참조 이미지), Face Refine(두 사람), FlashVSR 나눠 처리, TaoMate, LTX·H3 Latent Upscale 앞부분 시험, 캐릭터 시트. 자세한 것은 CHANGELOG 2.67.0 "확인".
-- **아직 실제 생성으로 확인한 기록이 없는 것**: CodecOPSD, Motion Smooth, 카메라 앵글(새 3D 패널), 설치 파일로 설치·앱 자동 업데이트, 2.67.0 의 RunningHub 실행.
+- **아직 실제 생성으로 확인한 기록이 없는 것**: CodecOPSD, Motion Smooth, 카메라 앵글(새 3D 패널), 설치 파일로 설치·앱 자동 업데이트, 2.67.0 이후의 RunningHub 실행.
 - 맥 앱은 1.0.2(`mac-v1.0.2`).
 
 ## 방향 (가장 중요)

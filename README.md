@@ -22,7 +22,7 @@ LLM 4가지 방식은 [ComfyUI-TJ_NODE](https://github.com/designloves2/ComfyUI-
 
 | | Windows 앱 | macOS 앱 |
 |---|---|---|
-| 릴리즈 태그 | `v2.x` (예: `v2.67.0`) | `mac-vX.Y.Z` (예: `mac-v1.0.2`) |
+| 릴리즈 태그 | `v2.x` (예: `v2.68.0`) | `mac-vX.Y.Z` (예: `mac-v1.0.2`) |
 | 받을 파일 | `Canvers_<버전>_windows-x64.zip` (압축을 풀고 `canvers.exe` 실행, 설치 불필요) · 설치형 `Canvers_<버전>_x64-setup.exe` | `Canvers_<버전>_macos.dmg` (열어서 응용 프로그램 폴더로 끌어 넣기) |
 | 만든 방식 | Rust([Tauri](https://tauri.app)) 껍데기 + 앱 안에 Node 서버 포함 | Xcode 프로젝트(`macos/`, Swift + WKWebView) |
 | 연결 | **이 PC(로컬)** 또는 **다른 곳(원격)** 을 처음에 고름 | **원격 전용** — Canvers 서버 주소만 입력 |
@@ -67,9 +67,11 @@ LLM 4가지 방식은 [ComfyUI-TJ_NODE](https://github.com/designloves2/ComfyUI-
 
 **생각 모드(Thinking)**: 스위치 하나가 모든 LLM 호출(강화 · 수정 · 이미지 설명 · 라이브 캔버스 · 디렉터 · 번역)에 적용됩니다. 기본은 꺼짐(바로 답함)이고, 켜면 먼저 생각한 뒤 답해 느려지고 출력 토큰이 더 필요합니다. 원노드와 같은 값을 쓰며(STUDIO_ONE v1.101.0 이상), 생각을 끌 수 없는 모델도 있습니다.
 
+**Basalt LLM 서버(GPU 비우기)**: 이 PC 에서 로컬 LLM 서버 Basalt 를 쓸 때만 생각 모드 바로 아래에 보이는 설정입니다(기본 꺼짐, 원노드와 같은 값, STUDIO_ONE v1.102.3 이상). 켜 두면 생성이나 다른 로컬 LLM 을 쓰기 직전에 Basalt 가 GPU 를 비우고, 마지막 작업이 끝나고 1분 뒤 다시 올라옵니다. RunningHub·OpenRouter 작업으로는 내려가지 않습니다.
+
 > **생성 중에는 OpenRouter 만 바로 실행됩니다.** 1~2, 4번(로컬)은 ComfyUI 가 이미지/영상을 만드는 동안 같이 돌리면 생성이 실패하고 ComfyUI 가 종료될 수 있어서, 앱이 **생성이 끝날 때까지 대기**시키고 이유를 노란 글씨로 알려 줍니다(라이브 캔버스는 채팅 안, 그 밖은 캔버스 하단 툴바 위). 로컬 LLM 요청은 한 번에 하나씩 차례로 실행되고, 로컬 LLM 이 도는 동안 새 생성도 기다립니다.
 
-## 지원 현황 (v2.67.0)
+## 지원 현황 (v2.68.0)
 
 | 구분 | 상태 |
 |---|---|

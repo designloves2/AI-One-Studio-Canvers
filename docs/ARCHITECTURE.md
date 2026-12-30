@@ -1,4 +1,4 @@
-# 구조 (v2.67.0 기준)
+# 구조 (v2.68.0 기준)
 
 ```
 브라우저 (이 앱, React + React Flow)
@@ -27,6 +27,8 @@ ComfyUI :8188  ── 표준 API: /prompt /ws /upload/image /view /history /obje
 | Connect Custom 연결 시험·키 전달 | `POST /tj_shared/custom_llm/connect` (역할 `img_enhance`, `img_i2p`) |
 | LLM 설정 서버 저장 | `GET/POST /tj_shared/llm_settings` (이 앱은 `canvers_llm_*` 키만 사용) |
 | 번역 LLM + 생각 모드(Thinking) 스위치 | `GET/POST /tj_shared/translate_config` (`llama_thinking`, 웹소켓 `tj_translate_config`) |
+| Basalt 가 GPU 를 비켜 주는 설정 | `GET/POST /tj_shared/basalt` (웹소켓 `tj_basalt`). 로컬 `/prompt`·LLM 요청에는 헤더 `X-TJ-Node: 1` (`src/backend/http.ts` `OURS`) |
+| 클라우드 모드에서 이 PC 의 LLM 호출 | `/tj_shared/custom_llm/{chat,connect}` (`server-lib/cloud/local.mjs` `viaPack`) |
 | 눈가리기 목록 / 에셋 라이브러리 | `/tj_shared/sensitive_media` · `/tj_node/reflib/*` |
 | RunningHub (카드별 선택) | `/tj_studio_one/runninghub/{check,submit,poll,cancel,config,account,expand,models,seedvr2}` (`src/backend/rh.ts`) |
 | 메모리 비우기 | ComfyUI 표준 `POST /free` (`src/ui/FreeMemory.tsx`) |
@@ -43,7 +45,8 @@ ComfyUI :8188  ── 표준 API: /prompt /ws /upload/image /view /history /obje
 | `server-lib/cloud/` | ComfyUI 없이 쓰는 클라우드 모드의 서버(`/aos/cloud/*`, 웹 앱의 복사본) |
 | `backend/comfy.ts` | ComfyUI 표준 API (업로드, 큐, WebSocket 진행률, 히스토리 폴백) |
 | `backend/imageGen.ts` | 모델 계열별 ComfyUI 그래프 생성 (Klein=템플릿 패치, 나머지=직접 구성) |
-| `backend/llm.ts` | LLM 4방식 클라이언트 + 서버 설정 동기화 |
+| `backend/llm.ts` | LLM 4방식 클라이언트 + 서버 설정 동기화, 모델 목록(`fetchCatalog`·`nativeModels`·`modelMissing`) |
+| `backend/basalt.ts`, `backend/translationsFirst.ts` | Basalt 설정·안내, 진행 중인 번역이 끝난 뒤 생성을 보내기 |
 | `backend/ltx.ts` (LTX 2.5 + Director 타임라인: 구간 프롬프트·이미지 고정·오디오/모션 트랙), `backend/h3.ts`, `backend/music.ts`, `backend/workflow.ts`, `backend/catalog.ts` | LTX 2.5·MiniMax H3 비디오, Ace-Step/MiniMax/YuE2 음악, 모델 카탈로그, 임의 API 워크플로우 |
 | `mcp/server.ts` | MCP 서버 (`npm run build:mcp` 로 `mcp/server.mjs` 생성) |
 | `backend/studio.ts` | STUDIO_ONE 라우트 래퍼, 모델 자동 선택 |
@@ -80,7 +83,7 @@ ComfyUI :8188  ── 표준 API: /prompt /ws /upload/image /view /history /obje
 - Canvas UX: wire-drop menu, auto-connect on add, right-click menu, Decks (`src/decks.ts`).
 - The v2.0 "Studio Host" (`src/host/*`, original panels loaded at runtime) is kept only as an optional legacy mode (Settings).
 
-## 카드 목록 (v2.67.0, 용도별)
+## 카드 목록 (v2.68.0, 용도별)
 - **입력/출력**: Load Image / Video / Audio, Result Viewer, Preview, Export
 - **옵션 카드** (선으로 생성 카드에 연결): LoRA, H3 Turbo·7+1, H3 Speed & Attention, H3 RefMod, H3 Audio Lock, Continuity between clips, Generation Video Preview, Moss Boxes, Asset Library, Camera Prompt(프롬프트 카드에 연결)
 - **이미지**: Image Generate / Edit / Inpaint / Outpaint, Face Swap, Remove Background, Upscale (Kandinsky / VOSR / SeedVR2 / ESRGAN), H3 Image, Z-Image ControlNet, Face Redraw, Camera Angle (Qwen), Krea2 Control / Identity Edit / Region Edit, Anima LLLite, Character Sheet

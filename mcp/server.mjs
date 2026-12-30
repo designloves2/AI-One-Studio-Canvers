@@ -1394,7 +1394,7 @@ var require_react_development = __commonJS({
           }
           return dispatcher.useContext(Context);
         }
-        function useState4(initialState) {
+        function useState5(initialState) {
           var dispatcher = resolveDispatcher();
           return dispatcher.useState(initialState);
         }
@@ -1448,7 +1448,7 @@ var require_react_development = __commonJS({
           var dispatcher = resolveDispatcher();
           return dispatcher.useId();
         }
-        function useSyncExternalStore3(subscribe, getSnapshot, getServerSnapshot) {
+        function useSyncExternalStore4(subscribe, getSnapshot, getServerSnapshot) {
           var dispatcher = resolveDispatcher();
           return dispatcher.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
         }
@@ -2197,8 +2197,8 @@ var require_react_development = __commonJS({
         exports.useMemo = useMemo;
         exports.useReducer = useReducer;
         exports.useRef = useRef2;
-        exports.useState = useState4;
-        exports.useSyncExternalStore = useSyncExternalStore3;
+        exports.useState = useState5;
+        exports.useSyncExternalStore = useSyncExternalStore4;
         exports.useTransition = useTransition;
         exports.version = ReactVersion;
         if (typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ !== "undefined" && typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop === "function") {
@@ -2319,7 +2319,13 @@ var init_settings = __esm({
       temperature: 0.7,
       max_tokens: 1e3
     };
-    llmDirty = { main: /* @__PURE__ */ new Set(), vision: /* @__PURE__ */ new Set(), same: false };
+    llmDirty = {
+      main: /* @__PURE__ */ new Set(),
+      vision: /* @__PURE__ */ new Set(),
+      same: false,
+      /** changed before the server's shared translate setting was read: kept when it arrives */
+      translate: /* @__PURE__ */ new Set()
+    };
     KEY = "canvers.settings.v1";
     useSettings = create((set2, get) => {
       const saved = load();
@@ -2393,6 +2399,7 @@ var init_settings = __esm({
           persist();
         },
         setTranslateLlm: (patch) => {
+          for (const k of Object.keys(patch)) llmDirty.translate.add(k);
           set2({ translate: { ...get().translate, llm: { ...get().translate.llm, ...patch } } });
           persist();
         },
@@ -2432,17 +2439,18 @@ async function getJson(path3) {
   if (!r.ok) throw new Error(`${path3}: HTTP ${r.status}`);
   return r.json();
 }
-async function postJson(path3, body, signal) {
-  const r = await fetch(url(path3), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+async function postJson(path3, body, signal, headers) {
+  const r = await fetch(url(path3), { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), signal });
   if (!r.ok) throw new Error(`${path3}: HTTP ${r.status}`);
   return r.json();
 }
-var base, url;
+var base, url, OURS;
 var init_http = __esm({
   "src/backend/http.ts"() {
     "use strict";
     base = () => "";
     url = (path3) => base() + path3;
+    OURS = { "X-TJ-Node": "1" };
   }
 });
 
@@ -2478,9 +2486,9 @@ var init_registry = __esm({
     aspect = (def = "1:1") => sel("aspect", "Aspect ratio", ASPECTS, def);
     seed = { id: "seed", label: "Seed", control: { kind: "seed" }, default: -1, advanced: true };
     megapixels = (def = 1) => slider("megapixels", "Size (MP)", 0.25, 4, 0.25, def);
-    sampler = (steps, cfg2, smp, sch = "simple") => [
+    sampler = (steps, cfg3, smp, sch = "simple") => [
       slider("steps", "Steps", 1, 60, 1, steps, { advanced: true }),
-      slider("cfg", "Guidance", 0, 15, 0.1, cfg2, { advanced: true }),
+      slider("cfg", "Guidance", 0, 15, 0.1, cfg3, { advanced: true }),
       dyn("sampler", "Sampler", "samplers", smp, { advanced: true }),
       dyn("scheduler", "Scheduler", "schedulers", sch, { advanced: true })
     ];
@@ -3661,13 +3669,13 @@ function syncTurboSteps(nodes) {
       }
       if (prev && prev.e !== eng.id) prev = null;
       const count = m?.turboSteps || 8;
-      const cfg2 = params.some((x) => x.id === "cfg");
+      const cfg3 = params.some((x) => x.id === "cfg");
       const dflt = (id) => params.find((x) => x.id === id)?.default ?? 0;
       if (on && (!prev || prev.n !== count || !prev.c)) {
         const keep = prev ?? { e: eng.id, steps: p.steps ?? dflt("steps"), cfg: p.cfg ?? dflt("cfg") };
         if (prev && !prev.c && fam !== "anima") keep.cfg = p.cfg ?? dflt("cfg");
-        patch = { steps: count, ...cfg2 ? { cfg: 1 } : {}, _turbo_prev: JSON.stringify({ ...keep, n: count, c: 1 }) };
-      } else if (!on && prev) patch = { steps: prev.steps, ...cfg2 && (prev.c || fam === "anima") ? { cfg: prev.cfg } : {}, _turbo_prev: "" };
+        patch = { steps: count, ...cfg3 ? { cfg: 1 } : {}, _turbo_prev: JSON.stringify({ ...keep, n: count, c: 1 }) };
+      } else if (!on && prev) patch = { steps: prev.steps, ...cfg3 && (prev.c || fam === "anima") ? { cfg: prev.cfg } : {}, _turbo_prev: "" };
     }
     if (!patch) return n4;
     changed = true;
@@ -4380,13 +4388,13 @@ async function getWorkflow(f, name) {
   return JSON.parse(JSON.stringify(wf));
 }
 async function pickModels(f, override) {
-  const [lists, cfg2] = await Promise.all([getModels(f).catch(() => null), getConfig(f).catch(() => ({}))]);
+  const [lists, cfg3] = await Promise.all([getModels(f).catch(() => null), getConfig(f).catch(() => ({}))]);
   if (f === "ideogram46") {
     const one = (given, saved, list, re) => given || (saved && (!list?.length || list.includes(saved)) ? saved : list?.find((x) => re.test(x)) ?? "");
     return {
-      model: one(override?.model, cfg2.selected_model, lists?.diffusion_models, /ideogram_4\.6_int8_convrot/i),
-      textEncoder: one(override?.textEncoder, cfg2.selected_text_encoder, lists?.text_encoders, /qwen3vl_8b_int8_convrot/i),
-      vae: one(override?.vae, cfg2.selected_vae, lists?.vaes, /flux2-vae/i),
+      model: one(override?.model, cfg3.selected_model, lists?.diffusion_models, /ideogram_4\.6_int8_convrot/i),
+      textEncoder: one(override?.textEncoder, cfg3.selected_text_encoder, lists?.text_encoders, /qwen3vl_8b_int8_convrot/i),
+      vae: one(override?.vae, cfg3.selected_vae, lists?.vaes, /flux2-vae/i),
       negative: "",
       suffix: "",
       lists
@@ -4400,13 +4408,13 @@ async function pickModels(f, override) {
   };
   const m = f === "qwen21" ? /qwen.*2[._]1/i : FAMILIES[f].match;
   const modelList = f === "sdxl" ? lists?.checkpoints : lists?.diffusion_models;
-  const savedModel = f === "sdxl" ? cfg2.selected_checkpoint || cfg2.checkpoint : cfg2.selected_model;
+  const savedModel = f === "sdxl" ? cfg3.selected_checkpoint || cfg3.checkpoint : cfg3.selected_model;
   return {
     model: pick(override?.model, savedModel, modelList, f === "sdxl" ? void 0 : m),
-    textEncoder: pick(override?.textEncoder, cfg2.selected_text_encoder, lists?.text_encoders, f === "klein" ? /qwen.*8b/i : f === "moss" ? /qwen3\.5/i : f === "krea2" ? /qwen3vl/i : f === "anima" ? /qwen_3_06b/i : f === "qwen21" ? /qwen3vl_8b/i : f === "qwen" ? /qwen_2\.5_vl|qwen.*vl|qwen3/i : /qwen.*4b/i),
-    vae: pick(override?.vae, cfg2.selected_vae, lists?.vaes, f === "klein" || f === "moss" ? /flux2/i : f === "krea2" || f === "anima" || f === "qwen" ? /qwen_image/i : f === "qwen21" ? /qwen_image.*2[._]1/i : /^ae/i),
-    negative: cfg2.negative_prompt ?? "",
-    suffix: cfg2.prompt_suffix ?? "",
+    textEncoder: pick(override?.textEncoder, cfg3.selected_text_encoder, lists?.text_encoders, f === "klein" ? /qwen.*8b/i : f === "moss" ? /qwen3\.5/i : f === "krea2" ? /qwen3vl/i : f === "anima" ? /qwen_3_06b/i : f === "qwen21" ? /qwen3vl_8b/i : f === "qwen" ? /qwen_2\.5_vl|qwen.*vl|qwen3/i : /qwen.*4b/i),
+    vae: pick(override?.vae, cfg3.selected_vae, lists?.vaes, f === "klein" || f === "moss" ? /flux2/i : f === "krea2" || f === "anima" || f === "qwen" ? /qwen_image/i : f === "qwen21" ? /qwen_image.*2[._]1/i : /^ae/i),
+    negative: cfg3.negative_prompt ?? "",
+    suffix: cfg3.prompt_suffix ?? "",
     lists
   };
 }
@@ -5555,11 +5563,11 @@ var require_react_jsx_runtime_development = __commonJS({
             return jsxWithValidation(type, props, key, false);
           }
         }
-        var jsx3 = jsxWithValidationDynamic;
-        var jsxs3 = jsxWithValidationStatic;
+        var jsx4 = jsxWithValidationDynamic;
+        var jsxs4 = jsxWithValidationStatic;
         exports.Fragment = REACT_FRAGMENT_TYPE;
-        exports.jsx = jsx3;
-        exports.jsxs = jsxs3;
+        exports.jsx = jsx4;
+        exports.jsxs = jsxs4;
       })();
     }
   }
@@ -6927,6 +6935,9 @@ var init_i18n = __esm({
       "Choose the models first: Settings \u2192 Video models \u2192 MiniMax H3.": "\uBAA8\uB378\uC744 \uC120\uD0DD\uD558\uC138\uC694: \uC124\uC815 \u2192 \uBE44\uB514\uC624 \uBAA8\uB378 \u2192 MiniMax H3.",
       "Choose the models first: Settings \u2192 Image models": "\uBAA8\uB378\uC744 \uC120\uD0DD\uD558\uC138\uC694: \uC124\uC815 \u2192 \uC774\uBBF8\uC9C0 \uBAA8\uB378",
       "(choose a model)": "(\uBAA8\uB378 \uC120\uD0DD)",
+      "(choose)": "(\uBAA8\uB378 \uC120\uD0DD)",
+      "(no model file found)": "(\uBAA8\uB378 \uD30C\uC77C \uC5C6\uC74C)",
+      "The stored translation setting could not be read from the server, so nothing was saved. Try again in a moment.": "\uC11C\uBC84\uC5D0 \uC800\uC7A5\uB41C \uBC88\uC5ED \uC124\uC815\uC744 \uC77D\uC9C0 \uBABB\uD574 \uC800\uC7A5\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uC7A0\uC2DC \uB4A4 \uB2E4\uC2DC \uB20C\uB7EC \uC8FC\uC138\uC694.",
       "Saving and checking\u2026 (free)": "\uC800\uC7A5\uD558\uACE0 \uD655\uC778\uD558\uB294 \uC911\uC785\uB2C8\uB2E4\u2026 (\uBB34\uB8CC)",
       "Files checked": "\uD655\uC778\uD55C \uD30C\uC77C",
       "On RunningHub": "RunningHub\uC5D0 \uC788\uB294 \uAC83",
@@ -7007,7 +7018,7 @@ var init_i18n = __esm({
       "Cloud (RunningHub)": "\uD074\uB77C\uC6B0\uB4DC (RunningHub)",
       "Needs your own ComfyUI": "\uB0B4 ComfyUI \uAC00 \uD544\uC694\uD569\uB2C8\uB2E4",
       "Never switches by itself. It can only be changed on the computer running Canvers.": "\uC790\uB3D9\uC73C\uB85C \uBC14\uB00C\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. Canvers \uB97C \uC2E4\uD589\uD558\uB294 \uCEF4\uD4E8\uD130\uC5D0\uC11C\uB9CC \uBC14\uAFC0 \uC218 \uC788\uC2B5\uB2C8\uB2E4.",
-      "Switch to the cloud backend? Every image you generate there costs RunningHub points. Prompt AI and translation use OpenRouter / Connect Custom. Video and music are not connected yet.": "\uD074\uB77C\uC6B0\uB4DC \uBC31\uC5D4\uB4DC\uB85C \uBC14\uAFC0\uAE4C\uC694? \uAC70\uAE30\uC11C \uC774\uBBF8\uC9C0\uB97C \uB9CC\uB4E4 \uB54C\uB9C8\uB2E4 RunningHub \uD3EC\uC778\uD2B8\uAC00 \uCC28\uAC10\uB429\uB2C8\uB2E4. \uD504\uB86C\uD504\uD2B8 AI\xB7\uBC88\uC5ED\uC740 OpenRouter / Connect Custom \uC744 \uC501\uB2C8\uB2E4. \uC601\uC0C1\xB7\uC74C\uC545\uC740 \uC544\uC9C1 \uC5F0\uACB0 \uC804\uC785\uB2C8\uB2E4.",
+      "Switch to the cloud backend? Everything you generate there costs RunningHub points. Images, MiniMax H3 video and music can be made there; LTX 2.5 video and YuE2 cover music cannot. Prompt AI and translation use OpenRouter / Connect Custom.": "\uD074\uB77C\uC6B0\uB4DC \uBC31\uC5D4\uB4DC\uB85C \uBC14\uAFC0\uAE4C\uC694? \uAC70\uAE30\uC11C \uC0DD\uC131\uD560 \uB54C\uB9C8\uB2E4 RunningHub \uD3EC\uC778\uD2B8\uAC00 \uCC28\uAC10\uB429\uB2C8\uB2E4. \uC774\uBBF8\uC9C0, MiniMax H3 \uC601\uC0C1, \uC74C\uC545\uC744 \uB9CC\uB4E4 \uC218 \uC788\uACE0, LTX 2.5 \uC601\uC0C1\uACFC YuE2 \uCEE4\uBC84 \uC74C\uC545\uC740 \uC548 \uB429\uB2C8\uB2E4. \uD504\uB86C\uD504\uD2B8 AI\xB7\uBC88\uC5ED\uC740 OpenRouter / Connect Custom \uC744 \uC501\uB2C8\uB2E4.",
       "This backend needs your own ComfyUI. Choose OpenRouter or Connect Custom.": "\uC774 \uBC29\uC2DD\uC740 \uB0B4 ComfyUI \uAC00 \uD544\uC694\uD569\uB2C8\uB2E4. OpenRouter \uB098 Connect Custom \uC744 \uACE0\uB974\uC138\uC694.",
       "Cloud backend: images, prompt AI and translation": "\uD074\uB77C\uC6B0\uB4DC \uBC31\uC5D4\uB4DC: \uC774\uBBF8\uC9C0\xB7\uD504\uB86C\uD504\uD2B8 AI\xB7\uBC88\uC5ED",
       "ComfyUI connection": "ComfyUI \uC5F0\uACB0",
@@ -7029,6 +7040,14 @@ var init_i18n = __esm({
       "API key": "API \uD0A4",
       "Text model": "\uD14D\uC2A4\uD2B8 \uBAA8\uB378",
       "Vision model": "\uBE44\uC804 \uBAA8\uB378",
+      "Basalt LLM server - free the GPU for this app (one setting)": "Basalt LLM \uC11C\uBC84 - \uC774 \uC571\uC774 \uC4F8 \uB54C GPU \uBE44\uC6B0\uAE30 (\uACF5\uC6A9 \uC124\uC815 \uD558\uB098)",
+      "On (unload Basalt while this app needs the VRAM)": "\uCF2C (\uC774 \uC571\uC774 VRAM\uC744 \uC4F0\uB294 \uB3D9\uC548 Basalt\uB97C \uB0B4\uB9BC)",
+      "Basalt address (this PC)": "Basalt \uC8FC\uC18C (\uC774 PC)",
+      "Basalt API key file (only its path is stored)": "Basalt API \uD0A4 \uD30C\uC77C (\uACBD\uB85C\uB9CC \uC800\uC7A5\uB429\uB2C8\uB2E4)",
+      "C:\\path\\api-key.txt (empty = no key)": "C:\\\uACBD\uB85C\\api-key.txt (\uBE44\uC6B0\uBA74 \uD0A4 \uC5C6\uC74C)",
+      "Basalt is not running at this address. Generations start as usual.": "\uC774 \uC8FC\uC18C\uC5D0\uC11C Basalt\uAC00 \uC2E4\uD589 \uC911\uC774 \uC544\uB2D9\uB2C8\uB2E4. \uC0DD\uC131\uC740 \uD3C9\uC18C\uCC98\uB7FC \uC2DC\uC791\uB429\uB2C8\uB2E4.",
+      "Basalt is finishing its answer. Your job starts right after it.": "Basalt\uAC00 \uB2F5\uBCC0\uC744 \uB9C8\uCE58\uB294 \uC911\uC785\uB2C8\uB2E4. \uB05D\uB098\uBA74 \uBC14\uB85C \uC791\uC5C5\uC744 \uC2DC\uC791\uD569\uB2C8\uB2E4.",
+      "Before a generation or a local LLM call of this app Basalt unloads its model and refuses new requests; an answer it is writing is finished first. One minute after the last job it takes requests again. Connect Custom with this address uses the same key file, so no key has to be typed there.": "\uC774 \uC571\uC774 \uC0DD\uC131\uD558\uAC70\uB098 \uB85C\uCEEC LLM\uC744 \uBD80\uB974\uAE30 \uC804\uC5D0 Basalt\uAC00 \uBAA8\uB378\uC744 \uB0B4\uB9AC\uACE0 \uC0C8 \uC694\uCCAD\uC744 \uBC1B\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC4F0\uACE0 \uC788\uB358 \uB2F5\uBCC0\uC740 \uBA3C\uC800 \uB05D\uB0C5\uB2C8\uB2E4. \uB9C8\uC9C0\uB9C9 \uC791\uC5C5\uC774 \uB05D\uB098\uACE0 1\uBD84 \uB4A4 \uB2E4\uC2DC \uC694\uCCAD\uC744 \uBC1B\uC2B5\uB2C8\uB2E4. Connect Custom\uC5D0 \uC774 \uC8FC\uC18C\uB97C \uC4F0\uBA74 \uAC19\uC740 \uD0A4 \uD30C\uC77C\uC744 \uC4F0\uBBC0\uB85C \uD0A4\uB97C \uB530\uB85C \uB123\uC9C0 \uC54A\uC544\uB3C4 \uB429\uB2C8\uB2E4.",
       "Base URL": "\uAE30\uBCF8 URL",
       Model: "\uBAA8\uB378",
       "Context size": "\uCEE8\uD14D\uC2A4\uD2B8 \uD06C\uAE30",
@@ -7598,11 +7617,11 @@ async function acquireLocalLlm(backend, place = "bottom") {
     if (![...waiting].some((w) => w.place === place)) show(place, null);
   }
 }
-async function waitForLocalLlmIdle() {
-  if (activeLocal === 0) return;
+async function waitForLocalLlmIdle(cancelled2 = () => false) {
+  if (activeLocal === 0 || cancelled2()) return;
   show("bottom", t("A local LLM is running \u2014 the generation starts as soon as it is done (they must not run together)."));
   try {
-    while (activeLocal > 0) await sleep(1e3);
+    while (activeLocal > 0 && !cancelled2()) await sleep(200);
   } finally {
     show("bottom", null);
   }
@@ -7622,6 +7641,22 @@ var init_llmGuard = __esm({
     waiting = /* @__PURE__ */ new Set();
     chain = Promise.resolve();
     activeLocal = 0;
+  }
+});
+
+// src/backend/translationsFirst.ts
+function setTranslationsFirst(fn) {
+  first = fn;
+}
+async function translationsFirst(cancelled2 = () => false) {
+  while (active && first() && !cancelled2()) await new Promise((r) => setTimeout(r, 100));
+}
+var active, first;
+var init_translationsFirst = __esm({
+  "src/backend/translationsFirst.ts"() {
+    "use strict";
+    active = 0;
+    first = () => false;
   }
 });
 
@@ -7870,10 +7905,11 @@ async function runPrompt(graph, opts = {}) {
   }
 }
 async function queuePrompt(graph, opts) {
-  await waitForLocalLlmIdle();
+  const cancelled2 = () => !!opts.signal?.aborted;
   const stopped = () => {
-    if (opts.signal?.aborted) throw new Error("cancelled");
+    if (cancelled2()) throw new Error("cancelled");
   };
+  await waitForLocalLlmIdle(cancelled2);
   stopped();
   const ctx = opts.signal ? runContext.get(opts.signal) : void 0;
   const nodeOfRun = ctx?.node;
@@ -7903,10 +7939,11 @@ async function queuePrompt(graph, opts) {
   let promptId;
   if (opts.attach) promptId = opts.attach;
   else {
+    await translationsFirst(cancelled2);
     stopped();
     const res = await fetch(url("/prompt"), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...OURS },
       // VHS_VideoCombine reads these from the workflow extra: without them it leaves a silent video and a first-frame PNG next to the "-audio" file
       body: JSON.stringify({ prompt: graph, client_id: clientId, ...opts.signal && rhPlus.has(opts.signal) ? { instanceType: "plus" } : {}, extra_data: { extra_pnginfo: { workflow: { extra: { VHS_KeepIntermediate: false, VHS_MetadataImage: false } } } } })
     });
@@ -8026,6 +8063,7 @@ var init_comfy = __esm({
     init_cloud();
     init_http();
     init_llmGuard();
+    init_translationsFirst();
     init_windowSlot();
     init_uid();
     init_uid();
@@ -9412,12 +9450,12 @@ var IG_FILES = [
 ];
 async function igModels() {
   const saved = useSettings.getState().models.ideogram46 ?? {};
-  const [lists, cfg2] = await Promise.all([getModels("ideogram46").catch(() => null), getConfig("ideogram46").catch(() => ({}))]);
+  const [lists, cfg3] = await Promise.all([getModels("ideogram46").catch(() => null), getConfig("ideogram46").catch(() => ({}))]);
   const out = {};
   for (const [key, cfgKey, listKey, official] of IG_FILES) {
     const list = lists?.[listKey] ?? [];
     const has = (n4) => !!n4 && n4 !== "none" && (!list.length || list.includes(n4));
-    const found = isCloud() ? "" : has(cfg2[cfgKey]) ? cfg2[cfgKey] : official && list.find((n4) => official.test(n4)) || "";
+    const found = isCloud() ? "" : has(cfg3[cfgKey]) ? cfg3[cfgKey] : official && list.find((n4) => official.test(n4)) || "";
     out[key] = saved[key] && saved[key] !== "none" ? saved[key] : found;
   }
   return out;
@@ -9491,7 +9529,7 @@ async function igEnhance(o) {
 }
 
 // src/backend/translate.ts
-var import_react8 = __toESM(require_react(), 1);
+var import_react10 = __toESM(require_react(), 1);
 init_http();
 
 // src/backend/translateConfig.ts
@@ -9501,6 +9539,7 @@ init_comfy();
 var TRANSLATE_DEFAULTS = { backend: "native", native_clip: "", or_model: "", llama_model: "", llama_n_ctx: 16e3, llama_max_tokens: 4096, llama_thinking: false, custom_base: "", custom_model: "", custom_ctx: 0 };
 var cfg = { ...TRANSLATE_DEFAULTS };
 var loaded = null;
+var read2 = false;
 var subs = /* @__PURE__ */ new Set();
 var put = (d) => {
   cfg = { ...TRANSLATE_DEFAULTS, ...d ?? {} };
@@ -9517,7 +9556,10 @@ function listenOnce() {
 }
 function loadTranslateConfig(force = false) {
   listenOnce();
-  if (!loaded || force) loaded = getJson("/tj_shared/translate_config").then(put).catch(() => {
+  if (!loaded || force) loaded = getJson("/tj_shared/translate_config").then((d) => {
+    read2 = true;
+    return put(d);
+  }).catch(() => {
     loaded = null;
     return cfg;
   });
@@ -9544,7 +9586,7 @@ var NATIVE_DEFAULTS = {
   mtp: "auto"
 };
 var KEY3 = "canvers.nativeLlm.v1";
-function read2() {
+function read3() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY3) ?? "null");
     return { ...NATIVE_DEFAULTS, ...v ?? {} };
@@ -9553,7 +9595,7 @@ function read2() {
   }
 }
 var useNativeOpts = create((set2, get) => ({
-  opts: read2(),
+  opts: read3(),
   set: (p) => {
     const opts = { ...get().opts, ...p };
     set2({ opts });
@@ -9637,11 +9679,20 @@ init_cloud();
 init_comfy();
 init_dialog();
 init_settings();
+var isNativeModel = (name) => /\.safetensors$/i.test(name ?? "");
+function modelMissing(l, where = "LLM") {
+  if (l.backend === "comfy" && !isNativeModel(l.text_encoder_name)) return `ComfyUI Native \uBAA8\uB378\uC774 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uC124\uC815 > ${where} \uC5D0\uC11C safetensors \uBAA8\uB378\uC744 \uC120\uD0DD\uD558\uC138\uC694.`;
+  if (l.backend === "local" && !l.gguf_model) return `Local GGUF \uBAA8\uB378\uC774 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uC124\uC815 > ${where} \uC5D0\uC11C \uBAA8\uB378\uC744 \uC120\uD0DD\uD558\uAC70\uB098 \uBC31\uC5D4\uB4DC\uB97C OpenRouter / Connect Custom \uC73C\uB85C \uBC14\uAFB8\uC138\uC694.`;
+  return "";
+}
 var PREFIX = "canvers_llm_";
 var VPREFIX = "canvers_vision_";
+var saves = 0;
 async function loadServerSettings() {
   try {
+    const asked = saves;
     const { settings } = await getJson("/tj_shared/llm_settings");
+    if (asked !== saves) return loadServerSettings();
     const was = { main: new Set(llmDirty.main), vision: new Set(llmDirty.vision), same: llmDirty.same };
     const patch = {};
     for (const k of Object.keys(DEFAULT_LLM)) {
@@ -9729,7 +9780,7 @@ async function warmUpServer() {
   if (warmed) return;
   warmed = true;
   try {
-    await postJson("/prompt", { prompt: { 1: { class_type: "EmptyImage", inputs: { width: 64, height: 64, batch_size: 1, color: 0 } }, 2: { class_type: "PreviewImage", inputs: { images: ["1", 0] } } } });
+    await postJson("/prompt", { prompt: { 1: { class_type: "EmptyImage", inputs: { width: 64, height: 64, batch_size: 1, color: 0 } }, 2: { class_type: "PreviewImage", inputs: { images: ["1", 0] } } } }, void 0, OURS);
     await new Promise((r) => setTimeout(r, 2500));
   } catch {
   }
@@ -9750,6 +9801,11 @@ function listenOnce2() {
 }
 async function runLlm(req) {
   const l = llmFor(req);
+  const missing = modelMissing(l);
+  if (missing) {
+    void notify(missing);
+    throw new Error(missing);
+  }
   const release = await acquireLocalLlm(l.backend, req.where);
   listenOnce2();
   const callId = newCallId();
@@ -9778,10 +9834,6 @@ async function runLlmNow(req, retried) {
     for (const im of images) out.push(await runLlmNow({ ...req, images: [im] }, retried));
     return out.filter(Boolean).join("\n");
   }
-  if (l.backend === "comfy" && !l.text_encoder_name) {
-    const vis = !!images.length && l === useSettings.getState().vision.llm;
-    throw new Error(`ComfyUI TextGenerate has no text encoder: pick one in Settings \u2192 ${vis ? "LLM (Vision)" : "LLM (Brief)"} backend and save.`);
-  }
   if (l.backend === "openrouter" && !(images.length ? l.or_model_vision : l.or_model_text).trim()) {
     const msg = "OpenRouter \uBAA8\uB378\uC774 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uC124\uC815 > LLM \uC5D0\uC11C \uBAA8\uB378\uC744 \uC120\uD0DD\uD558\uC138\uC694.";
     void notify(msg);
@@ -9792,7 +9844,7 @@ async function runLlmNow(req, retried) {
     if (!l.custom_model.trim()) throw new Error("Connect Custom: pick a model in Settings \u2192 LLM");
     await ensureCustomKeys(images.length ? [ROLES.text, ROLES.vision] : [ROLES.text], req.llm);
   }
-  const limit = isCloud() ? AbortSignal.timeout(2e5) : void 0;
+  const limit = isCloud() ? AbortSignal.timeout(3e5) : void 0;
   let res;
   if (images.length) {
     const b64 = await imageDataUrl(images[0]);
@@ -9804,13 +9856,13 @@ async function runLlmNow(req, retried) {
       vision_task: "Custom Instruction",
       custom_instruction: instruction,
       model_format: "Universal Natural Language"
-    }, limit);
+    }, limit, OURS);
   } else {
     res = await postJson("/tj_studio_one/llm/enhance", {
       ...await common(l, req),
       ...req.refine ? { refine_instruction: req.refine, ...req.style ?? {} } : req.style ? { ...req.style } : { system_override: req.system || "You are a helpful assistant. Answer concisely." },
       prompt: req.prompt
-    }, limit);
+    }, limit, OURS);
   }
   if (!res.ok && !retried && /last_prompt_id/.test(res.error ?? "")) {
     await warmUpServer();
@@ -9843,11 +9895,52 @@ init_settings();
 init_graph();
 init_registry();
 
+// src/backend/basalt.ts
+var import_react9 = __toESM(require_react(), 1);
+init_http();
+init_comfy();
+
+// src/ui/FreeMemory.tsx
+var import_react8 = __toESM(require_react(), 1);
+init_esm();
+init_comfy();
+init_http();
+init_i18n();
+var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
+var useNote = create(() => ({ text: "" }));
+
+// src/backend/basalt.ts
+init_i18n();
+var cfg2 = null;
+function onBasalt(base2) {
+  if (!cfg2?.enabled) return false;
+  const place = (u) => {
+    try {
+      const x = new URL(String(u || "").trim());
+      return ["127.0.0.1", "localhost", "[::1]"].includes(x.hostname) ? x.port || "80" : "";
+    } catch {
+      return "";
+    }
+  };
+  return !!place(base2) && place(base2) === place(cfg2.url);
+}
+
+// src/backend/translate.ts
+init_translationsFirst();
+
 // src/backend/bilingual.ts
 var koKey = (key) => `${key}Ko`;
 var newestKey = (key) => `${key}Newest`;
 
 // src/backend/translate.ts
+var translationSlot = () => {
+  const t2 = useSettings.getState().translate;
+  return t2.same ? effectiveLlm(t2.follow) : t2.llm;
+};
+setTranslationsFirst(() => {
+  const l = translationSlot();
+  return l.backend === "custom" && onBasalt(l.custom_base);
+});
 function putEnglish(id, key, text3, ko = "") {
   const g = useGraph.getState();
   g.setParam(id, key, text3);
@@ -10594,7 +10687,7 @@ init_cloud();
 init_http();
 var cache4 = null;
 function musicBackend() {
-  cache4 ??= Promise.all([getJson("/music_one/models"), getJson("/music_one/config").catch(() => ({}))]).then(([models, cfg2]) => ({ models, cfg: cfg2 })).catch((e) => {
+  cache4 ??= Promise.all([getJson("/music_one/models"), getJson("/music_one/config").catch(() => ({}))]).then(([models, cfg3]) => ({ models, cfg: cfg3 })).catch((e) => {
     cache4 = null;
     throw e;
   });
@@ -10603,10 +10696,10 @@ function musicBackend() {
 var real3 = (a) => (a ?? []).filter((x) => x && x !== "none");
 var unet2 = (name) => name.toLowerCase().endsWith(".gguf") ? { class_type: "UnetLoaderGGUF", inputs: { unet_name: name } } : { class_type: "UNETLoader", inputs: { unet_name: name, weight_dtype: "default" } };
 async function resolveMusicModels(user) {
-  const { models, cfg: cfg2 } = await musicBackend();
+  const { models, cfg: cfg3 } = await musicBackend();
   const pick = (key, cfgKey, list, re) => {
     const have = real3(list);
-    const saved = cfg2[cfgKey];
+    const saved = cfg3[cfgKey];
     if (isCloud()) return have.includes(user[key]) ? user[key] : "";
     return user[key] || (saved && have.includes(saved) ? saved : "") || have.find((x) => re.test(x)) || "";
   };
@@ -10619,9 +10712,9 @@ async function resolveMusicModels(user) {
     clip: pick("clip", "clip", models.text_encoders, /minimax|music/i),
     dav: pick("dav", "dav", models.vaes, /audio|music/i),
     yue2: pick("yue2_ckpt", "yue2_ckpt", models.checkpoints ?? [], /yue/i),
-    sampler: cfg2.ace_sampler_name || (isCloud() ? "euler" : "jkass_quality"),
-    scheduler: cfg2.ace_scheduler || "sgm_uniform",
-    shift: Number(cfg2.ace_shift ?? 3)
+    sampler: cfg3.ace_sampler_name || (isCloud() ? "euler" : "jkass_quality"),
+    scheduler: cfg3.ace_scheduler || "sgm_uniform",
+    shift: Number(cfg3.ace_shift ?? 3)
   };
 }
 function saveAudio(link, prefix, format) {
@@ -11907,12 +12000,12 @@ async function runH3LatCore(c) {
   const info = await sizeAndFps(v.url);
   capTotal(info, p.preview_frames, 22);
   const kind = str(p.h3_kind, "fl") === "ref" ? "ref" : "fl";
-  const cfg2 = await getJson("/minimax_h3_one/config").catch(() => ({}));
+  const cfg3 = await getJson("/minimax_h3_one/config").catch(() => ({}));
   const turbo = str(p.h3_turbo, "pdd") === "none" ? "none" : "pdd";
   const own = str(kind === "ref" ? p.h3_pdd_file_ref : p.h3_pdd_file, "none");
-  const pddFile = own !== "none" ? own : s.h3Turbo[kind] || String((kind === "ref" ? cfg2.pdd_file_reference || cfg2.pdd_file : cfg2.pdd_file) ?? "");
+  const pddFile = own !== "none" ? own : s.h3Turbo[kind] || String((kind === "ref" ? cfg3.pdd_file_reference || cfg3.pdd_file : cfg3.pdd_file) ?? "");
   const lastFixed = str(p.h3_last, "same") === "fixed";
-  const lastModel = str(p.h3_last_model, "none") !== "none" ? str(p.h3_last_model) : String(cfg2.hires_last_model ?? "");
+  const lastModel = str(p.h3_last_model, "none") !== "none" ? str(p.h3_last_model) : String(cfg3.hires_last_model ?? "");
   const upscaler = str(p.h3_upscaler, "h3") === "tiled" ? "tiled" : "h3";
   const finalMp = upscaler === "tiled" ? num2(p.h3_tiled_final_mp, 2) : num2(p.h3_final_mp, 1.6);
   const sv = num2(p.seed, -1);
@@ -12123,19 +12216,19 @@ async function h3Opt(cards, ref = false) {
     if (o.turbo !== "pdd" || !ok2.includes(picked)) throw new Error(`${t(ref ? "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, reference)" : "Choose a turbo LoRA on the H3 Turbo card (Turbo LoRA, first/last)")}: ${ok2.join(" / ")}`);
     return { ...o, turboLora: picked };
   }
-  const cfg2 = await getJson("/minimax_h3_one/config").catch(() => ({}));
-  const last = o.hiresLastFixed && (!o.hiresLastModel || o.hiresLastModel === "none") && cfg2.hires_last_model ? { hiresLastModel: String(cfg2.hires_last_model) } : {};
+  const cfg3 = await getJson("/minimax_h3_one/config").catch(() => ({}));
+  const last = o.hiresLastFixed && (!o.hiresLastModel || o.hiresLastModel === "none") && cfg3.hires_last_model ? { hiresLastModel: String(cfg3.hires_last_model) } : {};
   if (o.turbo === "none") return { ...o, ...last };
   if (o.turbo === "anyflow2") {
     const key = ref ? "anyflow_file_reference" : "anyflow_file";
-    const file = [cards.turbo[key], cfg2[key]].map((x) => String(x ?? "")).find((x) => x && x !== "none");
+    const file = [cards.turbo[key], cfg3[key]].map((x) => String(x ?? "")).find((x) => x && x !== "none");
     return { ...o, ...last, turboLora: file ?? "none" };
   }
   const own = String((ref ? cards.turbo.turbo_lora_ref : cards.turbo.turbo_lora) ?? "");
   if (own && own !== "none") return { ...o, ...last, turboLora: own };
   const mem = useSettings.getState().h3Turbo[ref ? "ref" : "fl"];
   if (o.turbo === "pdd" && mem) return { ...o, ...last, turboLora: mem };
-  const pick = o.turbo === "pdd" ? [ref ? cfg2.pdd_file_reference || cfg2.pdd_file : cfg2.pdd_file, cfg2.pdd_lora_strength] : [cfg2.turbo_lora, cfg2.turbo_lora_strength];
+  const pick = o.turbo === "pdd" ? [ref ? cfg3.pdd_file_reference || cfg3.pdd_file : cfg3.pdd_file, cfg3.pdd_lora_strength] : [cfg3.turbo_lora, cfg3.turbo_lora_strength];
   return pick[0] ? { ...o, ...last, turboLora: String(pick[0]), turboStrength: typeof pick[1] === "number" ? pick[1] : o.turboStrength } : { ...o, ...last };
 }
 async function codecFor(p, turbo) {
@@ -12340,16 +12433,16 @@ async function firstOf(source, now, prefer) {
 }
 async function taoParams(c) {
   const p = c.p;
-  const cfg2 = await getJson("/minimax_h3_one/config").catch(() => ({}));
+  const cfg3 = await getJson("/minimax_h3_one/config").catch(() => ({}));
   const m = await resolveH3Models(useSettings.getState().video, "reference");
   const own = c.inputs("video")[0]?.meta?.refImages;
   let refs = p.tao_use_refs !== false && Array.isArray(own) ? own.filter(Boolean).slice(0, 3) : [];
   const there = await Promise.all(refs.map((f) => fetch(viewUrl({ filename: f, subfolder: "", type: "input" }), { method: "HEAD" }).then((r) => r.ok).catch(() => false)));
   refs = refs.filter((_, k) => there[k]);
   return {
-    unet: str(cfg2.tao_unet),
-    lora: str(cfg2.tao_lora),
-    upsampler: str(cfg2.tao_upsampler),
+    unet: str(cfg3.tao_unet),
+    lora: str(cfg3.tao_lora),
+    upsampler: str(cfg3.tao_upsampler),
     scale: num2(p.tao_scale, 2),
     steps: num2(p.tao_steps, 2),
     seed: Math.max(0, Math.round(num2(p.tao_seed, 42))),
@@ -13489,7 +13582,7 @@ async function runH3Core(c, temp) {
   }
   const refFiles = [];
   if (ref) for (const a of imgs.slice(0, 9)) refFiles.push(await ensureInput(a));
-  let first = !ref && imgs[0] ? await ensureInput(imgs[0]) : void 0;
+  let first2 = !ref && imgs[0] ? await ensureInput(imgs[0]) : void 0;
   const lastFile = !ref && lastA ? await ensureInput(lastA) : void 0;
   const lockFile = cards.lock?.file;
   const cont = ref && cards.cont?.mode !== "latent" ? void 0 : cards.cont;
@@ -13507,11 +13600,11 @@ async function runH3Core(c, temp) {
   } else if (cont) {
     const lf = await clipLastFrame(cont.filename, cont.subfolder);
     if (!lf.ok || !lf.filename) throw new Error(`Continuity: could not take the last frame (${lf.error ?? "unknown"})`);
-    first = lf.filename;
+    first2 = lf.filename;
   }
   const startAt = resume ? Number(resume.startAt ?? 0) : prevCheckpoint ? 1 : 0;
   if (resume) {
-    if (resume.first) first = String(resume.first);
+    if (resume.first) first2 = String(resume.first);
     prevCheckpoint = resume.prevCheckpoint ? String(resume.prevCheckpoint) : void 0;
   }
   const lora = (n4, s2) => ({ name: str(p[n4], "none"), strength: num2(p[s2], 1) });
@@ -13542,7 +13635,7 @@ async function runH3Core(c, temp) {
   let askPoints = onRh && !resume?.confirmed;
   const pvCfg = await previewOf(c, "taeh3");
   const clips = resume?.clips ?? [];
-  const plan = (i, promptId) => writePlan(c.node.id, { kind: "h3", promptSrc, seed0, runId, startAt, i, clips, first, prevCheckpoint, promptId, confirmed: !askPoints });
+  const plan = (i, promptId) => writePlan(c.node.id, { kind: "h3", promptSrc, seed0, runId, startAt, i, clips, first: first2, prevCheckpoint, promptId, confirmed: !askPoints });
   for (let i = Number(resume?.i ?? 0); i < prompts.length; i++) {
     if (c.signal?.aborted) throw new Error("cancelled");
     let attach;
@@ -13553,14 +13646,14 @@ async function runH3Core(c, temp) {
     }
     plan(i);
     const checkpoint = continuity === "onetake" ? `canvers_${runId}_${i}` : void 0;
-    const mode = ref ? "reference" : first || i === prompts.length - 1 && lastFile ? "firstlast" : "t2v";
+    const mode = ref ? "reference" : first2 || i === prompts.length - 1 && lastFile ? "firstlast" : "t2v";
     const built = await buildH3Graph({
       mode,
       prompt: prompts[i],
       seconds,
       aspect: aspect2,
       megapixels: num2(p.megapixels, 0.9),
-      first,
+      first: first2,
       last: i === prompts.length - 1 ? lastFile : void 0,
       refs: refFiles,
       seed: seed0 + i,
@@ -13610,7 +13703,7 @@ If this happened on the last step of Split Sigma, H3 Memory Optimization does no
       } catch {
       }
       if (!pick) throw new Error("could not find a frame to continue from");
-      first = (await copyToInput(pick)).filename;
+      first2 = (await copyToInput(pick)).filename;
     }
   }
   plan(prompts.length);
@@ -13642,7 +13735,7 @@ async function runLtxCore(c) {
   const sv = si ? num2(si.text, -1) : num2(p.seed, -1);
   const seed0 = noteSeed(c, typeof resume?.seed0 === "number" ? resume.seed0 : sv < 0 ? Math.floor(Math.random() * 2 ** 40) : sv);
   const settings = useSettings.getState();
-  const first = c.inputs("image")[0], last = c.inputs("last")[0];
+  const first2 = c.inputs("image")[0], last = c.inputs("last")[0];
   const seconds = num2(p.seconds, 5);
   const split = (t2) => t2.split(/\n\s*-{3,}\s*\n/).map((x) => x.trim()).filter(Boolean);
   let promptSrc = resume ? String(resume.promptSrc) : c.text("prompt");
@@ -13650,19 +13743,19 @@ async function runLtxCore(c) {
   if (p.auto_prompt && !resume) {
     promptSrc = await autoWrite(c, async () => {
       const out = [];
-      for (const part of split(promptSrc).length ? split(promptSrc) : [promptSrc]) out.push(await autoPromptLtx({ prompt: part, seconds, images: out.length ? [] : [first, last].filter((x) => !!x) }));
+      for (const part of split(promptSrc).length ? split(promptSrc) : [promptSrc]) out.push(await autoPromptLtx({ prompt: part, seconds, images: out.length ? [] : [first2, last].filter((x) => !!x) }));
       return out.join("\n---\n");
     }, promptSrc);
   }
   const prompts = split(promptSrc);
   if (!prompts.length) throw new Error("Prompt is empty");
   let size;
-  if (first && str(p.aspect) === "auto") {
-    const bm = await loadBitmap(first);
+  if (first2 && str(p.aspect) === "auto") {
+    const bm = await loadBitmap(first2);
     size = ltxSize(`${bm.width}:${bm.height}`, num2(p.megapixels, 1));
   }
   const lora = (n4, s2) => ({ name: str(p[n4], "none"), strength: num2(p[s2], 1) });
-  let firstFile = first ? await ensureInput(first) : void 0;
+  let firstFile = first2 ? await ensureInput(first2) : void 0;
   const lastFile = last ? await ensureInput(last) : void 0;
   const cont = parseCard(c.inputs("cards").find((a) => parseCard(a)?.kind === "cont"));
   if (cont) {
@@ -14063,7 +14156,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.67.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.68.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);
