@@ -36,7 +36,7 @@ export const DEFAULT_LLM: LlmSettings = {
 };
 
 /** the LLM settings keys the user changed since the last save: only those are saved to the server (an old copy must not overwrite what another page saved) */
-export const llmDirty = { main: new Set<string>(), vision: new Set<string>(), same: false };
+export const llmDirty = { main: new Set<string>(), vision: new Set<string>(), same: false, /** changed before the server's shared translate setting was read: kept when it arrives */ translate: new Set<string>() };
 
 export interface ModelChoice { model: string; textEncoder: string; vae: string; /** Turbo LoRA for the card's Turbo Mode switch */ turboLora?: string; turboStrength?: number; /** steps used with the Turbo LoRA (node v1.95.0; 0 = the default) */ turboSteps?: number; /** Ideogram 4.6 T2I turbo LoRA */ turboStepsT2I?: number; /** Ideogram 4.6 */ magicLora?: string; turboLoraT2I?: string }
 
@@ -123,7 +123,7 @@ export const useSettings = create<Settings>((set, get) => {
     setDirector: (patch) => { set({ director: { ...get().director, ...patch } }); persist(); },
     setDirectorLlm: (patch) => { set({ director: { ...get().director, llm: { ...get().director.llm, ...patch } } }); persist(); },
     setTranslate: (patch) => { set({ translate: { ...get().translate, ...patch } }); persist(); },
-    setTranslateLlm: (patch) => { set({ translate: { ...get().translate, llm: { ...get().translate.llm, ...patch } } }); persist(); },
+    setTranslateLlm: (patch) => { for (const k of Object.keys(patch)) llmDirty.translate.add(k); set({ translate: { ...get().translate, llm: { ...get().translate.llm, ...patch } } }); persist(); },
     setLive: (patch) => { set({ live: { ...get().live, ...patch } }); persist(); },
     setLiveLlm: (patch) => { set({ live: { ...get().live, llm: { ...get().live.llm, ...patch } } }); persist(); },
     setKey: (which, v) => set({ keys: { ...get().keys, [which]: v } }),

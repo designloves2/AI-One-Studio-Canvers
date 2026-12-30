@@ -6,12 +6,12 @@ import { isCloud } from '../backend/cloud';
 import { getMax, setMax, trimHistory } from '../ui/prompt_history.js';
 import { MTP_CHOICES, useNativeOpts } from '../backend/nativeOpts';
 import { getJson, postJson } from '../backend/http';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { followsKind, useSettings, type LlmBackend, type LlmKind } from '../store/settings';
 import { useLang } from '../i18n';
 import { setCloudMode, useCloud } from '../backend/cloud';
 import { askConfirm, notify } from '../ui/dialog';
-import { BACKENDS, resetSentKeys, connectCustom, fetchCatalog, loadServerSettings, runLlm, saveOpenRouter, saveServerSettings, type LlmCatalog } from '../backend/llm';
+import { BACKENDS, resetSentKeys, connectCustom, fetchCatalog, loadServerSettings, nativeModels, runLlm, saveOpenRouter, saveServerSettings, watchCatalog, type LlmCatalog } from '../backend/llm';
 import { systemStats } from '../backend/comfy';
 import { FAMILIES, clearStudioCache, getModels, pickModels, type Family, type ModelLists } from '../backend/studio';
 import { loadOptions, resetOptions } from '../backend/options';
@@ -21,6 +21,7 @@ import { useT } from '../i18n';
 import { getUseKo, setUseKo, saveTranslateConfig, seedTranslate, toTranslateConfig, translateLlm } from '../backend/translate';
 import { translateText } from '../backend/bilingual';
 import { loadTranslateConfig, useThinking } from '../backend/translateConfig';
+import { loadBasalt, saveBasalt, useBasalt } from '../backend/basalt';
 
 function Row({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return <label className="srow"><span>{label}</span><div>{children}</div>{hint && <small>{hint}</small>}</label>;
@@ -274,6 +275,48 @@ function ThinkingRow() {
   );
 }
 
+/** Basalt switch with the address and the API key file while it is on (node web/shared/basalt_setting.js basaltRow): saves at once.
+ *  Not shown on a PC where no Basalt answers, unless it was switched on. */
+function BasaltRow() {
+  const T = useT();
+  const cfg = useBasalt();
+  const cloud = useCloud((s) => s.cloud);
+  const [shown, setShown] = useState(false);   // stays while the panel is open, also after switching off
+  const [want, setWant] = useState<boolean | null>(null);
+  const [draft, setDraft] = useState<{ url?: string; key_file?: string }>({});
+  const [err, setErr] = useState('');
+  useEffect(() => { if (!cloud) void loadBasalt().catch(() => undefined); }, [cloud]);
+  useEffect(() => { if (cfg?.enabled || cfg?.running) setShown(true); }, [cfg]);
+  if (!cfg || !shown || cloud) return null;
+  const on = want ?? cfg.enabled;
+  const send = async (run: () => Promise<void>) => { setErr(''); try { await run(); return true; } catch (e) { setErr((e as Error).message); return false; } };
+  const toggle = async (v: boolean) => { setWant(v); await send(() => saveBasalt({ enabled: v })); setWant(null); };
+  const field = (k: 'url' | 'key_file', placeholder: string) => (
+    <input spellCheck={false} placeholder={placeholder} value={draft[k] ?? cfg[k] ?? ''} onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+      onBlur={async () => {
+        const v = draft[k]; if (v === undefined || v === cfg[k]) return setDraft((d) => ({ ...d, [k]: undefined }));
+        const ok = await send(() => (k === 'url' ? saveBasalt({ url: v }).then(loadBasalt) : saveBasalt({ key_file: v.trim() })));
+        if (ok) setDraft((d) => (d[k] === v ? { ...d, [k]: undefined } : d));   // a refused value stays in the box
+      }} />
+  );
+  return (
+    <>
+      <div title={T('Before a generation or a local LLM call of this app Basalt unloads its model and refuses new requests; an answer it is writing is finished first. One minute after the last job it takes requests again. Connect Custom with this address uses the same key file, so no key has to be typed there.')}>
+        <Row label={T('Basalt LLM server - free the GPU for this app (one setting)')}>
+          <select value={on ? 'on' : 'off'} onChange={(e) => void toggle(e.target.value === 'on')}><option value="off">{T('Off')}</option><option value="on">{T('On (unload Basalt while this app needs the VRAM)')}</option></select>
+        </Row>
+      </div>
+      {cfg.enabled && <>
+        <Row label={T('Basalt address (this PC)')}>{field('url', 'http://127.0.0.1:8080')}</Row>
+        <Row label={T('Basalt API key file (only its path is stored)')}>{field('key_file', T('C:\\path\\api-key.txt (empty = no key)'))}</Row>
+        {cfg.running === false && <p className="muted">{T('Basalt is not running at this address. Generations start as usual.')}</p>}
+      </>}
+      {err && <p className="status bad">{err}</p>}
+    </>
+  );
+}
+
 // ------------------------------------------------------------------ LLM (the four TJ backends)
 export function Llm({ target = 'main' }: { target?: 'main' | 'live' | 'vision' | 'director' | 'translate' }) {
   const T = useT();
@@ -303,6 +346,14 @@ export function Llm({ target = 'main' }: { target?: 'main' | 'live' | 'vision' |
   const cloud = useCloud((s) => s.cloud);
 
   useEffect(() => { void loadServerSettings(); void fetchCatalog().then(setCat).catch((e) => setCat({ ok: false, error: e.message, gguf: [], mmproj: [], text_encoders: [], clip_loader_types: ['Auto'] })); }, [cloud]);
+  // new model files appear by themselves; while the lists are the same nothing changes, so an open dropdown is left alone
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => box.current ? watchCatalog(box.current, (d) => setCat((c) => {
+    if (!c?.ok) return d;
+    return JSON.stringify([c.gguf, c.mmproj, c.text_encoders]) === JSON.stringify([d.gguf, d.mmproj, d.text_encoders]) ? c : { ...c, gguf: d.gguf, mmproj: d.mmproj, text_encoders: d.text_encoders };
+  })) : undefined, []);
+  // a stored model that is not in the list (a removed file, a GGUF under ComfyUI TextGenerate) shows "(choose)"; the stored value itself is not touched
+  const pick = (value: string, list: string[]) => { const known = !!cat && (cat.ok || list.length > 0); return { value: known && !list.includes(value) ? '' : value, options: list, blank: T(known && !list.length ? '(no model file found)' : '(choose)') }; };
 
   const wrap = async (fn: () => Promise<string>) => {
     setBusy(true); setMsg(null);
@@ -327,14 +378,14 @@ export function Llm({ target = 'main' }: { target?: 'main' | 'live' | 'vision' |
     const out = await runLlm({ system: 'Reply with the single word OK.', prompt: 'ping', max_tokens: 400, ...(alt ? { llm } : {}) });
     return `“${out.slice(0, 60)}” · ${Math.round(performance.now() - t0)} ms`;
   });
-  const saveAll = () => wrap(async () => { if (tr) { if (!trSet.same) await saveTranslateConfig(toTranslateConfig(llm)); } else if (target !== 'live' && !dir) await saveServerSettings(); if (llm.backend === 'openrouter') await saveOpenRouter(keys.openrouter || undefined); return T('Saved'); });
+  const saveAll = () => wrap(async () => { if (tr) { if (!trSet.same) { await seedTranslate(); if (!useSettings.getState().translate.seeded) throw new Error(T('The stored translation setting could not be read from the server, so nothing was saved. Try again in a moment.')); await saveTranslateConfig(toTranslateConfig(useSettings.getState().translate.llm)); } } else if (target !== 'live' && !dir) await saveServerSettings(); if (llm.backend === 'openrouter') await saveOpenRouter(keys.openrouter || undefined); return T('Saved'); });
 
   return (
-    <section>
+    <section ref={box}>
       <h3>{T(tr ? 'Translation LLM' : dir ? 'Director LLM' : live ? 'Live Canvas LLM' : vis ? 'LLM (Vision) backend' : 'LLM (Brief) backend')}</h3>
       {alt && <FollowSelect kind={target as Exclude<LlmKind, 'main'>} />}
       {live && !liveSet.same && llm.backend === 'local' && llm.n_ctx < 8192 && <p className="status bad">{T('Live Canvas needs a context of 8192 or more for a local model.')}</p>}
-      {alt && (tr ? trSet.same : dir ? dirSet.same : live ? liveSet.same : visSet.same) ? <ThinkingRow /> : <>
+      {alt && (tr ? trSet.same : dir ? dirSet.same : live ? liveSet.same : visSet.same) ? <><ThinkingRow /><BasaltRow /></> : <>
       <div className="backends">
         {BACKENDS.map((b) => (
           <button key={b.id} className={`bk ${llm.backend === b.id ? 'on' : ''}`} disabled={cloud && (b.id === 'local' || b.id === 'comfy')} onClick={() => setLlm({ backend: b.id as LlmBackend })} title={cloud && (b.id === 'local' || b.id === 'comfy') ? T('Needs your own ComfyUI') : b.hint}>
@@ -346,14 +397,14 @@ export function Llm({ target = 'main' }: { target?: 'main' | 'live' | 'vision' |
 
       {llm.backend === 'local' && <>
         {cat && cat.local_available === false && <p className="status bad">ComfyUI-TJ_NODE (llama-cpp) {cat.error ? `— ${cat.error}` : 'not available'}</p>}
-        <Row label={T('GGUF model')}><Select value={llm.gguf_model} onChange={(v) => setLlm({ gguf_model: v })} options={cat?.gguf ?? []} blank="(choose)" /></Row>
+        <Row label={T('GGUF model')}><Select {...pick(llm.gguf_model, (cat?.gguf ?? []).filter((m) => /\.gguf$/i.test(m)))} onChange={(v) => setLlm({ gguf_model: v })} /></Row>
         <Row label={T('Vision projector (mmproj)')}><Select value={llm.mmproj_file} onChange={(v) => setLlm({ mmproj_file: v })} options={['none', ...(cat?.mmproj ?? [])]} /></Row>
         <Row label={T('Context size')}><input type="number" value={llm.n_ctx} step={512} onChange={(e) => setLlm({ n_ctx: +e.target.value })} /></Row>
         <Row label="GPU layers (−1 = all)"><input type="number" value={llm.n_gpu_layers} onChange={(e) => setLlm({ n_gpu_layers: +e.target.value })} /></Row>
       </>}
 
       {llm.backend === 'comfy' && <>
-        <Row label={T('Text encoder')}><Select value={llm.text_encoder_name} onChange={(v) => setLlm({ text_encoder_name: v })} options={cat?.text_encoders ?? []} blank="(choose)" /></Row>
+        <Row label={T('Text encoder')}><Select {...pick(llm.text_encoder_name, nativeModels(cat?.text_encoders))} onChange={(v) => setLlm({ text_encoder_name: v })} /></Row>
         <Row label={T('Loader type')}><Select value={llm.clip_loader_type} onChange={(v) => setLlm({ clip_loader_type: v })} options={cat?.clip_loader_types?.length ? cat.clip_loader_types : ['Auto']} /></Row>
       </>}
 
@@ -376,6 +427,7 @@ export function Llm({ target = 'main' }: { target?: 'main' | 'live' | 'vision' |
       </>}
 
       <ThinkingRow />
+      <BasaltRow />
 
       {llm.backend === 'comfy' ? <NativeLlmOptions /> : <>
         <Row label={T('Temperature')}><input type="number" step={0.05} min={0} max={2} value={llm.temperature} onChange={(e) => setLlm({ temperature: +e.target.value })} /></Row>

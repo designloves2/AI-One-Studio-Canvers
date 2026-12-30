@@ -12,7 +12,7 @@ import { listAssets, libThumb, type LibAsset } from '../backend/assetlib';
 import { llmOfKind, resolveLlmKind, useSettings, type LlmSettings } from '../store/settings';
 import { useGraph } from '../store/graph';
 import { assetKey, mediaKey, useIsBlurred, useSensitive } from '../backend/sensitive';
-import { BACKENDS } from '../backend/llm';
+import { BACKENDS, isNativeModel } from '../backend/llm';
 import { estTokens, useLlmLog } from '../backend/llmLog';
 import { Llm } from '../panels/SettingsPanel';
 import { resultUrl } from './media';
@@ -1098,7 +1098,7 @@ function ReviewCard({ p, ro }: { p: DirectorProject; ro: boolean }) {
 function llmLabel(same: boolean, main: LlmSettings, own: LlmSettings, T: (k: string) => string, via = 'Main LLM'): string {
   const l = same ? main : own;   // `main` is whatever LLM the slot follows
   const b = BACKENDS.find((x) => x.id === l.backend);
-  const model = l.backend === 'local' ? l.gguf_model : l.backend === 'comfy' ? l.text_encoder_name : l.backend === 'openrouter' ? l.or_model_text : l.custom_model;
+  const model = l.backend === 'local' ? l.gguf_model : l.backend === 'comfy' ? (isNativeModel(l.text_encoder_name) ? l.text_encoder_name : '') : l.backend === 'openrouter' ? l.or_model_text : l.custom_model;
   const tail = (model || '').split(/[\\/]/).pop() || T('no model chosen');
   return `${same ? `${T(via)} · ` : ''}${b ? T(b.label) : l.backend} · ${tail.length > 28 ? `${tail.slice(0, 27)}…` : tail}`;
 }

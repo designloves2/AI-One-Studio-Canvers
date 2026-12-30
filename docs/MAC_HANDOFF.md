@@ -18,7 +18,7 @@ git tag --list 'v2.*' --sort=-creatordate | head -3
 ## 2. 현재 상태 (Windows 세션이 매번 갱신)
 | 항목 | 값 |
 |---|---|
-| 최신 커밋 (`main`) | 마지막 코드/릴리즈 커밋 = `c3b746a`(v2.67.0, 2026-12-23). 그 뒤는 문서만 바뀐 커밋 — 기준은 `git log` |
+| 최신 커밋 (`main`) | 마지막 코드/릴리즈 커밋 = `c3b746a`(v2.67.0, 2026-12-23). 그 뒤 미릴리즈 수정 3건(5절 맨 위) — 기준은 `git log` |
 | 최신 릴리즈 태그 | `v2.67.0` — https://github.com/designloves2/AI-One-Studio-Canvers/releases/tag/v2.67.0 |
 | `package.json` 버전 | 2.67.0 (`src-tauri/tauri.conf.json`·`Cargo.toml` 은 빌드 때 이 값으로 맞춰짐) |
 | 맥 앱 코드 상태 | **맥 앱 1.0.2 릴리즈** — `macos/`(Xcode, Swift + WKWebView, 원격 전용). 릴리즈 `mac-v1.0.2`(`Canvers_1.0.2_macos.dmg`). 서명·공증은 아직(ad-hoc, 첫 실행 우클릭 → 열기). `src-tauri/` 는 Windows 전용 그대로(맥에서 안 씀) |
@@ -51,6 +51,16 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 맥 할 일: (없음 | git pull 후 빌드/시험 항목 번호)
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
+
+### 2026-12-30 · Basalt 가 GPU 를 비켜 주는 규칙 (미릴리즈) · 분류 A
+- 요약: 로컬 생성·LLM 요청에 표시(X-TJ-Node)를 붙이고, LLM 설정에 Basalt 항목 추가(원노드 v1.102.0). Basalt 로 번역하면 번역이 끝난 뒤 생성을 보냄.
+- 변경 파일: src/backend/(basalt·translationsFirst 새 파일, comfy·http·llm·llmGuard·translate).ts, src/panels/SettingsPanel.tsx, src/ui/(FreeMemory·refine).tsx, src/App.tsx, src/i18n.ts, server-lib/cloud/(local·llm).mjs
+- 맥 할 일: 없음(화면·서버만)
+
+### 2026-12-30 · 설정의 LLM 모델 목록 수정 (미릴리즈) · 분류 A
+- 요약: ComfyUI TextGenerate 목록에 safetensors 만 보이고, 새 모델 파일이 바로 보임. 번역 설정을 못 읽었을 때 기본값으로 저장되던 것 수정(원노드 v1.101.4).
+- 변경 파일: src/backend/(llm·translate·translateConfig).ts, src/panels/(SettingsPanel·StatusPanel).tsx, src/director/DirectorView.tsx, src/store/settings.ts, src/i18n.ts
+- 맥 할 일: 없음(화면만)
 
 ### 2026-12-23 · 클라우드 전환 확인창 문구 수정 (미릴리즈) · 분류 A
 - 요약: 영상·음악이 연결 안 됐다는 옛 안내를 고침.

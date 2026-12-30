@@ -16,7 +16,7 @@ async function used(): Promise<{ vram: number; ram: number }> {
 
 const useNote = create<{ text: string }>(() => ({ text: '' }));
 let noteTimer: ReturnType<typeof setTimeout> | undefined;
-function say(text: string, ms = 0) {
+export function say(text: string, ms = 0) {
   clearTimeout(noteTimer);
   useNote.setState({ text });
   if (ms) noteTimer = setTimeout(() => useNote.setState({ text: '' }), ms);

@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useT } from '../i18n';
-import { getUseKo, protectWords, translateLlm, whileTranslating } from '../backend/translate';
+import { getUseKo, protectWords, translateLlm } from '../backend/translate';
+import { countTranslation } from '../backend/translationsFirst';
 import { translateText } from '../backend/bilingual';
 
 export interface RefineResult { text: string; ko: string }
@@ -31,7 +32,7 @@ export function RefineHost() {
   // the Korean side: written for the English shown (automatic when Korean translation is on, else the EN → KO button)
   const translate = async (english: string) => {
     setKoBusy(true); setErr('');
-    try { setKo(await translateText(english, 'ko', translateLlm(), { protect: await protectWords() })); } catch (e) { setErr((e as Error).message); } finally { setKoBusy(false); }
+    try { setKo(await countTranslation(async () => translateText(english, 'ko', translateLlm(), { protect: await protectWords() }))); } catch (e) { setErr((e as Error).message); } finally { setKoBusy(false); }
   };
   const go = async () => {
     if (!instr.trim() || busy) return;

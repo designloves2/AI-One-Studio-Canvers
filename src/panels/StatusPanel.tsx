@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { getJson } from '../backend/http';
 import { objectInfo, systemStats } from '../backend/comfy';
 import { FAMILIES, getModels, pickModels, type Family } from '../backend/studio';
-import { fetchCatalog } from '../backend/llm';
+import { fetchCatalog, nativeModels } from '../backend/llm';
 import { useT } from '../i18n';
 import { CATALOG } from '../backend/catalog';
 
@@ -85,7 +85,7 @@ export function StatusPanel() {
     try {
       const c = await fetchCatalog();
       add({ label: 'LLM · Local GGUF', ok: !!c.local_available, detail: c.local_available ? `${c.gguf.length} gguf` : c.error ?? 'ComfyUI-TJ_NODE not installed' });
-      add({ label: 'LLM · ComfyUI TextGenerate', ok: c.text_encoders.length > 0, detail: `${c.text_encoders.length} text encoders` });
+      add({ label: 'LLM · ComfyUI TextGenerate', ok: nativeModels(c.text_encoders).length > 0, detail: `${nativeModels(c.text_encoders).length} text encoders` });
       add({ label: 'LLM · OpenRouter', ok: !!c.openrouter_key_set, detail: c.openrouter_key_set ? c.openrouter_key_hint : 'no key stored' });
     } catch (e) { add({ label: 'LLM routes', ok: false, detail: (e as Error).message }); }
     setBusy(false);

@@ -13,6 +13,9 @@ export const TRANSLATE_DEFAULTS: TranslateConfig = { backend: 'native', native_c
 
 let cfg: TranslateConfig = { ...TRANSLATE_DEFAULTS };
 let loaded: Promise<TranslateConfig> | null = null;
+let read = false;
+/** the server's copy was really read (loadTranslateConfig answers with the defaults when it could not) */
+export const translateConfigRead = () => read;
 const subs = new Set<() => void>();
 const put = (d?: Partial<TranslateConfig> | null): TranslateConfig => { cfg = { ...TRANSLATE_DEFAULTS, ...(d ?? {}) }; subs.forEach((f) => f()); return cfg; };
 
@@ -25,7 +28,7 @@ function listenOnce() {
 
 export function loadTranslateConfig(force = false): Promise<TranslateConfig> {
   listenOnce();
-  if (!loaded || force) loaded = getJson<TranslateConfig>('/tj_shared/translate_config').then(put).catch(() => { loaded = null; return cfg; });
+  if (!loaded || force) loaded = getJson<TranslateConfig>('/tj_shared/translate_config').then((d) => { read = true; return put(d); }).catch(() => { loaded = null; return cfg; });
   return loaded;
 }
 /** shown here at once, stored on the server, and every other node's page gets it too */

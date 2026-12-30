@@ -5,8 +5,9 @@ import { isCloud } from './cloud';
 // Thin client for the stock ComfyUI HTTP/WebSocket API. Everything the canvas generates goes
 // through here (ComfyUI is the engine behind ComfyUI-TJ_NODE_STUDIO_ONE).
 import type { Asset, FileRef } from '../types';
-import { getJson, postJson, url, wsUrl } from './http';
+import { getJson, OURS, postJson, url, wsUrl } from './http';
 import { waitForLocalLlmIdle } from './llmGuard';
+import { translationsFirst } from './translationsFirst';
 import { winKey } from './windowSlot';
 import { uid } from './uid';
 
@@ -219,8 +220,9 @@ export async function runPrompt(graph: Record<string, unknown>, opts: RunOptions
   try { return await run(); } finally { clearInterval(timer); pointsAfterTask(); }
 }
 async function queuePrompt(graph: Record<string, unknown>, opts: RunOptions): Promise<RunResult> {
-  await waitForLocalLlmIdle();   // a generation never starts while a local LLM is running
-  const stopped = () => { if (opts.signal?.aborted) throw new Error('cancelled'); };
+  const cancelled = () => !!opts.signal?.aborted;
+  const stopped = () => { if (cancelled()) throw new Error('cancelled'); };
+  await waitForLocalLlmIdle(cancelled);   // a generation never starts while a local LLM is running
   stopped();   // Stop while the run was being prepared (upload, prompt writing, translation): nothing is sent
   const ctx = opts.signal ? runContext.get(opts.signal) : undefined;
   const nodeOfRun = ctx?.node;
@@ -246,9 +248,10 @@ async function queuePrompt(graph: Record<string, unknown>, opts: RunOptions): Pr
   let promptId: string;
   if (opts.attach) promptId = opts.attach;
   else {
+  await translationsFirst(cancelled);
   stopped();
   const res = await fetch(url('/prompt'), {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...OURS },
     // VHS_VideoCombine reads these from the workflow extra: without them it leaves a silent video and a first-frame PNG next to the "-audio" file
     body: JSON.stringify({ prompt: graph, client_id: clientId, ...(opts.signal && rhPlus.has(opts.signal) ? { instanceType: 'plus' } : {}), extra_data: { extra_pnginfo: { workflow: { extra: { VHS_KeepIntermediate: false, VHS_MetadataImage: false } } } } }),
   });

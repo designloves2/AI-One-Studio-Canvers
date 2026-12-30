@@ -3,12 +3,14 @@
 import { isCaption } from '../ideogram46/graph.js';
 import { useSyncExternalStore } from 'react';
 import { getJson } from './http';
-import { loadTranslateConfig, type TranslateConfig } from './translateConfig';
-import { runLlm } from './llm';
+import { loadTranslateConfig, translateConfigRead, type TranslateConfig } from './translateConfig';
+import { modelMissing, runLlm } from './llm';
 import { notify } from '../ui/dialog';
-import { DEFAULT_LLM, effectiveLlm, type LlmSettings, useSettings } from '../store/settings';
+import { DEFAULT_LLM, effectiveLlm, llmDirty, type LlmSettings, useSettings } from '../store/settings';
 import { useGraph } from '../store/graph';
 import { byId } from '../registry';
+import { basaltKnown, onBasalt } from './basalt';
+import { countTranslation, setTranslationsFirst } from './translationsFirst';
 import { ensureEnglish, fieldFill, koKey, newestKey, viewKey, fieldNeedsEnglish, translateText } from './bilingual';
 
 export { saveTranslateConfig, loadTranslateConfig } from './translateConfig';
@@ -28,29 +30,44 @@ export function toTranslateConfig(l: LlmSettings): Partial<TranslateConfig> {
 }
 /** the other way: the first time, the Translation LLM starts from what the server already has */
 export function fromTranslateConfig(c: TranslateConfig): Partial<LlmSettings> {
-  if (c.backend === 'llamagguf') return { backend: 'local', gguf_model: c.llama_model, n_ctx: c.llama_n_ctx };
-  if (c.backend === 'native') return { backend: 'comfy', text_encoder_name: c.native_clip };
-  if (c.backend === 'openrouter') return { backend: 'openrouter', or_model_text: c.or_model };
-  return { backend: 'custom', custom_base: c.custom_base, custom_model: c.custom_model, custom_ctx: c.custom_ctx };
+  // every backend's choice, not only the one in use: switching the backend here and saving must not blank a model stored there
+  const all: Partial<LlmSettings> = {
+    backend: c.backend === 'llamagguf' ? 'local' : c.backend === 'native' ? 'comfy' : c.backend === 'openrouter' ? 'openrouter' : 'custom',
+    gguf_model: c.llama_model, n_ctx: c.llama_n_ctx, text_encoder_name: c.native_clip, or_model_text: c.or_model, custom_base: c.custom_base, custom_model: c.custom_model, custom_ctx: c.custom_ctx,
+  };
+  return Object.fromEntries(Object.entries(all).filter(([, v]) => v)) as Partial<LlmSettings>;
 }
 
 /** the first time the Translation LLM of the settings starts from the server's shared translate backend */
-export async function seedTranslate(): Promise<void> {
-  const st = useSettings.getState();
-  if (st.translate.seeded) return;
-  try { st.setTranslateLlm(fromTranslateConfig(await loadTranslateConfig())); } catch { /* backend without the route: the defaults stay */ }
-  useSettings.getState().setTranslate({ seeded: true });
+let seeding: Promise<void> | null = null;
+export function seedTranslate(): Promise<void> {
+  if (useSettings.getState().translate.seeded) return Promise.resolve();
+  return (seeding ??= (async () => {
+    const c = await loadTranslateConfig();
+    if (!translateConfigRead()) return;   // not read (server away or busy): the defaults are not taken for the stored setting, the next use asks again
+    const mine = new Set(llmDirty.translate);   // changed here while the answer was on its way: kept
+    const st = useSettings.getState();
+    st.setTranslateLlm(Object.fromEntries(Object.entries(fromTranslateConfig(c)).filter(([k]) => !mine.has(k))));
+    st.setTranslate({ seeded: true });
+  })().finally(() => { seeding = null; }));
 }
+
+const translationSlot = (): LlmSettings => { const t = useSettings.getState().translate; return t.same ? effectiveLlm(t.follow) : t.llm; };
+// Translating on Basalt: a generation is sent after the translations, or they would wait until it is over and Basalt has loaded again.
+setTranslationsFirst(() => { const l = translationSlot(); return l.backend === 'custom' && onBasalt(l.custom_base); });
 
 /** `(system, user) => text` with the Translation LLM of the settings (its own backend, or the same as another LLM) */
 export const translateLlm = () => async (system: string, user: string): Promise<string> => {
   await seedTranslate();
   const t = useSettings.getState().translate;
-  const l = { ...(t.same ? effectiveLlm(t.follow) : t.llm), max_tokens: 4096, temperature: 0.2 };
+  const l = { ...translationSlot(), max_tokens: 4096, temperature: 0.2 };
+  if (l.backend === 'custom') basaltKnown();
   if (l.backend === 'openrouter' && !l.or_model_text.trim()) {
     const msg = 'OpenRouter 모델이 선택되지 않았습니다. 설정 > LLM > 번역 에서 모델을 선택하세요.';
     void notify(msg); throw new Error(msg);
   }
+  const missing = modelMissing(l, t.same ? 'LLM' : 'LLM > 번역');
+  if (missing) { void notify(missing); throw new Error(missing); }
   return runLlm({ system, prompt: user, max_tokens: 4096, temperature: 0.2, llm: l });
 };
 
@@ -108,7 +125,7 @@ export const translatingTo = (id: string, key: string): 'ko' | 'en' | undefined 
 export function onTranslating(fn: () => void) { subs.add(fn); return () => { subs.delete(fn); }; }
 export async function whileTranslating<T>(id: string, key: string, to: 'ko' | 'en', run: () => Promise<T>): Promise<T> {
   translating.set(`${id}:${key}`, to); note();
-  try { return await run(); } finally { translating.delete(`${id}:${key}`); note(); }
+  try { return await countTranslation(run); } finally { translating.delete(`${id}:${key}`); note(); }
 }
 /** re-renders the caller whenever a translation starts or ends */
 export const useTranslating = (id: string, key: string) => { useSyncExternalStore(onTranslating, () => rev); return translatingTo(id, key); };

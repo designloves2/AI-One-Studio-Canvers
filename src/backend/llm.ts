@@ -8,7 +8,7 @@ import { nativeRequest } from './nativeOpts';
 import { newCallId, useLlmLog, type LlmUsage } from './llmLog';
 import { acquireLocalLlm, type NoticePlace } from './llmGuard';
 import type { Asset } from '../types';
-import { getJson, postJson } from './http';
+import { OURS, getJson, postJson } from './http';
 import { isCloud } from './cloud';
 import { fetchBlob, onSocket } from './comfy';
 import { notify } from '../ui/dialog';
@@ -35,15 +35,53 @@ export interface LlmCatalog {
   or_model_vision?: string;
 }
 
-export const fetchCatalog = (): Promise<LlmCatalog> => getJson('/tj_studio_one/llm/models');
+// The server scans the model folders on every request, so an answer is kept for 3 seconds only (node web/shared/llm_models.js):
+// a file added while the page is open shows up the next time the settings are looked at.
+const CATALOG_GAP = 3000;
+let lastCatalog: { d: LlmCatalog; at: number; cloud: boolean } | null = null;
+let pendingCatalog: { p: Promise<LlmCatalog>; cloud: boolean } | null = null;
+export function fetchCatalog(): Promise<LlmCatalog> {
+  const cloud = isCloud();
+  if (lastCatalog && lastCatalog.cloud === cloud && Date.now() - lastCatalog.at < CATALOG_GAP) return Promise.resolve(lastCatalog.d);
+  if (pendingCatalog?.cloud === cloud) return pendingCatalog.p;
+  const mine = { cloud, p: getJson<LlmCatalog>('/tj_studio_one/llm/models').then((d) => { lastCatalog = { d, at: Date.now(), cloud }; return d; }).finally(() => { if (pendingCatalog === mine) pendingCatalog = null; }) };
+  pendingCatalog = mine;
+  return mine.p;
+}
+
+/** ComfyUI TextGenerate loads its model with CLIPLoader: safetensors only. GGUF files belong to the Local GGUF backend. */
+export const isNativeModel = (name?: string): boolean => /\.safetensors$/i.test(name ?? '');
+export const nativeModels = (list?: string[]): string[] => (list ?? []).filter(isNativeModel);
+
+/** reads the model lists again when `el` comes into view, when the window gets the focus back and when the mouse enters `el`; returns the stop function */
+export function watchCatalog(el: HTMLElement, apply: (d: LlmCatalog) => void): () => void {
+  let shown = false;
+  const look = () => { if (shown) void fetchCatalog().then(apply).catch(() => undefined); };   // server busy: the lists on screen stay
+  const io = new IntersectionObserver((entries) => {
+    const now = entries[entries.length - 1].isIntersecting; const came = now && !shown;
+    shown = now; if (came) look();
+  });
+  io.observe(el); window.addEventListener('focus', look); el.addEventListener('pointerenter', look);
+  return () => { io.disconnect(); window.removeEventListener('focus', look); el.removeEventListener('pointerenter', look); };
+}
+
+/** why a backend that loads its own model file cannot run yet (nothing usable picked), or '' when it can */
+export function modelMissing(l: LlmSettings, where = 'LLM'): string {
+  if (l.backend === 'comfy' && !isNativeModel(l.text_encoder_name)) return `ComfyUI Native 모델이 선택되지 않았습니다. 설정 > ${where} 에서 safetensors 모델을 선택하세요.`;
+  if (l.backend === 'local' && !l.gguf_model) return `Local GGUF 모델이 선택되지 않았습니다. 설정 > ${where} 에서 모델을 선택하거나 백엔드를 OpenRouter / Connect Custom 으로 바꾸세요.`;
+  return '';
+}
 
 // ---- settings kept on the server so every browser sees the same ones (own key prefix; no secrets)
 const PREFIX = 'canvers_llm_';
 const VPREFIX = 'canvers_vision_';
 
+let saves = 0;   // counts the saves, so an answer that was asked for before a save is not used after it
 export async function loadServerSettings(): Promise<void> {
   try {
+    const asked = saves;
     const { settings } = await getJson<{ settings: Record<string, any> }>('/tj_shared/llm_settings');
+    if (asked !== saves) return loadServerSettings();
     const was = { main: new Set(llmDirty.main), vision: new Set(llmDirty.vision), same: llmDirty.same };   // changed here and not saved yet: kept. What the server sends is not a change of ours
     const patch: Partial<LlmSettings> = {};
     for (const k of Object.keys(DEFAULT_LLM) as (keyof LlmSettings)[]) {
@@ -72,11 +110,13 @@ export async function saveServerSettings(): Promise<void> {
   if (llmDirty.same) flat[VPREFIX + 'same'] = vision.same;
   if (!Object.keys(flat).length) return;
   await postJson('/tj_shared/llm_settings', { settings: flat });
+  saves++;
   llmDirty.main.clear(); llmDirty.vision.clear(); llmDirty.same = false;
 }
 
 export async function saveOpenRouter(keyOrUndefined?: string): Promise<{ openrouter_key_set: boolean; openrouter_key_hint: string }> {
   const { llm } = useSettings.getState();
+  lastCatalog = null;   // it also says whether a key is stored
   return postJson('/tj_studio_one/llm/config', {
     ...(keyOrUndefined ? { openrouter_key: keyOrUndefined } : {}),
     or_model_text: llm.or_model_text, or_model_vision: llm.or_model_vision,
@@ -177,7 +217,7 @@ let warmed = false;
 async function warmUpServer(): Promise<void> {
   if (warmed) return; warmed = true;
   try {
-    await postJson('/prompt', { prompt: { 1: { class_type: 'EmptyImage', inputs: { width: 64, height: 64, batch_size: 1, color: 0 } }, 2: { class_type: 'PreviewImage', inputs: { images: ['1', 0] } } } });
+    await postJson('/prompt', { prompt: { 1: { class_type: 'EmptyImage', inputs: { width: 64, height: 64, batch_size: 1, color: 0 } }, 2: { class_type: 'PreviewImage', inputs: { images: ['1', 0] } } } }, undefined, OURS);
     await new Promise((r) => setTimeout(r, 2500));
   } catch { /* the retry below reports the real error */ }
 }
@@ -201,6 +241,8 @@ function listenOnce() {
 
 export async function runLlm(req: LlmRequest): Promise<string> {
   const l = llmFor(req);
+  const missing = modelMissing(l);
+  if (missing) { void notify(missing); throw new Error(missing); }
   const release = await acquireLocalLlm(l.backend, req.where);
   listenOnce();
   const callId = newCallId();
@@ -226,11 +268,6 @@ async function runLlmNow(req: LlmRequest, retried: boolean): Promise<string> {
     for (const im of images) out.push(await runLlmNow({ ...req, images: [im] }, retried));
     return out.filter(Boolean).join('\n');
   }
-  if (l.backend === 'comfy' && !l.text_encoder_name) {
-    const vis = !!images.length && l === useSettings.getState().vision.llm;
-    throw new Error(`ComfyUI TextGenerate has no text encoder: pick one in Settings → ${vis ? 'LLM (Vision)' : 'LLM (Brief)'} backend and save.`);
-  }
-
   // OpenRouter has no default model: nothing is sent until one is picked
   if (l.backend === 'openrouter' && !(images.length ? l.or_model_vision : l.or_model_text).trim()) {
     const msg = 'OpenRouter 모델이 선택되지 않았습니다. 설정 > LLM 에서 모델을 선택하세요.';
@@ -244,7 +281,7 @@ async function runLlmNow(req: LlmRequest, retried: boolean): Promise<string> {
   }
 
   // cloud: the browser gives up too, so a silent server never leaves a card running (a local model may well take longer)
-  const limit = isCloud() ? AbortSignal.timeout(200_000) : undefined;
+  const limit = isCloud() ? AbortSignal.timeout(300_000) : undefined;
   let res: { ok: boolean; result?: string; error?: string };
   if (images.length) {
     const b64 = await imageDataUrl(images[0]);
@@ -256,7 +293,7 @@ async function runLlmNow(req: LlmRequest, retried: boolean): Promise<string> {
       vision_task: 'Custom Instruction',
       custom_instruction: instruction,
       model_format: 'Universal Natural Language',
-    }, limit);
+    }, limit, OURS);
   } else {
     res = await postJson('/tj_studio_one/llm/enhance', {
       ...(await common(l, req)),
@@ -264,7 +301,7 @@ async function runLlmNow(req: LlmRequest, retried: boolean): Promise<string> {
         : req.style ? { ...req.style }
         : { system_override: req.system || 'You are a helpful assistant. Answer concisely.' }),
       prompt: req.prompt,
-    }, limit);
+    }, limit, OURS);
   }
   if (!res.ok && !retried && /last_prompt_id/.test(res.error ?? '')) { await warmUpServer(); return runLlmNow(req, true); }
   if (!res.ok) {

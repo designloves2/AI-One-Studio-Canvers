@@ -70,9 +70,9 @@ export async function acquireLocalLlm(backend: string, place: NoticePlace = 'bot
   }
 }
 
-/** A new generation waits while a local LLM request is running (shown above the bottom toolbar). */
-export async function waitForLocalLlmIdle(): Promise<void> {
-  if (activeLocal === 0) return;
+/** A new generation waits while a local LLM request is running (shown above the bottom toolbar); Stop (`cancelled`) ends the wait at once. */
+export async function waitForLocalLlmIdle(cancelled: () => boolean = () => false): Promise<void> {
+  if (activeLocal === 0 || cancelled()) return;
   show('bottom', t('A local LLM is running — the generation starts as soon as it is done (they must not run together).'));
-  try { while (activeLocal > 0) await sleep(1000); } finally { show('bottom', null); }
+  try { while (activeLocal > 0 && !cancelled()) await sleep(200); } finally { show('bottom', null); }
 }
