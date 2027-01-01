@@ -11,16 +11,16 @@ import { followsKind, useSettings, type LlmBackend, type LlmKind } from '../stor
 import { useLang } from '../i18n';
 import { setCloudMode, useCloud } from '../backend/cloud';
 import { askConfirm, notify } from '../ui/dialog';
-import { BACKENDS, resetSentKeys, connectCustom, fetchCatalog, loadServerSettings, nativeModels, runLlm, saveOpenRouter, saveServerSettings, watchCatalog, type LlmCatalog } from '../backend/llm';
+import { BACKENDS, resetSentKeys, connectCustom, fetchCatalog, loadServerSettings, nativeModels, runLlm, saveOpenRouter, saveServerSettings, thinkingModels, watchCatalog, type LlmCatalog } from '../backend/llm';
 import { systemStats } from '../backend/comfy';
 import { FAMILIES, clearStudioCache, getModels, pickModels, type Family, type ModelLists } from '../backend/studio';
 import { loadOptions, resetOptions } from '../backend/options';
 import { RhPick, type PickKind } from '../ui/RhSearch';
 import { TAO_CHANGED } from '../canvas/TaoMateInfo';
 import { useT } from '../i18n';
-import { getUseKo, setUseKo, saveTranslateConfig, seedTranslate, toTranslateConfig, translateLlm } from '../backend/translate';
+import { getUseKo, saveTranslation, setUseKo, translateLlm } from '../backend/translate';
 import { translateText } from '../backend/bilingual';
-import { loadTranslateConfig, useThinking } from '../backend/translateConfig';
+import { THINKING_ORDER, loadTranslateConfig, saveThinking, thinkingLevels, useThinking, type ThinkingLevels, type ThinkingModel } from '../backend/translateConfig';
 import { loadBasalt, saveBasalt, useBasalt } from '../backend/basalt';
 
 function Row({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
@@ -259,17 +259,35 @@ function ImageModels() {
   );
 }
 
-/** the one Thinking switch of every LLM call (node web/shared/thinking_setting.js): saves at once, follows a change made in any other node */
-function ThinkingRow() {
+/** the one Thinking choice of every LLM call (node web/shared/thinking_setting.js): saves at once, follows a change made in any other node.
+ *  The levels are the ones the models of this tab offer. */
+function ThinkingRow({ kind }: { kind: LlmKind }) {
   const T = useT();
-  const on = useThinking();
+  const want = useThinking();
   const cloud = useCloud((s) => s.cloud);
+  const list = JSON.stringify(thinkingModels(useSettings(), kind));
+  const [got, setGot] = useState<(ThinkingLevels & { model: string })[] | null>(null);
+  const turn = useRef(0);
+  const look = async () => {
+    const my = ++turn.current; const models = JSON.parse(list) as ThinkingModel[];
+    const answers = await Promise.all(models.map(thinkingLevels));
+    if (my === turn.current) setGot(answers.map((d, i) => ({ ...d, model: models[i].model })));
+  };
   useEffect(() => { void loadTranslateConfig(true); }, [cloud]);
-  const set = (v: boolean) => void saveTranslateConfig({ llama_thinking: v }).catch((e) => notify((e as Error).message));
+  useEffect(() => { const t = setTimeout(() => void look(), got ? 500 : 0); return () => { clearTimeout(t); turn.current++; }; }, [list, cloud]);   // a name being typed is asked for once it rests
+  const thinks = (got ?? []).filter((d) => d.levels.length);
+  const defaults = [...new Set(thinks.map((d) => d.default).filter(Boolean))];
+  const options: [string, string][] = [['off', T('Off (answer at once)')], ['on', defaults.length === 1 ? T('On (model default: {x})').replace('{x}', () => defaults[0]) : T('On (model default)')]];
+  for (const level of THINKING_ORDER) {
+    const has = thinks.filter((d) => d.levels.includes(level));
+    if (has.length) options.push([level, has.length === got!.length ? level : T('{x} (only {m})').replace('{x}', level).replace('{m}', () => has.map((d) => d.model).join(', '))]);
+  }
+  if (!options.some(([v]) => v === want)) options.push([want, got ? T('{x} (not in this model: model default)').replace('{x}', () => want) : want]);   // the stored value itself is not touched
+  const set = (v: string) => void saveThinking(v).catch((e) => notify((e as Error).message));
   return (
-    <div title={T('Off: the model answers at once. On: it reasons first - slower, and it needs more output tokens. Used by every LLM call in every node. Some models cannot turn thinking off.')}>
+    <div onPointerEnter={() => void look()} title={T('Off: the model answers at once. On: it reasons first - slower, and it needs more output tokens. The levels are the ones the chosen model offers; a model without the chosen level uses its own default. Used by every LLM call in every node. Some models cannot turn thinking off.')}>
       <Row label={T('Thinking (all LLM calls, every node)')}>
-        <select value={on ? 'on' : 'off'} onChange={(e) => set(e.target.value === 'on')}><option value="off">{T('Off (answer at once)')}</option><option value="on">{T('On (model default)')}</option></select>
+        <select value={want} onChange={(e) => set(e.target.value)}>{options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select>
       </Row>
     </div>
   );
@@ -302,7 +320,7 @@ function BasaltRow() {
   );
   return (
     <>
-      <div title={T('Before a generation or a local LLM call of this app Basalt unloads its model and refuses new requests; an answer it is writing is finished first. One minute after the last job it takes requests again. Connect Custom with this address uses the same key file, so no key has to be typed there.')}>
+      <div title={T('Before a generation or a local LLM call of this app Basalt unloads its model; an answer it is writing is finished first. One minute after the last job it loads the model again. Other programs can still use Basalt meanwhile: their request loads the model at once, which then shares the VRAM with your job. Connect Custom with this address uses the same key file, so no key has to be typed there.')}>
         <Row label={T('Basalt LLM server - free the GPU for this app (one setting)')}>
           <select value={on ? 'on' : 'off'} onChange={(e) => void toggle(e.target.value === 'on')}><option value="off">{T('Off')}</option><option value="on">{T('On (unload Basalt while this app needs the VRAM)')}</option></select>
         </Row>
@@ -378,14 +396,14 @@ export function Llm({ target = 'main' }: { target?: 'main' | 'live' | 'vision' |
     const out = await runLlm({ system: 'Reply with the single word OK.', prompt: 'ping', max_tokens: 400, ...(alt ? { llm } : {}) });
     return `“${out.slice(0, 60)}” · ${Math.round(performance.now() - t0)} ms`;
   });
-  const saveAll = () => wrap(async () => { if (tr) { if (!trSet.same) { await seedTranslate(); if (!useSettings.getState().translate.seeded) throw new Error(T('The stored translation setting could not be read from the server, so nothing was saved. Try again in a moment.')); await saveTranslateConfig(toTranslateConfig(useSettings.getState().translate.llm)); } } else if (target !== 'live' && !dir) await saveServerSettings(); if (llm.backend === 'openrouter') await saveOpenRouter(keys.openrouter || undefined); return T('Saved'); });
+  const saveAll = () => wrap(async () => { if (tr) { if (!trSet.same && !(await saveTranslation().catch((e) => { throw new Error(`${T('Not saved. Try again in a moment.')} (${(e as Error).message})`); }))) throw new Error(T('The stored translation setting could not be read from the server, so nothing was saved. Try again in a moment.')); } else if (target !== 'live' && !dir) await saveServerSettings(); if (llm.backend === 'openrouter') await saveOpenRouter(keys.openrouter || undefined); return T('Saved'); });
 
   return (
     <section ref={box}>
       <h3>{T(tr ? 'Translation LLM' : dir ? 'Director LLM' : live ? 'Live Canvas LLM' : vis ? 'LLM (Vision) backend' : 'LLM (Brief) backend')}</h3>
       {alt && <FollowSelect kind={target as Exclude<LlmKind, 'main'>} />}
       {live && !liveSet.same && llm.backend === 'local' && llm.n_ctx < 8192 && <p className="status bad">{T('Live Canvas needs a context of 8192 or more for a local model.')}</p>}
-      {alt && (tr ? trSet.same : dir ? dirSet.same : live ? liveSet.same : visSet.same) ? <><ThinkingRow /><BasaltRow /></> : <>
+      {alt && (tr ? trSet.same : dir ? dirSet.same : live ? liveSet.same : visSet.same) ? <><ThinkingRow kind={target} /><BasaltRow /></> : <>
       <div className="backends">
         {BACKENDS.map((b) => (
           <button key={b.id} className={`bk ${llm.backend === b.id ? 'on' : ''}`} disabled={cloud && (b.id === 'local' || b.id === 'comfy')} onClick={() => setLlm({ backend: b.id as LlmBackend })} title={cloud && (b.id === 'local' || b.id === 'comfy') ? T('Needs your own ComfyUI') : b.hint}>
@@ -426,7 +444,7 @@ export function Llm({ target = 'main' }: { target?: 'main' | 'live' | 'vision' |
         <Row label=""><button className="btn" disabled={busy} onClick={() => void connect()}>{T('Connect & test')}</button></Row>
       </>}
 
-      <ThinkingRow />
+      <ThinkingRow kind={target} />
       <BasaltRow />
 
       {llm.backend === 'comfy' ? <NativeLlmOptions /> : <>
@@ -475,7 +493,7 @@ function TranslationLlm() {
   const T = useT();
   const [useKo, setUseKoState] = useState(getUseKo());
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  useEffect(() => { void seedTranslate(); }, []);
+  useEffect(() => { void loadTranslateConfig(true); }, []);
   const test = async () => {
     setMsg(null); const t0 = performance.now();
     try { const out = await translateText('A woman walks along the beach at sunset.', 'ko', translateLlm()); setMsg({ ok: true, text: `“${out.slice(0, 80)}” · ${Math.round(performance.now() - t0)} ms` }); } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }

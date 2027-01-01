@@ -1,4 +1,4 @@
-// Basalt = the LLM server on this PC: before a generation or a local LLM call of this app it leaves the GPU, afterwards it takes requests again.
+// Basalt = the LLM server on this PC: before a generation or a local LLM call of this app it unloads its model, afterwards it loads it again (Basalt itself keeps running).
 // The ComfyUI server does the work (node basalt_gate.py); this app marks its requests (http.ts OURS) and shows the setting, one for the nodes and the apps
 // (node web/shared/basalt_setting.js). Basalt itself is never called from here, and its API key is never read: the setting only holds the file's path.
 import { useSyncExternalStore } from 'react';

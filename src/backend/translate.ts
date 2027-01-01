@@ -3,7 +3,7 @@
 import { isCaption } from '../ideogram46/graph.js';
 import { useSyncExternalStore } from 'react';
 import { getJson } from './http';
-import { loadTranslateConfig, translateConfigRead, type TranslateConfig } from './translateConfig';
+import { loadTranslateConfig, onStoredTranslate, saveTranslateConfig, storedTranslateConfig, translateConfigRead, type TranslateConfig } from './translateConfig';
 import { modelMissing, runLlm } from './llm';
 import { notify } from '../ui/dialog';
 import { DEFAULT_LLM, effectiveLlm, llmDirty, type LlmSettings, useSettings } from '../store/settings';
@@ -13,7 +13,7 @@ import { basaltKnown, onBasalt } from './basalt';
 import { countTranslation, setTranslationsFirst } from './translationsFirst';
 import { ensureEnglish, fieldFill, koKey, newestKey, viewKey, fieldNeedsEnglish, translateText } from './bilingual';
 
-export { saveTranslateConfig, loadTranslateConfig } from './translateConfig';
+export { loadTranslateConfig } from './translateConfig';
 
 // "Use Korean translation" (node ko_setting.js): off = no AUTOMATIC translation (before a run, the Korean view after Enhance / Refine,
 // the Korean side of the Refine result); the EN / 한 button still translates once each time it is pressed.
@@ -21,35 +21,33 @@ const KO_KEY = 'tj_use_ko_canvers';
 export const getUseKo = (): boolean => { try { return localStorage.getItem(KO_KEY) !== '0'; } catch { return true; } };
 export function setUseKo(on: boolean) { try { localStorage.setItem(KO_KEY, on ? '1' : '0'); } catch { /* private window: the choice just is not remembered */ } }
 
-/** the shared (node) translate backend that matches a Translation LLM of the settings; the nodes of the ComfyUI page keep using the server copy */
-export function toTranslateConfig(l: LlmSettings): Partial<TranslateConfig> {
-  if (l.backend === 'local') return { backend: 'llamagguf', llama_model: l.gguf_model, llama_n_ctx: l.n_ctx || 16000 };
-  if (l.backend === 'comfy') return { backend: 'native', native_clip: l.text_encoder_name };
-  if (l.backend === 'openrouter') return { backend: 'openrouter', or_model: l.or_model_text };
-  return { backend: 'custom', custom_base: l.custom_base, custom_model: l.custom_model, custom_ctx: l.custom_ctx };
-}
-/** the other way: the first time, the Translation LLM starts from what the server already has */
-export function fromTranslateConfig(c: TranslateConfig): Partial<LlmSettings> {
-  // every backend's choice, not only the one in use: switching the backend here and saving must not blank a model stored there
-  const all: Partial<LlmSettings> = {
-    backend: c.backend === 'llamagguf' ? 'local' : c.backend === 'native' ? 'comfy' : c.backend === 'openrouter' ? 'openrouter' : 'custom',
-    gguf_model: c.llama_model, n_ctx: c.llama_n_ctx, text_encoder_name: c.native_clip, or_model_text: c.or_model, custom_base: c.custom_base, custom_model: c.custom_model, custom_ctx: c.custom_ctx,
-  };
-  return Object.fromEntries(Object.entries(all).filter(([, v]) => v)) as Partial<LlmSettings>;
-}
+/** the Translation LLM of the settings as the shared (node) setting. Every backend's fields: what differs from the server is what was changed here */
+export const toTranslateConfig = (l: LlmSettings): Partial<TranslateConfig> => ({
+  backend: l.backend === 'local' ? 'llamagguf' : l.backend === 'comfy' ? 'native' : l.backend === 'openrouter' ? 'openrouter' : 'custom',
+  llama_model: l.gguf_model, llama_n_ctx: l.n_ctx || 16000, native_clip: l.text_encoder_name, or_model: l.or_model_text, custom_base: l.custom_base, custom_model: l.custom_model, custom_ctx: l.custom_ctx,
+});
+/** the other way; an emptied model comes over as empty */
+export const fromTranslateConfig = (c: TranslateConfig): Partial<LlmSettings> => ({
+  backend: c.backend === 'llamagguf' ? 'local' : c.backend === 'native' ? 'comfy' : c.backend === 'openrouter' ? 'openrouter' : 'custom',
+  gguf_model: c.llama_model, n_ctx: c.llama_n_ctx, text_encoder_name: c.native_clip, or_model_text: c.or_model, custom_base: c.custom_base, custom_model: c.custom_model, custom_ctx: c.custom_ctx,
+});
 
-/** the first time the Translation LLM of the settings starts from the server's shared translate backend */
-let seeding: Promise<void> | null = null;
-export function seedTranslate(): Promise<void> {
-  if (useSettings.getState().translate.seeded) return Promise.resolve();
-  return (seeding ??= (async () => {
-    const c = await loadTranslateConfig();
-    if (!translateConfigRead()) return;   // not read (server away or busy): the defaults are not taken for the stored setting, the next use asks again
-    const mine = new Set(llmDirty.translate);   // changed here while the answer was on its way: kept
-    const st = useSettings.getState();
-    st.setTranslateLlm(Object.fromEntries(Object.entries(fromTranslateConfig(c)).filter(([k]) => !mine.has(k))));
-    st.setTranslate({ seeded: true });
-  })().finally(() => { seeding = null; }));
+// The server's copy is the one setting of every TJ node: whatever it sends is shown in the Translation LLM, except a field changed here and not saved yet.
+// "Same as ..." only decides what Canvers translates with; the shared setting stays as it is.
+const takeStored = (c: TranslateConfig) => useSettings.getState().setTranslateLlm(Object.fromEntries(Object.entries(fromTranslateConfig(c)).filter(([k]) => !llmDirty.translate.has(k))), true);
+onStoredTranslate(takeStored);
+
+/** stores the fields that differ from the server's. false = the server's copy could not be read, nothing was sent */
+export async function saveTranslation(): Promise<boolean> {
+  await loadTranslateConfig(true);
+  if (!translateConfigRead()) return false;
+  const sent = { ...useSettings.getState().translate.llm }; const has = storedTranslateConfig();
+  const patch = Object.fromEntries(Object.entries(toTranslateConfig(sent)).filter(([k, v]) => v !== has[k as keyof TranslateConfig]));
+  if (Object.keys(patch).length) await saveTranslateConfig(patch);
+  const now = useSettings.getState().translate.llm;
+  for (const k of Object.keys(fromTranslateConfig(has)) as (keyof LlmSettings)[]) if (now[k] === sent[k]) llmDirty.translate.delete(k);   // typed on while it was saving: still a change
+  takeStored(storedTranslateConfig());
+  return true;
 }
 
 const translationSlot = (): LlmSettings => { const t = useSettings.getState().translate; return t.same ? effectiveLlm(t.follow) : t.llm; };
@@ -58,7 +56,7 @@ setTranslationsFirst(() => { const l = translationSlot(); return l.backend === '
 
 /** `(system, user) => text` with the Translation LLM of the settings (its own backend, or the same as another LLM) */
 export const translateLlm = () => async (system: string, user: string): Promise<string> => {
-  await seedTranslate();
+  await loadTranslateConfig();
   const t = useSettings.getState().translate;
   const l = { ...translationSlot(), max_tokens: 4096, temperature: 0.2 };
   if (l.backend === 'custom') basaltKnown();

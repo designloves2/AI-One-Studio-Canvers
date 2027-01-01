@@ -2323,7 +2323,7 @@ var init_settings = __esm({
       main: /* @__PURE__ */ new Set(),
       vision: /* @__PURE__ */ new Set(),
       same: false,
-      /** changed before the server's shared translate setting was read: kept when it arrives */
+      /** changed here and not saved yet: what the server sends does not replace it */
       translate: /* @__PURE__ */ new Set()
     };
     KEY = "canvers.settings.v1";
@@ -2342,7 +2342,7 @@ var init_settings = __esm({
         vision: { same: saved.vision?.same ?? true, follow: saved.vision?.follow ?? "main", llm: { ...DEFAULT_LLM, ...saved.vision?.llm ?? {} } },
         live: { same: saved.live?.same ?? true, follow: saved.live?.follow ?? "main", llm: { ...DEFAULT_LLM, temperature: 0.5, max_tokens: 3500, ...saved.live?.llm ?? {} } },
         director: { same: saved.director?.same ?? false, follow: saved.director?.follow ?? "main", llm: { ...DEFAULT_LLM, ...saved.llm ?? {}, temperature: 0.6, max_tokens: 7e3, ...saved.director?.llm ?? {} } },
-        translate: { same: saved.translate?.same ?? false, follow: saved.translate?.follow ?? "main", seeded: saved.translate?.seeded ?? false, llm: { ...DEFAULT_LLM, temperature: 0.2, max_tokens: 4096, ...saved.translate?.llm ?? {} } },
+        translate: { same: saved.translate?.same ?? false, follow: saved.translate?.follow ?? "main", llm: { ...DEFAULT_LLM, temperature: 0.2, max_tokens: 4096, ...saved.translate?.llm ?? {} } },
         keys: { custom: "", openrouter: "" },
         models: saved.models ?? {},
         saveSubfolder: saved.saveSubfolder ?? "ai-one-canvers",
@@ -2398,8 +2398,8 @@ var init_settings = __esm({
           set2({ translate: { ...get().translate, ...patch } });
           persist();
         },
-        setTranslateLlm: (patch) => {
-          for (const k of Object.keys(patch)) llmDirty.translate.add(k);
+        setTranslateLlm: (patch, fromServer2) => {
+          if (!fromServer2) for (const k of Object.keys(patch)) llmDirty.translate.add(k);
           set2({ translate: { ...get().translate, llm: { ...get().translate.llm, ...patch } } });
           persist();
         },
@@ -6787,7 +6787,11 @@ var init_i18n_director = __esm({
       "Thinking (all LLM calls, every node)": "\uC0DD\uAC01 \uBAA8\uB4DC (\uBAA8\uB4E0 LLM \uD638\uCD9C, \uBAA8\uB4E0 \uB178\uB4DC)",
       "Off (answer at once)": "\uB054 (\uBC14\uB85C \uB2F5\uD568)",
       "On (model default)": "\uCF2C (\uBAA8\uB378 \uAE30\uBCF8\uAC12)",
-      "Off: the model answers at once. On: it reasons first - slower, and it needs more output tokens. Used by every LLM call in every node. Some models cannot turn thinking off.": "\uB054: \uBC14\uB85C \uB2F5\uD569\uB2C8\uB2E4. \uCF2C: \uBA3C\uC800 \uC0DD\uAC01\uD55C \uB4A4 \uB2F5\uD574\uC11C \uB354 \uB290\uB9AC\uACE0 \uCD9C\uB825 \uD1A0\uD070\uC774 \uB354 \uD544\uC694\uD569\uB2C8\uB2E4. \uBAA8\uB4E0 \uB178\uB4DC\uC758 \uBAA8\uB4E0 LLM \uD638\uCD9C\uC5D0 \uC801\uC6A9\uB429\uB2C8\uB2E4. \uC0DD\uAC01\uC744 \uB04C \uC218 \uC5C6\uB294 \uBAA8\uB378\uB3C4 \uC788\uC2B5\uB2C8\uB2E4.",
+      "Not saved. Try again in a moment.": "\uC800\uC7A5\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uC7A0\uC2DC \uD6C4 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.",
+      "On (model default: {x})": "\uCF2C (\uBAA8\uB378 \uAE30\uBCF8\uAC12: {x})",
+      "{x} (only {m})": "{x} ({m}\uB9CC \uAC00\uB2A5)",
+      "{x} (not in this model: model default)": "{x} (\uC774 \uBAA8\uB378\uC5D0 \uC5C6\uC74C: \uBAA8\uB378 \uAE30\uBCF8\uAC12 \uC0AC\uC6A9)",
+      "Off: the model answers at once. On: it reasons first - slower, and it needs more output tokens. The levels are the ones the chosen model offers; a model without the chosen level uses its own default. Used by every LLM call in every node. Some models cannot turn thinking off.": "\uB054: \uBC14\uB85C \uB2F5\uD569\uB2C8\uB2E4. \uCF2C: \uBA3C\uC800 \uC0DD\uAC01\uD55C \uB4A4 \uB2F5\uD574\uC11C \uB354 \uB290\uB9AC\uACE0 \uCD9C\uB825 \uD1A0\uD070\uC774 \uB354 \uD544\uC694\uD569\uB2C8\uB2E4. \uB2E8\uACC4\uB294 \uACE0\uB978 \uBAA8\uB378\uC774 \uC81C\uACF5\uD558\uB294 \uAC83\uB9CC \uB098\uC624\uACE0, \uADF8 \uB2E8\uACC4\uAC00 \uC5C6\uB294 \uBAA8\uB378\uC740 \uC790\uAE30 \uAE30\uBCF8\uAC12\uC744 \uC501\uB2C8\uB2E4. \uBAA8\uB4E0 \uB178\uB4DC\uC758 \uBAA8\uB4E0 LLM \uD638\uCD9C\uC5D0 \uC801\uC6A9\uB429\uB2C8\uB2E4. \uC0DD\uAC01\uC744 \uB04C \uC218 \uC5C6\uB294 \uBAA8\uB378\uB3C4 \uC788\uC2B5\uB2C8\uB2E4.",
       "Use default template": "\uAE30\uBCF8 \uD15C\uD50C\uB9BF \uC0AC\uC6A9"
     };
   }
@@ -7047,7 +7051,7 @@ var init_i18n = __esm({
       "C:\\path\\api-key.txt (empty = no key)": "C:\\\uACBD\uB85C\\api-key.txt (\uBE44\uC6B0\uBA74 \uD0A4 \uC5C6\uC74C)",
       "Basalt is not running at this address. Generations start as usual.": "\uC774 \uC8FC\uC18C\uC5D0\uC11C Basalt\uAC00 \uC2E4\uD589 \uC911\uC774 \uC544\uB2D9\uB2C8\uB2E4. \uC0DD\uC131\uC740 \uD3C9\uC18C\uCC98\uB7FC \uC2DC\uC791\uB429\uB2C8\uB2E4.",
       "Basalt is finishing its answer. Your job starts right after it.": "Basalt\uAC00 \uB2F5\uBCC0\uC744 \uB9C8\uCE58\uB294 \uC911\uC785\uB2C8\uB2E4. \uB05D\uB098\uBA74 \uBC14\uB85C \uC791\uC5C5\uC744 \uC2DC\uC791\uD569\uB2C8\uB2E4.",
-      "Before a generation or a local LLM call of this app Basalt unloads its model and refuses new requests; an answer it is writing is finished first. One minute after the last job it takes requests again. Connect Custom with this address uses the same key file, so no key has to be typed there.": "\uC774 \uC571\uC774 \uC0DD\uC131\uD558\uAC70\uB098 \uB85C\uCEEC LLM\uC744 \uBD80\uB974\uAE30 \uC804\uC5D0 Basalt\uAC00 \uBAA8\uB378\uC744 \uB0B4\uB9AC\uACE0 \uC0C8 \uC694\uCCAD\uC744 \uBC1B\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uC4F0\uACE0 \uC788\uB358 \uB2F5\uBCC0\uC740 \uBA3C\uC800 \uB05D\uB0C5\uB2C8\uB2E4. \uB9C8\uC9C0\uB9C9 \uC791\uC5C5\uC774 \uB05D\uB098\uACE0 1\uBD84 \uB4A4 \uB2E4\uC2DC \uC694\uCCAD\uC744 \uBC1B\uC2B5\uB2C8\uB2E4. Connect Custom\uC5D0 \uC774 \uC8FC\uC18C\uB97C \uC4F0\uBA74 \uAC19\uC740 \uD0A4 \uD30C\uC77C\uC744 \uC4F0\uBBC0\uB85C \uD0A4\uB97C \uB530\uB85C \uB123\uC9C0 \uC54A\uC544\uB3C4 \uB429\uB2C8\uB2E4.",
+      "Before a generation or a local LLM call of this app Basalt unloads its model; an answer it is writing is finished first. One minute after the last job it loads the model again. Other programs can still use Basalt meanwhile: their request loads the model at once, which then shares the VRAM with your job. Connect Custom with this address uses the same key file, so no key has to be typed there.": "\uC774 \uC571\uC774 \uC0DD\uC131\uD558\uAC70\uB098 \uB85C\uCEEC LLM\uC744 \uBD80\uB974\uAE30 \uC804\uC5D0 Basalt\uAC00 \uBAA8\uB378\uC744 \uB0B4\uB9BD\uB2C8\uB2E4. \uC4F0\uACE0 \uC788\uB358 \uB2F5\uBCC0\uC740 \uBA3C\uC800 \uB05D\uB0C5\uB2C8\uB2E4. \uB9C8\uC9C0\uB9C9 \uC791\uC5C5\uC774 \uB05D\uB098\uACE0 1\uBD84 \uB4A4 \uBAA8\uB378\uC744 \uB2E4\uC2DC \uC62C\uB9BD\uB2C8\uB2E4. \uADF8\uB3D9\uC548\uC5D0\uB3C4 \uB2E4\uB978 \uD504\uB85C\uADF8\uB7A8\uC740 Basalt\uB97C \uC4F8 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uC694\uCCAD\uC774 \uC624\uBA74 \uBAA8\uB378\uC774 \uBC14\uB85C \uC62C\uB77C\uC624\uACE0, \uADF8\uB54C\uB294 VRAM\uC744 \uC791\uC5C5\uACFC \uB098\uB220 \uC501\uB2C8\uB2E4. Connect Custom\uC5D0 \uC774 \uC8FC\uC18C\uB97C \uC4F0\uBA74 \uAC19\uC740 \uD0A4 \uD30C\uC77C\uC744 \uC4F0\uBBC0\uB85C \uD0A4\uB97C \uB530\uB85C \uB123\uC9C0 \uC54A\uC544\uB3C4 \uB429\uB2C8\uB2E4.",
       "Base URL": "\uAE30\uBCF8 URL",
       Model: "\uBAA8\uB378",
       "Context size": "\uCEE8\uD14D\uC2A4\uD2B8 \uD06C\uAE30",
@@ -9553,34 +9557,59 @@ init_http();
 var import_react7 = __toESM(require_react(), 1);
 init_http();
 init_comfy();
-var TRANSLATE_DEFAULTS = { backend: "native", native_clip: "", or_model: "", llama_model: "", llama_n_ctx: 16e3, llama_max_tokens: 4096, llama_thinking: false, custom_base: "", custom_model: "", custom_ctx: 0 };
+init_cloud();
+var TRANSLATE_DEFAULTS = { backend: "native", native_clip: "", or_model: "", llama_model: "", llama_n_ctx: 16e3, llama_max_tokens: 4096, llama_thinking: false, thinking_effort: "", custom_base: "", custom_model: "", custom_ctx: 0 };
 var cfg = { ...TRANSLATE_DEFAULTS };
+var stored = cfg;
 var loaded = null;
+var asking = false;
+var news = 0;
 var read2 = false;
+var take = () => void 0;
+var onStoredTranslate = (fn) => {
+  take = fn;
+};
 var subs = /* @__PURE__ */ new Set();
 var put = (d) => {
   cfg = { ...TRANSLATE_DEFAULTS, ...d ?? {} };
   subs.forEach((f) => f());
   return cfg;
 };
+var fromServer = (d) => {
+  news++;
+  read2 = true;
+  stored = put(d);
+  take(stored);
+  return stored;
+};
 var listening = false;
 function listenOnce() {
   if (listening) return;
   listening = true;
   onSocket((m) => {
-    if (m?.type === "tj_translate_config") put(m.data);
+    if (m?.type === "tj_translate_config") fromServer(m.data);
+  });
+  useCloud.subscribe((s, was) => {
+    if (s.cloud === was.cloud) return;
+    news++;
+    read2 = false;
+    asking = false;
+    void loadTranslateConfig(true);
   });
 }
 function loadTranslateConfig(force = false) {
   listenOnce();
-  if (!loaded || force) loaded = getJson("/tj_shared/translate_config").then((d) => {
-    read2 = true;
-    return put(d);
-  }).catch(() => {
-    loaded = null;
+  if (loaded && (!force || asking)) return loaded;
+  const at = news;
+  asking = true;
+  const mine = getJson("/tj_shared/translate_config").then((d) => at === news ? fromServer(d) : cfg).catch(() => {
+    if (at === news) read2 = false;
+    if (loaded === mine) loaded = null;
     return cfg;
+  }).finally(() => {
+    if (loaded === mine || !loaded) asking = false;
   });
-  return loaded;
+  return loaded = mine;
 }
 async function thinkingOn() {
   await loadTranslateConfig();
@@ -9861,7 +9890,7 @@ async function runLlmNow(req, retried) {
     if (!l.custom_model.trim()) throw new Error("Connect Custom: pick a model in Settings \u2192 LLM");
     await ensureCustomKeys(images.length ? [ROLES.text, ROLES.vision] : [ROLES.text], req.llm);
   }
-  const limit = isCloud() ? AbortSignal.timeout(3e5) : void 0;
+  const limit = isCloud() ? AbortSignal.timeout(7e5) : void 0;
   let res;
   if (images.length) {
     const b64 = await imageDataUrl(images[0]);
@@ -9950,6 +9979,18 @@ var koKey = (key) => `${key}Ko`;
 var newestKey = (key) => `${key}Newest`;
 
 // src/backend/translate.ts
+var fromTranslateConfig = (c) => ({
+  backend: c.backend === "llamagguf" ? "local" : c.backend === "native" ? "comfy" : c.backend === "openrouter" ? "openrouter" : "custom",
+  gguf_model: c.llama_model,
+  n_ctx: c.llama_n_ctx,
+  text_encoder_name: c.native_clip,
+  or_model_text: c.or_model,
+  custom_base: c.custom_base,
+  custom_model: c.custom_model,
+  custom_ctx: c.custom_ctx
+});
+var takeStored = (c) => useSettings.getState().setTranslateLlm(Object.fromEntries(Object.entries(fromTranslateConfig(c)).filter(([k]) => !llmDirty.translate.has(k))), true);
+onStoredTranslate(takeStored);
 var translationSlot = () => {
   const t2 = useSettings.getState().translate;
   return t2.same ? effectiveLlm(t2.follow) : t2.llm;
@@ -14173,7 +14214,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.69.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.70.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

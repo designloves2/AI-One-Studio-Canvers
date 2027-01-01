@@ -36,6 +36,7 @@ import { IdleLine } from './ui/IdleLine';
 import { systemStats } from './backend/comfy';
 import { useCloud } from './backend/cloud';
 import { loadServerSettings } from './backend/llm';
+import { loadTranslateConfig } from './backend/translate';
 import { basaltKnown } from './backend/basalt';
 import { useT } from './i18n';
 import { askConfirm, notify, DialogHost } from './ui/dialog';
@@ -246,7 +247,7 @@ export function App() {
       startAutosave(); syncLinks();
       if (restored) void resumeInflight();
     });
-    void loadServerSettings();
+    void loadServerSettings(); void loadTranslateConfig();
     basaltKnown();
     const t = setInterval(() => { const g = useGraph.getState(); if (g.nodes.some((n) => n.defId.startsWith('host:'))) { writeAutosave(); } }, 4000);
     return () => clearInterval(t);

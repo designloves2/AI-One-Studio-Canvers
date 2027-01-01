@@ -12,7 +12,8 @@ import { OURS, getJson, postJson } from './http';
 import { isCloud } from './cloud';
 import { fetchBlob, onSocket } from './comfy';
 import { notify } from '../ui/dialog';
-import { DEFAULT_LLM, effectiveLlm, llmDirty, llmOfKind, resolveLlmKind, useSettings, type LlmBackend, type LlmSettings } from '../store/settings';
+import { DEFAULT_LLM, effectiveLlm, llmDirty, llmOfKind, resolveLlmKind, useSettings, type LlmBackend, type LlmKind, type LlmSettings, type Settings } from '../store/settings';
+import type { ThinkingModel } from './translateConfig';
 
 export const BACKENDS: { id: LlmBackend; label: string; hint: string }[] = [
   { id: 'local', label: 'Local GGUF (llama.cpp)', hint: 'Runs a .gguf model inside ComfyUI (needs ComfyUI-TJ_NODE + llama-cpp-python).' },
@@ -130,6 +131,15 @@ const ROLES = { text: 'img_enhance', vision: 'img_i2p' } as const;
 export const resetSentKeys = () => sentKeys.clear();
 
 export interface ConnectResult { ok: boolean; error?: string; models?: string[]; modelFound?: boolean | null; ms?: number; keyStored?: boolean; note?: string }
+
+/** the models a settings tab runs with right now, for its Thinking row (GGUF and ComfyUI Native have no levels). On OpenRouter a tab that also looks at pictures has a second one. */
+export function thinkingModels(st: Pick<Settings, 'llm' | 'live' | 'director' | 'vision' | 'translate'>, kind: LlmKind): ThinkingModel[] {
+  const slot = resolveLlmKind(st, kind), l = llmOfKind(st, slot);
+  if (l.backend === 'custom') return l.custom_base.trim() && l.custom_model.trim() ? [{ backend: 'custom', role: kind === 'vision' ? ROLES.vision : ROLES.text, base_url: l.custom_base.trim(), model: l.custom_model.trim() }] : [];
+  if (l.backend !== 'openrouter') return [];
+  const sees = kind === 'vision' || kind === 'live' || (kind === 'main' && resolveLlmKind(st, 'vision') === 'main');
+  return [...new Set([kind === 'vision' ? '' : l.or_model_text.trim(), sees ? l.or_model_vision.trim() : ''])].filter(Boolean).map((model) => ({ backend: 'openrouter', model }));
+}
 
 export async function connectCustom(role: string = ROLES.text, which?: LlmSettings): Promise<ConnectResult> {
   const { keys } = useSettings.getState(); const llm = which ?? useSettings.getState().llm;
@@ -280,8 +290,8 @@ async function runLlmNow(req: LlmRequest, retried: boolean): Promise<string> {
     await ensureCustomKeys(images.length ? [ROLES.text, ROLES.vision] : [ROLES.text], req.llm);
   }
 
-  // cloud: the browser gives up too, so a silent server never leaves a card running (a local model may well take longer)
-  const limit = isCloud() ? AbortSignal.timeout(300_000) : undefined;
+  // cloud: the browser gives up too, so a silent server never leaves a card running (a local model may well take longer). The server ends each request by itself (180 s, a model that thinks 650 s), so this only has to be longer
+  const limit = isCloud() ? AbortSignal.timeout(700_000) : undefined;
   let res: { ok: boolean; result?: string; error?: string };
   if (images.length) {
     const b64 = await imageDataUrl(images[0]);

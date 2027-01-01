@@ -1,4 +1,4 @@
-# 구조 (v2.69.0 기준)
+# 구조 (v2.70.0 기준)
 
 ```
 브라우저 (이 앱, React + React Flow)
@@ -26,7 +26,8 @@ ComfyUI :8188  ── 표준 API: /prompt /ws /upload/image /view /history /obje
 | OpenRouter 키/모델 | `POST /tj_studio_one/llm/config` |
 | Connect Custom 연결 시험·키 전달 | `POST /tj_shared/custom_llm/connect` (역할 `img_enhance`, `img_i2p`) |
 | LLM 설정 서버 저장 | `GET/POST /tj_shared/llm_settings` (이 앱은 `canvers_llm_*` 키만 사용) |
-| 번역 LLM + 생각 모드(Thinking) 스위치 | `GET/POST /tj_shared/translate_config` (`llama_thinking`, 웹소켓 `tj_translate_config`) |
+| 번역 LLM + 생각 모드(Thinking) | `GET/POST /tj_shared/translate_config` (`llama_thinking` 끔/켬, `thinking_effort` 단계, 웹소켓 `tj_translate_config`) |
+| 모델이 제공하는 생각 단계 | `POST /tj_shared/thinking_levels` (`src/backend/translateConfig.ts` `thinkingLevels`) |
 | Basalt 가 GPU 를 비켜 주는 설정 | `GET/POST /tj_shared/basalt` (웹소켓 `tj_basalt`). 로컬 `/prompt`·LLM 요청에는 헤더 `X-TJ-Node: 1` (`src/backend/http.ts` `OURS`) |
 | 로컬 LLM 상태 줄 | 웹소켓 `tj_local_llm_idle`, 처음 상태는 `GET /tj_shared/basalt` 의 `line` |
 | 클라우드 모드에서 이 PC 의 LLM 호출 | `/tj_shared/custom_llm/{chat,connect}` (`server-lib/cloud/local.mjs` `viaPack`) |
@@ -85,7 +86,7 @@ ComfyUI :8188  ── 표준 API: /prompt /ws /upload/image /view /history /obje
 - Canvas UX: wire-drop menu, auto-connect on add, right-click menu, Decks (`src/decks.ts`).
 - The v2.0 "Studio Host" (`src/host/*`, original panels loaded at runtime) is kept only as an optional legacy mode (Settings).
 
-## 카드 목록 (v2.69.0, 용도별)
+## 카드 목록 (v2.70.0, 용도별)
 - **입력/출력**: Load Image / Video / Audio, Result Viewer, Preview, Export
 - **옵션 카드** (선으로 생성 카드에 연결): LoRA, H3 Turbo·7+1, H3 Speed & Attention, H3 RefMod, H3 Audio Lock, Continuity between clips, Generation Video Preview, Moss Boxes, Asset Library, Camera Prompt(프롬프트 카드에 연결)
 - **이미지**: Image Generate / Edit / Inpaint / Outpaint, Face Swap, Remove Background, Upscale (Kandinsky / VOSR / SeedVR2 / ESRGAN), H3 Image, Z-Image ControlNet, Face Redraw, Camera Angle (Qwen), Krea2 Control / Identity Edit / Region Edit, Anima LLLite, Character Sheet

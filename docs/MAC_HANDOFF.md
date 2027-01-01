@@ -18,9 +18,9 @@ git tag --list 'v2.*' --sort=-creatordate | head -3
 ## 2. 현재 상태 (Windows 세션이 매번 갱신)
 | 항목 | 값 |
 |---|---|
-| 최신 커밋 (`main`) | 마지막 코드/릴리즈 커밋 = 태그 `v2.69.0`(2027-01-01) — 기준은 `git log` |
-| 최신 릴리즈 태그 | `v2.69.0` — https://github.com/designloves2/AI-One-Studio-Canvers/releases/tag/v2.69.0 |
-| `package.json` 버전 | 2.69.0 (`src-tauri/tauri.conf.json`·`Cargo.toml` 은 빌드 때 이 값으로 맞춰짐) |
+| 최신 커밋 (`main`) | 마지막 코드/릴리즈 커밋 = 태그 `v2.70.0`(2027-01-01) — 기준은 `git log` |
+| 최신 릴리즈 태그 | `v2.70.0` — https://github.com/designloves2/AI-One-Studio-Canvers/releases/tag/v2.70.0 |
+| `package.json` 버전 | 2.70.0 (`src-tauri/tauri.conf.json`·`Cargo.toml` 은 빌드 때 이 값으로 맞춰짐) |
 | 맥 앱 코드 상태 | **맥 앱 1.0.2 릴리즈** — `macos/`(Xcode, Swift + WKWebView, 원격 전용). 릴리즈 `mac-v1.0.2`(`Canvers_1.0.2_macos.dmg`). 서명·공증은 아직(ad-hoc, 첫 실행 우클릭 → 열기). `src-tauri/` 는 Windows 전용 그대로(맥에서 안 씀) |
 | 릴리즈에 올라가는 것 | Windows: `v2.x` 릴리즈(`Canvers_<ver>_windows-x64.zip`, `Canvers_<ver>_x64-setup.exe`, `latest.json`) · 맥: **`mac-vX.Y.Z` 릴리즈**(`Canvers_<ver>_macos.dmg`) — 서로 다른 태그, 맥 릴리즈는 `latest` 로 잡히지 않게 해서 Windows 자동 업데이트를 건드리지 않음 |
 | 열린 결정 사항 | Apple Developer 가입·공증(미정), 맥 앱 업데이트를 자동 설치로 바꿀지(지금은 알림 → 내려받기). 맥 시험 못 한 것: 다운로드·영상 재생·한글 입력·단축키 |
@@ -51,6 +51,12 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 맥 할 일: (없음 | git pull 후 빌드/시험 항목 번호)
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
+
+### 2027-01-01 · 태그 v2.70.0 · 생각 모드 단계 선택 · 분류 A·C
+- 요약: LLM 설정의 생각 모드에 모델이 제공하는 단계(low · high · xhigh 등) 추가(원노드 v1.102.7, 클라우드 모드 포함). 번역 LLM 이 원노드의 공용 번역 설정을 계속 따라감.
+- 변경 파일: src/backend/(translateConfig·translate·llm).ts, src/store/settings.ts, src/App.tsx, src/panels/SettingsPanel.tsx, src/backend/basalt.ts(주석), src/i18n.ts, src/i18n.director.ts, server-lib/cloud/(llm·longfetch 새 파일·local).mjs, 버전 파일, 문서
+- 맥 할 일: 없음(화면·서버만. 맥 앱은 원격 화면을 열므로 새 빌드 불필요)
+- 주의: 실제 Basalt 로 생성 1장·강화·번역·low 단계 확인. high·xhigh, 실제 OpenRouter·클라우드 모드 미확인
 
 ### 2027-01-01 · 문서 정리 (버전 그대로 2.69.0) · 분류 D
 - 요약: v2.69.0 시험 결과와 릴리즈 순서(앱 파일 올리기·확인)를 문서에 보충.

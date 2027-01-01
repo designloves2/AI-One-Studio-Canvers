@@ -36,7 +36,7 @@ export const DEFAULT_LLM: LlmSettings = {
 };
 
 /** the LLM settings keys the user changed since the last save: only those are saved to the server (an old copy must not overwrite what another page saved) */
-export const llmDirty = { main: new Set<string>(), vision: new Set<string>(), same: false, /** changed before the server's shared translate setting was read: kept when it arrives */ translate: new Set<string>() };
+export const llmDirty = { main: new Set<string>(), vision: new Set<string>(), same: false, /** changed here and not saved yet: what the server sends does not replace it */ translate: new Set<string>() };
 
 export interface ModelChoice { model: string; textEncoder: string; vae: string; /** Turbo LoRA for the card's Turbo Mode switch */ turboLora?: string; turboStrength?: number; /** steps used with the Turbo LoRA (node v1.95.0; 0 = the default) */ turboSteps?: number; /** Ideogram 4.6 T2I turbo LoRA */ turboStepsT2I?: number; /** Ideogram 4.6 */ magicLora?: string; turboLoraT2I?: string }
 
@@ -51,7 +51,7 @@ export interface Settings {
   /** LLM (Vision): describes images; same = follow the Brief LLM. Canvers' own setting, separate from the ONE STUDIO nodes. */
   vision: { same: boolean; follow: LlmKind; llm: LlmSettings };
   /** Translation: its own backend (kept on the server, shared by every TJ node) or the same settings as one of the LLM slots above */
-  translate: { same: boolean; follow: LlmKind; llm: LlmSettings; /** the settings were taken over from the server's shared translate backend once */ seeded?: boolean };
+  translate: { same: boolean; follow: LlmKind; llm: LlmSettings };
   /** API keys live in memory only; they are sent to the backend once (never persisted here). */
   keys: { custom: string; openrouter: string };
   /** per image family overrides picked in Settings → Image models (blank = backend default) */
@@ -78,8 +78,9 @@ export interface Settings {
   setDirector: (patch: Partial<{ same: boolean; follow: LlmKind }>) => void;
   setDirectorLlm: (patch: Partial<LlmSettings>) => void;
   setLive: (patch: Partial<{ same: boolean; follow: LlmKind }>) => void;
-  setTranslate: (patch: Partial<{ same: boolean; follow: LlmKind; seeded: boolean }>) => void;
-  setTranslateLlm: (patch: Partial<LlmSettings>) => void;
+  setTranslate: (patch: Partial<{ same: boolean; follow: LlmKind }>) => void;
+  /** fromServer: the stored values, not a change made here */
+  setTranslateLlm: (patch: Partial<LlmSettings>, fromServer?: boolean) => void;
   setLiveLlm: (patch: Partial<LlmSettings>) => void;
   setKey: (which: 'custom' | 'openrouter', v: string) => void;
   setModel: (family: string, patch: Partial<ModelChoice>) => void;
@@ -103,7 +104,7 @@ export const useSettings = create<Settings>((set, get) => {
     vision: { same: saved.vision?.same ?? true, follow: (saved.vision?.follow as LlmKind) ?? 'main', llm: { ...DEFAULT_LLM, ...(saved.vision?.llm ?? {}) } },
     live: { same: saved.live?.same ?? true, follow: (saved.live?.follow as LlmKind) ?? 'main', llm: { ...DEFAULT_LLM, temperature: 0.5, max_tokens: 3500, ...(saved.live?.llm ?? {}) } },
     director: { same: saved.director?.same ?? false, follow: (saved.director?.follow as LlmKind) ?? 'main', llm: { ...DEFAULT_LLM, ...(saved.llm ?? {}), temperature: 0.6, max_tokens: 7000, ...(saved.director?.llm ?? {}) } },
-    translate: { same: saved.translate?.same ?? false, follow: (saved.translate?.follow as LlmKind) ?? 'main', seeded: saved.translate?.seeded ?? false, llm: { ...DEFAULT_LLM, temperature: 0.2, max_tokens: 4096, ...(saved.translate?.llm ?? {}) } },
+    translate: { same: saved.translate?.same ?? false, follow: (saved.translate?.follow as LlmKind) ?? 'main', llm: { ...DEFAULT_LLM, temperature: 0.2, max_tokens: 4096, ...(saved.translate?.llm ?? {}) } },
     keys: { custom: '', openrouter: '' },
     models: saved.models ?? {},
     saveSubfolder: saved.saveSubfolder ?? 'ai-one-canvers',
@@ -123,7 +124,7 @@ export const useSettings = create<Settings>((set, get) => {
     setDirector: (patch) => { set({ director: { ...get().director, ...patch } }); persist(); },
     setDirectorLlm: (patch) => { set({ director: { ...get().director, llm: { ...get().director.llm, ...patch } } }); persist(); },
     setTranslate: (patch) => { set({ translate: { ...get().translate, ...patch } }); persist(); },
-    setTranslateLlm: (patch) => { for (const k of Object.keys(patch)) llmDirty.translate.add(k); set({ translate: { ...get().translate, llm: { ...get().translate.llm, ...patch } } }); persist(); },
+    setTranslateLlm: (patch, fromServer) => { if (!fromServer) for (const k of Object.keys(patch)) llmDirty.translate.add(k); set({ translate: { ...get().translate, llm: { ...get().translate.llm, ...patch } } }); persist(); },
     setLive: (patch) => { set({ live: { ...get().live, ...patch } }); persist(); },
     setLiveLlm: (patch) => { set({ live: { ...get().live, llm: { ...get().live.llm, ...patch } } }); persist(); },
     setKey: (which, v) => set({ keys: { ...get().keys, [which]: v } }),
