@@ -52,6 +52,11 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
 
+### 2027-01-01 · 문서 정리 (버전 그대로 2.70.0) · 분류 D
+- 요약: v2.70.0 의 번역 설정·클라우드 LLM·Basalt 설명을 문서에 보충.
+- 변경 파일: CLAUDE.md, README.md, docs/(ARCHITECTURE·HANDOFF·MAC_HANDOFF).md
+- 맥 할 일: 없음
+
 ### 2027-01-01 · 태그 v2.70.0 · 생각 모드 단계 선택 · 분류 A·C
 - 요약: LLM 설정의 생각 모드에 모델이 제공하는 단계(low · high · xhigh 등) 추가(원노드 v1.102.7, 클라우드 모드 포함). 번역 LLM 이 원노드의 공용 번역 설정을 계속 따라감.
 - 변경 파일: src/backend/(translateConfig·translate·llm).ts, src/store/settings.ts, src/App.tsx, src/panels/SettingsPanel.tsx, src/backend/basalt.ts(주석), src/i18n.ts, src/i18n.director.ts, server-lib/cloud/(llm·longfetch 새 파일·local).mjs, 버전 파일, 문서

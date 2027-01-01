@@ -48,6 +48,8 @@ ComfyUI :8188  ── 표준 API: /prompt /ws /upload/image /view /history /obje
 | `backend/comfy.ts` | ComfyUI 표준 API (업로드, 큐, WebSocket 진행률, 히스토리 폴백, 연결이 끊기면 5초마다 다시 연결) |
 | `backend/imageGen.ts` | 모델 계열별 ComfyUI 그래프 생성 (Klein=템플릿 패치, 나머지=직접 구성) |
 | `backend/llm.ts` | LLM 4방식 클라이언트 + 서버 설정 동기화, 모델 목록(`fetchCatalog`·`nativeModels`·`modelMissing`) |
+| `backend/translateConfig.ts`, `backend/translate.ts` | 원노드와 함께 쓰는 번역·생각 모드 설정(서버 값이 기준), 생각 단계 목록, 번역 실행과 저장 |
+| `server-lib/cloud/llm.mjs`, `longfetch.mjs` | 클라우드 모드의 LLM 호출, 5분 넘게 걸리는 답 기다리기(웹 앱과 같은 파일) |
 | `backend/basalt.ts`, `backend/translationsFirst.ts` | Basalt 설정·안내, 진행 중인 번역이 끝난 뒤 생성을 보내기 |
 | `ui/IdleLine.tsx` | 화면 아래의 로컬 LLM 상태 줄(코어 `web/local_llm_idle_tj.js` 와 같은 문구·모양) |
 | `backend/ltx.ts` (LTX 2.5 + Director 타임라인: 구간 프롬프트·이미지 고정·오디오/모션 트랙), `backend/h3.ts`, `backend/music.ts`, `backend/workflow.ts`, `backend/catalog.ts` | LTX 2.5·MiniMax H3 비디오, Ace-Step/MiniMax/YuE2 음악, 모델 카탈로그, 임의 API 워크플로우 |
