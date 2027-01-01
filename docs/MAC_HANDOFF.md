@@ -52,6 +52,11 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
 
+### 2027-01-01 · 문서 정리 (버전 그대로 2.69.0) · 분류 D
+- 요약: v2.69.0 시험 결과와 릴리즈 순서(앱 파일 올리기·확인)를 문서에 보충.
+- 변경 파일: CLAUDE.md, docs/(DESKTOP_APP·ARCHITECTURE·HANDOFF·MAC_HANDOFF).md
+- 맥 할 일: 없음
+
 ### 2027-01-01 · 태그 v2.69.0 · 분류 A·C
 - 요약: 화면 아래에 로컬 LLM(Basalt 등)이 GPU 에서 내려간 상태를 보여 주는 줄 추가, ComfyUI 재시작 뒤 자동 재연결.
 - 변경 파일: src/ui/IdleLine.tsx(새 파일), src/App.tsx, src/backend/comfy.ts, src/styles.css, server-lib/cloud/local.mjs, 버전 파일, 문서, src-tauri/(버전)

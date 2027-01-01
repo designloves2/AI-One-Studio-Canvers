@@ -60,7 +60,8 @@
 - **릴리즈를 만들 때마다** 다음을 해야 한다(설치 파일 + `latest.json` 이 최신 릴리즈에 있어야 업데이트가 동작):
   1. 버전 올리기 → `npm run app:build`(서명 환경변수 필요)
   2. `gh release create vX.Y.Z ...` (기존 릴리즈 절차)
-  3. `node scripts/release-app.mjs` ← 실행용 zip(`Canvers_<버전>_windows-x64.zip`)·설치 파일(`Canvers_<버전>_x64-setup.exe`)·`latest.json` 을 그 릴리즈에 올림. **PowerShell 에서 실행**(Git Bash 의 tar 는 `C:` 경로에서 실패)
+  3. `node scripts/release-app.mjs` ← 실행용 zip(`Canvers_<버전>_windows-x64.zip`)·설치 파일(`Canvers_<버전>_x64-setup.exe`)·`latest.json` 을 그 릴리즈에 올림. **PowerShell 에서 실행**(Git Bash 의 tar 는 `C:` 경로에서 `Cannot connect to C:` 로 실패하고 파일이 하나도 안 올라간다. Git Bash 에서는 `PATH="/c/Windows/System32:$PATH" node scripts/release-app.mjs`, 그대로 다시 실행해도 된다)
+  4. 확인: 설치 파일 주소와 `releases/latest/download/latest.json` 이 200 이고 버전이 맞는지. 올린 직후 1분쯤은 404 가 나올 수 있다(2.69.0 때 그랬음)
 - `latest.json` 이 없는 릴리즈가 "latest" 가 되면 그 동안 업데이트 확인이 조용히 실패한다.
 
 ## 함정 (겪은 것)

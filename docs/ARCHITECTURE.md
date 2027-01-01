@@ -44,7 +44,7 @@ ComfyUI :8188  ── 표준 API: /prompt /ws /upload/image /view /history /obje
 | `engine/actions.ts` | 실행/중지/전체실행, 파일 저장·열기, 심플 모드 실행 |
 | `backend/rh.ts`, `installNeed.ts`, `cloudLimits.ts` | 카드별 로컬/RunningHub, 설치 안 된 것·RunningHub 불가 항목 표 |
 | `server-lib/cloud/` | ComfyUI 없이 쓰는 클라우드 모드의 서버(`/aos/cloud/*`, 웹 앱의 복사본) |
-| `backend/comfy.ts` | ComfyUI 표준 API (업로드, 큐, WebSocket 진행률, 히스토리 폴백) |
+| `backend/comfy.ts` | ComfyUI 표준 API (업로드, 큐, WebSocket 진행률, 히스토리 폴백, 연결이 끊기면 5초마다 다시 연결) |
 | `backend/imageGen.ts` | 모델 계열별 ComfyUI 그래프 생성 (Klein=템플릿 패치, 나머지=직접 구성) |
 | `backend/llm.ts` | LLM 4방식 클라이언트 + 서버 설정 동기화, 모델 목록(`fetchCatalog`·`nativeModels`·`modelMissing`) |
 | `backend/basalt.ts`, `backend/translationsFirst.ts` | Basalt 설정·안내, 진행 중인 번역이 끝난 뒤 생성을 보내기 |
