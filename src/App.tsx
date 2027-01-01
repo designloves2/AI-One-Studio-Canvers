@@ -32,6 +32,7 @@ import { t as tr } from './i18n';
 import { SystemMonitor } from './ui/SystemMonitor';
 import { FreeMemory } from './ui/FreeMemory';
 import { LlmNotice } from './ui/LlmNotice';
+import { IdleLine } from './ui/IdleLine';
 import { systemStats } from './backend/comfy';
 import { useCloud } from './backend/cloud';
 import { loadServerSettings } from './backend/llm';
@@ -327,6 +328,7 @@ export function App() {
       <MelodyEditor />
       <AssetPicker />
       <FacePicker />
+      <IdleLine />
     </div>
   );
 }

@@ -3,7 +3,7 @@
 기존 웹앱(React + Vite + `serve.mjs`)은 **한 줄도 바꾸지 않고**, Tauri(Rust) 껍데기로 감싸 `.exe` 설치 파일로 만든다.
 `start.bat` 실행도 그대로 쓸 수 있다. 이 저장소(Canvers)에 이미 적용되어 있으니 파일을 그대로 보고 따라 하면 된다.
 
-> 현재 상태(2026-12-30): Windows 앱 최신 릴리즈 `v2.68.0`(실행용 zip + 설치 파일 + `latest.json`). 창 제목에 버전이 나온다. 맥 앱은 별도(`mac-v1.0.2`, `docs/DESKTOP_APP_MACOS.md`).
+> 현재 상태(2027-01-01): Windows 앱 최신 릴리즈 `v2.69.0`(실행용 zip + 설치 파일 + `latest.json`). 창 제목에 버전이 나온다. 맥 앱은 별도(`mac-v1.0.2`, `docs/DESKTOP_APP_MACOS.md`).
 
 ## 구조 (한 줄 요약)
 설치 파일 안에 **Node 실행 파일 + serve.mjs + server-lib + dist(빌드된 화면)** 가 들어 있다.

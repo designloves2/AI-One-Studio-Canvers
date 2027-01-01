@@ -18,9 +18,9 @@ git tag --list 'v2.*' --sort=-creatordate | head -3
 ## 2. 현재 상태 (Windows 세션이 매번 갱신)
 | 항목 | 값 |
 |---|---|
-| 최신 커밋 (`main`) | 마지막 코드/릴리즈 커밋 = 태그 `v2.68.0`(2026-12-30) — 기준은 `git log` |
-| 최신 릴리즈 태그 | `v2.68.0` — https://github.com/designloves2/AI-One-Studio-Canvers/releases/tag/v2.68.0 |
-| `package.json` 버전 | 2.68.0 (`src-tauri/tauri.conf.json`·`Cargo.toml` 은 빌드 때 이 값으로 맞춰짐) |
+| 최신 커밋 (`main`) | 마지막 코드/릴리즈 커밋 = 태그 `v2.69.0`(2027-01-01) — 기준은 `git log` |
+| 최신 릴리즈 태그 | `v2.69.0` — https://github.com/designloves2/AI-One-Studio-Canvers/releases/tag/v2.69.0 |
+| `package.json` 버전 | 2.69.0 (`src-tauri/tauri.conf.json`·`Cargo.toml` 은 빌드 때 이 값으로 맞춰짐) |
 | 맥 앱 코드 상태 | **맥 앱 1.0.2 릴리즈** — `macos/`(Xcode, Swift + WKWebView, 원격 전용). 릴리즈 `mac-v1.0.2`(`Canvers_1.0.2_macos.dmg`). 서명·공증은 아직(ad-hoc, 첫 실행 우클릭 → 열기). `src-tauri/` 는 Windows 전용 그대로(맥에서 안 씀) |
 | 릴리즈에 올라가는 것 | Windows: `v2.x` 릴리즈(`Canvers_<ver>_windows-x64.zip`, `Canvers_<ver>_x64-setup.exe`, `latest.json`) · 맥: **`mac-vX.Y.Z` 릴리즈**(`Canvers_<ver>_macos.dmg`) — 서로 다른 태그, 맥 릴리즈는 `latest` 로 잡히지 않게 해서 Windows 자동 업데이트를 건드리지 않음 |
 | 열린 결정 사항 | Apple Developer 가입·공증(미정), 맥 앱 업데이트를 자동 설치로 바꿀지(지금은 알림 → 내려받기). 맥 시험 못 한 것: 다운로드·영상 재생·한글 입력·단축키 |
@@ -51,6 +51,11 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 맥 할 일: (없음 | git pull 후 빌드/시험 항목 번호)
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
+
+### 2027-01-01 · 태그 v2.69.0 · 분류 A·C
+- 요약: 화면 아래에 로컬 LLM(Basalt 등)이 GPU 에서 내려간 상태를 보여 주는 줄 추가, ComfyUI 재시작 뒤 자동 재연결.
+- 변경 파일: src/ui/IdleLine.tsx(새 파일), src/App.tsx, src/backend/comfy.ts, src/styles.css, server-lib/cloud/local.mjs, 버전 파일, 문서, src-tauri/(버전)
+- 맥 할 일: 없음(화면만)
 
 ### 2026-12-30 · 태그 v2.68.0 · 분류 C
 - 요약: 아래 세 항목(Basalt 규칙, LLM 모델 목록, 클라우드 전환 문구)을 v2.68.0 으로 릴리즈.

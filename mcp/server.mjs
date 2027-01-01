@@ -7674,9 +7674,11 @@ __export(comfy_exports, {
   forgetInflight: () => forgetInflight,
   freeModels: () => freeModels,
   interrupt: () => interrupt,
+  keepSocket: () => keepSocket,
   markResume: () => markResume,
   objectInfo: () => objectInfo,
   onSocket: () => onSocket,
+  onSocketOpen: () => onSocketOpen,
   promptGone: () => promptGone,
   readInflight: () => readInflight,
   readPlans: () => readPlans,
@@ -7762,14 +7764,17 @@ function openSocket() {
     s.onopen = () => {
       opening = null;
       resolve();
+      for (const l of openers) l();
     };
     s.onerror = () => {
       opening = null;
       resolve();
     };
     s.onclose = () => {
-      ws = null;
-      opening = null;
+      if (ws === s) {
+        ws = null;
+        opening = null;
+      }
     };
     s.binaryType = "blob";
     s.onmessage = (ev) => {
@@ -7798,6 +7803,14 @@ function onSocket(l) {
   listeners2.add(l);
   void openSocket();
   return () => listeners2.delete(l);
+}
+function onSocketOpen(l) {
+  openers.add(l);
+  if (ws?.readyState === WebSocket.OPEN) l();
+  else void openSocket();
+  return () => {
+    openers.delete(l);
+  };
 }
 function readInflight() {
   try {
@@ -8053,7 +8066,7 @@ async function freeModels() {
   } catch {
   }
 }
-var clientId, viewUrl, LOST_MESSAGE, ws, listeners2, opening, runContext, rhRuns, rhPlus, INFLIGHT_KEY, PLAN_KEY, resumeNodes, markResume;
+var clientId, viewUrl, LOST_MESSAGE, ws, listeners2, openers, opening, keepSocket, runContext, rhRuns, rhPlus, INFLIGHT_KEY, PLAN_KEY, resumeNodes, markResume;
 var init_comfy = __esm({
   "src/backend/comfy.ts"() {
     "use strict";
@@ -8072,7 +8085,11 @@ var init_comfy = __esm({
     LOST_MESSAGE = "ComfyUI restarted or dropped this job, so it will not finish. Press Generate again.";
     ws = null;
     listeners2 = /* @__PURE__ */ new Set();
+    openers = /* @__PURE__ */ new Set();
     opening = null;
+    keepSocket = () => {
+      void openSocket();
+    };
     runContext = /* @__PURE__ */ new WeakMap();
     rhRuns = /* @__PURE__ */ new WeakSet();
     rhPlus = /* @__PURE__ */ new WeakSet();
@@ -14156,7 +14173,7 @@ var send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 async function handle(msg) {
   const { id, method, params } = msg;
   try {
-    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.68.0" } } });
+    if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "ai-one-studio-canvers", version: "2.69.0" } } });
     if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools: TOOLS.map(({ run: _r, ...t2 }) => t2) } });
     if (method === "tools/call") {
       const tool = TOOLS.find((t2) => t2.name === params?.name);

@@ -96,6 +96,7 @@ export function assetFromFile(f: FileRef, type: Asset['type'] = 'image', port?: 
 type Listener = (msg: any) => void;
 let ws: WebSocket | null = null;
 const listeners = new Set<Listener>();
+const openers = new Set<() => void>();
 let opening: Promise<void> | null = null;
 
 function openSocket(): Promise<void> {
@@ -104,9 +105,9 @@ function openSocket(): Promise<void> {
   opening = new Promise<void>((resolve) => {
     const s = new WebSocket(wsUrl(clientId));
     ws = s;
-    s.onopen = () => { opening = null; resolve(); };
+    s.onopen = () => { opening = null; resolve(); for (const l of openers) l(); };
     s.onerror = () => { opening = null; resolve(); }; // fall back to polling /history
-    s.onclose = () => { ws = null; opening = null; };
+    s.onclose = () => { if (ws === s) { ws = null; opening = null; } };
     s.binaryType = 'blob';
     s.onmessage = (ev) => {
       if (typeof ev.data !== 'string') { // binary = live preview frames: [u32 type][u32 format][image bytes]
@@ -127,6 +128,15 @@ export function onSocket(l: Listener): () => void {
   void openSocket();
   return () => listeners.delete(l);
 }
+
+/** Called each time the socket (re)connects, and right away when it is open already. */
+export function onSocketOpen(l: () => void): () => void {
+  openers.add(l);
+  if (ws?.readyState === WebSocket.OPEN) l(); else void openSocket();
+  return () => { openers.delete(l); };
+}
+/** ComfyUI restarted or started after this app: connect again without waiting for the next job */
+export const keepSocket = () => { void openSocket(); };
 
 export interface RunResult { promptId: string; images: FileRef[]; videos: FileRef[]; audios: FileRef[]; texts: string[]; raw: Record<string, any> }
 
