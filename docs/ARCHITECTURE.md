@@ -1,4 +1,4 @@
-# 구조 (v2.70.0 기준)
+# 구조 (v2.70.1 기준)
 
 ```
 브라우저 (이 앱, React + React Flow)
@@ -88,7 +88,7 @@ ComfyUI :8188  ── 표준 API: /prompt /ws /upload/image /view /history /obje
 - Canvas UX: wire-drop menu, auto-connect on add, right-click menu, Decks (`src/decks.ts`).
 - The v2.0 "Studio Host" (`src/host/*`, original panels loaded at runtime) is kept only as an optional legacy mode (Settings).
 
-## 카드 목록 (v2.70.0, 용도별)
+## 카드 목록 (v2.70.1, 용도별)
 - **입력/출력**: Load Image / Video / Audio, Result Viewer, Preview, Export
 - **옵션 카드** (선으로 생성 카드에 연결): LoRA, H3 Turbo·7+1, H3 Speed & Attention, H3 RefMod, H3 Audio Lock, Continuity between clips, Generation Video Preview, Moss Boxes, Asset Library, Camera Prompt(프롬프트 카드에 연결)
 - **이미지**: Image Generate / Edit / Inpaint / Outpaint, Face Swap, Remove Background, Upscale (Kandinsky / VOSR / SeedVR2 / ESRGAN), H3 Image, Z-Image ControlNet, Face Redraw, Camera Angle (Qwen), Krea2 Control / Identity Edit / Region Edit, Anima LLLite, Character Sheet

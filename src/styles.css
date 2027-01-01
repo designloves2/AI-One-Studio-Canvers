@@ -50,7 +50,7 @@ kbd { background: var(--bg3); border: 1px solid var(--line2); border-radius: 4px
 .check.ok i { color: var(--acc2); } .check.bad i { color: var(--bad); } .check div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .check small { color: var(--muted); word-break: break-all; } .check small.hint { color: var(--warn); }
 
-.settings section { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.settings section { border-bottom: 1px solid var(--line); padding-bottom: 14px; } .settings p { word-break: keep-all; overflow-wrap: anywhere; }
 .settings h3 { margin: 4px 0 10px; font-size: 13px; } .settings h4 { margin: 8px 0 4px; }
 .srow { display: grid; grid-template-columns: 112px 1fr; gap: 4px 8px; align-items: center; margin-bottom: 7px; } .srow > span { word-break: keep-all; }
 .srow > div { display: flex; gap: 6px; } .srow small { grid-column: 2; color: var(--muted); font-size: 11px; }

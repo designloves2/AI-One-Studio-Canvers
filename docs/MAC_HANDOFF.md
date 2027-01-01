@@ -18,9 +18,9 @@ git tag --list 'v2.*' --sort=-creatordate | head -3
 ## 2. 현재 상태 (Windows 세션이 매번 갱신)
 | 항목 | 값 |
 |---|---|
-| 최신 커밋 (`main`) | 마지막 코드/릴리즈 커밋 = 태그 `v2.70.0`(2027-01-01) — 기준은 `git log` |
-| 최신 릴리즈 태그 | `v2.70.0` — https://github.com/designloves2/AI-One-Studio-Canvers/releases/tag/v2.70.0 |
-| `package.json` 버전 | 2.70.0 (`src-tauri/tauri.conf.json`·`Cargo.toml` 은 빌드 때 이 값으로 맞춰짐) |
+| 최신 커밋 (`main`) | 마지막 코드/릴리즈 커밋 = 태그 `v2.70.1`(2027-01-02) — 기준은 `git log` |
+| 최신 릴리즈 태그 | `v2.70.1` — https://github.com/designloves2/AI-One-Studio-Canvers/releases/tag/v2.70.1 |
+| `package.json` 버전 | 2.70.1 (`src-tauri/tauri.conf.json`·`Cargo.toml` 은 빌드 때 이 값으로 맞춰짐) |
 | 맥 앱 코드 상태 | **맥 앱 1.0.2 릴리즈** — `macos/`(Xcode, Swift + WKWebView, 원격 전용). 릴리즈 `mac-v1.0.2`(`Canvers_1.0.2_macos.dmg`). 서명·공증은 아직(ad-hoc, 첫 실행 우클릭 → 열기). `src-tauri/` 는 Windows 전용 그대로(맥에서 안 씀) |
 | 릴리즈에 올라가는 것 | Windows: `v2.x` 릴리즈(`Canvers_<ver>_windows-x64.zip`, `Canvers_<ver>_x64-setup.exe`, `latest.json`) · 맥: **`mac-vX.Y.Z` 릴리즈**(`Canvers_<ver>_macos.dmg`) — 서로 다른 태그, 맥 릴리즈는 `latest` 로 잡히지 않게 해서 Windows 자동 업데이트를 건드리지 않음 |
 | 열린 결정 사항 | Apple Developer 가입·공증(미정), 맥 앱 업데이트를 자동 설치로 바꿀지(지금은 알림 → 내려받기). 맥 시험 못 한 것: 다운로드·영상 재생·한글 입력·단축키 |
@@ -51,6 +51,11 @@ Windows 세션이 5절 기록에 변경 파일마다 아래 분류를 적는다.
 > - 맥 할 일: (없음 | git pull 후 빌드/시험 항목 번호)
 > - 주의: (맥에서 깨질 수 있는 부분, 시험 못 한 것)
 > ```
+
+### 2027-01-02 · 태그 v2.70.1 · 설정 설명 글 줄바꿈 · 분류 A·C
+- 요약: 설정 화면의 설명 글에서 한글이 단어 중간에 끊기거나 긴 파일 이름이 잘리던 것 수정. CrispVAE 는 시험만 하고 넣지 않음(릴리즈에 들어간 적 없음).
+- 변경 파일: src/styles.css, 버전 파일, 문서, src-tauri/(버전)
+- 맥 할 일: 없음(화면만)
 
 ### 2027-01-01 · 문서 정리 (버전 그대로 2.70.0) · 분류 D
 - 요약: v2.70.0 의 번역 설정·클라우드 LLM·Basalt 설명을 문서에 보충.

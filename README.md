@@ -22,7 +22,7 @@ LLM 4가지 방식은 [ComfyUI-TJ_NODE](https://github.com/designloves2/ComfyUI-
 
 | | Windows 앱 | macOS 앱 |
 |---|---|---|
-| 릴리즈 태그 | `v2.x` (예: `v2.70.0`) | `mac-vX.Y.Z` (예: `mac-v1.0.2`) |
+| 릴리즈 태그 | `v2.x` (예: `v2.70.1`) | `mac-vX.Y.Z` (예: `mac-v1.0.2`) |
 | 받을 파일 | `Canvers_<버전>_windows-x64.zip` (압축을 풀고 `canvers.exe` 실행, 설치 불필요) · 설치형 `Canvers_<버전>_x64-setup.exe` | `Canvers_<버전>_macos.dmg` (열어서 응용 프로그램 폴더로 끌어 넣기) |
 | 만든 방식 | Rust([Tauri](https://tauri.app)) 껍데기 + 앱 안에 Node 서버 포함 | Xcode 프로젝트(`macos/`, Swift + WKWebView) |
 | 연결 | **이 PC(로컬)** 또는 **다른 곳(원격)** 을 처음에 고름 | **원격 전용** — Canvers 서버 주소만 입력 |
@@ -73,7 +73,7 @@ LLM 4가지 방식은 [ComfyUI-TJ_NODE](https://github.com/designloves2/ComfyUI-
 
 > **생성 중에는 OpenRouter 만 바로 실행됩니다.** 1~2, 4번(로컬)은 ComfyUI 가 이미지/영상을 만드는 동안 같이 돌리면 생성이 실패하고 ComfyUI 가 종료될 수 있어서, 앱이 **생성이 끝날 때까지 대기**시키고 이유를 노란 글씨로 알려 줍니다(라이브 캔버스는 채팅 안, 그 밖은 캔버스 하단 툴바 위). 로컬 LLM 요청은 한 번에 하나씩 차례로 실행되고, 로컬 LLM 이 도는 동안 새 생성도 기다립니다.
 
-## 지원 현황 (v2.70.0)
+## 지원 현황 (v2.70.1)
 
 | 구분 | 상태 |
 |---|---|
